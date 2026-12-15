@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 // 技能筛选请求保留 false、分页参数与组合条件；展示时间固定使用北京时间。
 const assert = require('node:assert/strict');

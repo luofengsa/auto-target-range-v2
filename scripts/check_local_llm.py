@@ -1,4 +1,8 @@
 ﻿#!/usr/bin/env python
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """核对本地 LLM 端点：连不连得上、配置里的模型 id 对不对。
 
 本地模型最常见的两个坑都不在代码里——服务没启动，或者填的模型名和端点

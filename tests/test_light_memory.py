@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量归档后可定位原文、持久笔记与旧检查点兼容回归。"""
 from __future__ import annotations
 

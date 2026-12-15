@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """可观测性不牺牲凭据保密：计量、摘要和模型调用生命周期。"""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """暂停门与执行间隙检测（跨平台设计）。
 
 协作式暂停：不设杀开关——检查点（灵枢图节点边界、子 Agent 步骤边界）

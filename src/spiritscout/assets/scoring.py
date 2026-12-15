@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """资产候选的可解释排序；分数只决定调查顺序，不触发执行。"""
 
 from __future__ import annotations

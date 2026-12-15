@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地工具索引与运行器：找得到、跑得动、用完不留残留。
 
 这些用例都建在临时目录上：被"工具"写出来的文件必须能被运行器认出来并清掉，

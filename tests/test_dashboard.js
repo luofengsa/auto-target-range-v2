@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 // 使用真实渲染函数验证实时统计与乱序响应，不依赖浏览器或额外前端包。
 const assert = require("node:assert/strict");

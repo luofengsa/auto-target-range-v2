@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """统一资产 Provider 配置只暴露状态，API Key 与 Cookie 均留在 Vault。"""
 
 from __future__ import annotations

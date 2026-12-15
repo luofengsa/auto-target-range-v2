@@ -1,4 +1,8 @@
 @echo off
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 rem Windows native console launcher (cmd). Full tool sandbox: py -3 deploy.py up
 rem Usage: scripts\windows\start-console.cmd --port 8000
 rem

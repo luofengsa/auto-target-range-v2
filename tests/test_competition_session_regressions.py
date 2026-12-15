@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """旧会话复盘暴露的事实丢失、实例入口覆盖与工具历史可见性回归。"""
 from __future__ import annotations
 

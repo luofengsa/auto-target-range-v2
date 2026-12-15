@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """离线 AI：实际文件/数值、真实沙箱与小模型按需目录，均不调用模型。"""
 from __future__ import annotations
 

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地 9B 的真实 Web→Runtime→ModelGateway→SingleCTFAgent 轻量评测。默认不请求模型。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量启动面板及真实监听就绪提示，不依赖终端 UI 库。"""
 from __future__ import annotations
 

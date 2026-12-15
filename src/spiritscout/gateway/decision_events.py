@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """从世界状态提取会改变专家决策的事件；忽略时间与展示噪声。"""
 from __future__ import annotations
 

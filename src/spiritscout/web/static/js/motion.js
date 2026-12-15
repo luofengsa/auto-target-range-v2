@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* CSS 承担页面动效；这里仅管理本机偏好、系统变化和按需预览，不启动轮询。 */
 (() => {

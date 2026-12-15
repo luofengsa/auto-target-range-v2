@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """账号管理页：凭据只写不回显，手动登录在独立浏览器上下文中进行。"""
 from __future__ import annotations
 

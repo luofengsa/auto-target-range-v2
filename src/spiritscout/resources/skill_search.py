@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """离线技能检索：中英术语召回、字段加权排序和渐进目录；分级不限制能力。"""
 from __future__ import annotations
 

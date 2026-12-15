@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 时间线回归：任务进展必须按事件发生顺序创建顶层续记卡；用户/主回复之后，
  * 即使仍是同一稳定阶段，也不能回写到回复之前的旧卡。工具结果继续按调用 ID 关联。 */

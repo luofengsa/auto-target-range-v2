@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 技能文件浏览与 Markdown 编辑；文件只保存到资源库，不执行包内脚本。 */
 const SkillBrowser = (() => {

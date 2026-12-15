@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """受限 HAR 解析器。
 
 只提取测试规划需要的 URL、HTTP 方法和参数名；Cookie、Authorization、

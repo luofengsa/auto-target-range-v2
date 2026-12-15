@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Agent 角色、工作法与工具权限的单一事实源。
 
 系统提示词、Web 编队页和运行时工具视图都从这里读取，避免

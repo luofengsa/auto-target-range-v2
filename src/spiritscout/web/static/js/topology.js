@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 依照真实父边逐层向右展开；环边不参与布局，避免损坏的历史数据卡死画布。 */
 const TopologyLayout = (() => {
   function layers(ids, preds) {

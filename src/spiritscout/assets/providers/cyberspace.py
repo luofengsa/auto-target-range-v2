@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Hunter、Quake 与 ZoomEye 空间测绘适配器；结果始终是未验证候选。"""
 
 from __future__ import annotations

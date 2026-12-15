@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """灵枢原生企业资产来源：企业关系与 ICP 只形成待核验候选。"""
 
 from __future__ import annotations

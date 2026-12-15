@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """内置工具、CLI/Docker 工具与 MCP 适配。"""
 
 from spiritscout.tools.executor import (

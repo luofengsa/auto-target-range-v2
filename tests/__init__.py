@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """测试包的退出清理。
 
 为什么要这个文件：有些用例建了 SQLite（`bb.db`）后没关连接，Windows 上文件

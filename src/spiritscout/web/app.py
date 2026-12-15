@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """FastAPI 控制台装配：认证、生命周期、会话控制和静态页面。
 
 请求模型、状态投影、只读会话查询、模型配置及文件路由按职责分离；保留原请求模型

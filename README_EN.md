@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 <div align="center">
 
 # SpiritScout · 灵枢
@@ -9,7 +11,7 @@ and progress, evidence, and artifacts stay in the same session.
 
 **English · [简体中文](README.md)**
 
-[![Version](https://img.shields.io/badge/version-v1.3.1-2563eb?style=flat-square)](CHANGELOG.md) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE)
+[![Version](https://img.shields.io/badge/version-v1.3.1-2563eb?style=flat-square)](CHANGELOG.md) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
 
 [Quick start](#quick-start) · [Three modes](#three-modes) · [Interface](#interface) · [How it works](#how-it-works) · [Configuration](#configuration) · [FAQ](#faq) · [Deployment guide (中文)](docs/部署与配置.md)
 
@@ -421,7 +423,9 @@ Current code version: **v1.3.1**. The single source of the version, the bump rul
 
 ## License and usage terms
 
-Project code is licensed under the [Apache License 2.0](LICENSE). Bundled knowledge bases, Skills, and external tools keep their own licenses.
+- Project code is licensed under the [Apache License 2.0](LICENSE); the full terms in the root `LICENSE` file control. Copyright © 2026 luofengsa and contributors. This repository is derived from [FLIAZ/SpiritScout](https://github.com/FLIAZ/SpiritScout); original copyright remains with FLIAZ and the upstream contributors, as described in [NOTICE](NOTICE).
+- Contributions are accepted under the Developer Certificate of Origin 1.1 (DCO), without a CLA: each commit certifies the right to submit under Apache-2.0 with a `Signed-off-by` trailer. Contributors retain copyright in their own contributions; see [CONTRIBUTOR_RIGHTS.md](CONTRIBUTOR_RIGHTS.md), [.github/CONTRIBUTORS.md](.github/CONTRIBUTORS.md), and [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
+- Source files carry SPDX copyright and `Apache-2.0` identifiers. Referenced knowledge bases, Skills, reference projects, and external tools remain under their own licenses; see [NOTICE](NOTICE) and [desktop/THIRD_PARTY_NOTICES.md](desktop/THIRD_PARTY_NOTICES.md) for third-party notices.
 
 <details>
 <summary>Legal disclaimer and compliance notice (中文原文)</summary>

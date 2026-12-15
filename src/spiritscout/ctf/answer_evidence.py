@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """正常单题的证据准入：核对来源与执行状态，答案含义仍由模型判断。"""
 from __future__ import annotations
 

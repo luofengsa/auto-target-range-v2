@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读参谋：提出带版本引用的建议，所有决策仍由灵枢作出。"""
 
 from __future__ import annotations

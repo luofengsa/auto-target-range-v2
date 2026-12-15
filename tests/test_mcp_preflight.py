@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """启动预热不调用业务工具；独占移交与取消使用真实 SDK 生命周期验证。"""
 from __future__ import annotations
 

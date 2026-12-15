@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """仪表盘只读聚合：北京时间分桶、真实用量与跨会话执行态势。"""
 from __future__ import annotations
 

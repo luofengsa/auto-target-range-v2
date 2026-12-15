@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """沙箱遮蔽参数：控制面根目录整层不可见、会话产物随后重新开放。
 
 只遮蔽会话自身目录时，同级会话、vault 密钥库（密钥与密文同处可读＝

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """扫描证据交接：原文保存、按引用读取、由模型提交候选后进入既有复核队列。"""
 from __future__ import annotations
 

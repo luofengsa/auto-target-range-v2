@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 账号凭据只写不回显；仅打开管理页时读取账号公开摘要。 */
 const BrowserAccountsPage = (() => {
   let items=[], generation=0, editing=null;

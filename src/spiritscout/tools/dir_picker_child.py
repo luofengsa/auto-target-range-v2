@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """原生「选择文件夹」对话框的子进程端：选中就把路径写到 stdout，取消就不写。
 
 父进程见 :mod:`spiritscout.tools.dir_picker`。这里刻意保持极简——Tk 的窗口

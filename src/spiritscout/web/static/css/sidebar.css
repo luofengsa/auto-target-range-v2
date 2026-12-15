@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 全局导航与任务目录分别拥有状态；非任务页面按需展开目录。 */
 :root { --menu-width: 176px; --sessions-width: 248px; }
 :root[data-menu-collapsed="true"] { --menu-width: 60px; }

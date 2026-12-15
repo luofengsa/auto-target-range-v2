@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """真实 LiteLLM SDK → 本地 HTTP 端点，核对实际请求而非 mock kwargs。"""
 from __future__ import annotations
 

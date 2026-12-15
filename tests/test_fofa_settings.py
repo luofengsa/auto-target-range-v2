@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """FOFA 资源接口只暴露配置状态，凭据加密保存且不回显。"""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量途中消息贯穿 HTTP 入队、真实黑板、请求投影和消费确认。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 报告索引独立于会话文本；保留未变化的卡片与滚动位置，请求按会话/代次隔离。 */
 const SessionFiles = (() => {

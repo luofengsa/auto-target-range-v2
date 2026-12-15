@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """MCP 后台续握：握手不再门控开工。
 
 宽限期内就绪的服务器照常开工前并入；超时的转入后台续握，就绪一台

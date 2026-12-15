@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Kimi Code 设备授权；按公开客户端协议交换，令牌只在本机密钥库与后端使用。"""
 from __future__ import annotations
 

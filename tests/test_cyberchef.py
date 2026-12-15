@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """确定性输入校验，以及真实 CyberChef / bubblewrap 往返；不调用模型。"""
 from __future__ import annotations
 

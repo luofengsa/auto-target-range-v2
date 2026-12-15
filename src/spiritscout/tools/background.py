@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Linux 沙箱后台作业与事件等待；等待期间不调用模型，不轮询目标。"""
 
 from __future__ import annotations

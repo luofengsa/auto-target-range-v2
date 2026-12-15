@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话内后台命令档案：独立于模型尾窗，分块无损压缩，不按时间删除。"""
 from __future__ import annotations
 

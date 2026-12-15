@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """JSONL 审计记录与工具调用摘要。
 
 同一路径共享递增序号；大 detail 无损压缩，读取时透明还原旧、新记录。"""

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """共享资产观测、项目分区、技能覆盖和加密 MCP 配置；不保存测试授权。"""
 
 from __future__ import annotations

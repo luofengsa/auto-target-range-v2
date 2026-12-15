@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """输入框命令的会话控制接口；不写入用户消息，不触发模型或重新启动任务。"""
 from __future__ import annotations
 

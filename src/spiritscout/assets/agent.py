@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AI 驱动的项目收集：模型选择命令/引擎，工具执行，模型登记有证据的候选。"""
 
 from __future__ import annotations

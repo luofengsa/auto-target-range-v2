@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """在导入服务依赖之前，转入网页更新准备的独立 Python 环境。"""
 
 from __future__ import annotations

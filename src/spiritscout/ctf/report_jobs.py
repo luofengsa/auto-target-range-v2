@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """单题报告持久后台队列；主会话不等待写作，重启可恢复未完成报告。"""
 from __future__ import annotations
 

@@ -1,4 +1,8 @@
 @echo off
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 chcp 65001 >nul
 title SpiritScout 灵枢 - 前台服务（关闭本窗口即全部停止）
 cd /d "%~dp0..\.."

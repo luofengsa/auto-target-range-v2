@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """SDK 请求尝试审计：重试和取消单列，用量未知不冒充零消费。"""
 from __future__ import annotations
 

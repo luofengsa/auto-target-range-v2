@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """灵枢自有资产收集器。
 
 只使用公开 CT 查询和 DNS 查询，不复制或链接 GPL 工具代码。

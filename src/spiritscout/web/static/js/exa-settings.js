@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 仅保留公开状态；密钥只存在于输入框和本次保存请求，不写入页面缓存。 */
 const ExaSettings = (() => {

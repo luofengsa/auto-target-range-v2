@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """账号的加密、隔离、并发撤销与敏感答复边界。真实 MCP 验证另用本地 fixture。"""
 from __future__ import annotations
 

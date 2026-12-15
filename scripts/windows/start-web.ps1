@@ -1,4 +1,8 @@
-﻿# 本机启动器（不用 Docker）
+﻿# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# 本机启动器（不用 Docker）
 #
 # 作用：自检环境与依赖 → 导出执行后端与模型网关 key → 启动灵枢 Web 控制台。
 # 缺运行依赖（含本体没装进 venv）由本脚本自己 pip 装；缺虚拟环境、缺 pip 或

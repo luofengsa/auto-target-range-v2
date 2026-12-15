@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """原件引用、最终提交件真实双环境回归，以及回执不能被改件复用。"""
 from __future__ import annotations
 

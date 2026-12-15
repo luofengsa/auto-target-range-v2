@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 const modelKey = entry => entry.key || entry.model;
 const modelLabel = (id, catalog) => {
   const entry = catalog ? catalog.byKey.get(id) : (S.models?.models || []).find(m => modelKey(m) === id);

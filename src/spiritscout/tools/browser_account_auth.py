@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """受控凭据填写与二次验证；模型只提供页面定位，永远不接收密码或验证码。"""
 from __future__ import annotations
 

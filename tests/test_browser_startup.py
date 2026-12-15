@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """浏览器显示服务启动的残留锁与就绪契约（跨平台静态校验）。
 
 Docker Desktop 异常重启会留下 /tmp/.X99-lock 与 socket，但 Xvfb 并未存活。

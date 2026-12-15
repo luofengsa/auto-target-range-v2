@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """浏览器按本次实际行为审批，原生 action 与安全声明互不覆盖。"""
 
 from __future__ import annotations

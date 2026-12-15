@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 参数首次展开时读取；并发合并、会话隔离，关闭的卡片不产生读取请求。 */
 const ToolParameters = (() => {
   let session = null, generation = 0, active = 0;

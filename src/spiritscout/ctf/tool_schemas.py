@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """CTF 原生工具目录，保留模型可见的工具顺序和完整定义。"""
 from __future__ import annotations
 

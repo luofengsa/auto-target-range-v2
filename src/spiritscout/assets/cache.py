@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """外部资产情报的会话间短期缓存；只保存脱敏候选，不保存凭据或请求。"""
 from __future__ import annotations
 

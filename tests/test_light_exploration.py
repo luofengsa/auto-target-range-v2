@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量探索复用普通模式的公开层级，并贯穿黑板、检查点与下一次请求。"""
 from __future__ import annotations
 

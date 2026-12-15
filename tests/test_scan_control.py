@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """主控派遣、实时撤回、旧指令竞争与扫描工具执行门；不调用真实模型。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """MCP SDK 客户端，支持 stdio、HTTP 和 SSE 传输。
 
 每条连接的握手和工具调用在同一管理任务内执行，避免跨任务关闭 SDK 上下文。"""

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """多模型投票、辩论、级联及角色路由。
 
 投票使用不同模型独立判断；分歧或模型不足时返回 review。调用顺序执行，

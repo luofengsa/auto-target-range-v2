@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """配置身份与端点模型名分离；裸名仅在唯一匹配时兼容。"""
 from __future__ import annotations
 

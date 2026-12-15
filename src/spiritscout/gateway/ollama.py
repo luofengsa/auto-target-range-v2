@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Ollama 原生协议：共享端点推理槽，保留思考、工具调用与原生耗时。"""
 from __future__ import annotations
 

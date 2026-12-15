@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """模型调用、路由、主备切换与 Token 用量统计。
 
 多模型协作调用位于 gateway.collab。"""

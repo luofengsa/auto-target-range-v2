@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 真实帧列表 / 协议树 / 原始字节三窗格；每个实例绑定一个会话。 */
 const PacketBrowser = (() => {

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """暂停保留运行实例，审批目的不透传远端，裁决后仍遵守暂停门。"""
 from __future__ import annotations
 

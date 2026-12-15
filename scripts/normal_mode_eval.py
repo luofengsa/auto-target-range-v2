@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """正常模式可复现对照：本地夹具、真实网关/证据登记，显式 --run-live 才调用 DeepSeek。
 
 这是受控工具环评测，不包含主 Agent DAG、真实靶场、报告生成或难题成功率评测。

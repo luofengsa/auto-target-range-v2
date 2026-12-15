@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """浏览器人工接管工具：显示页面、等待用户确认、最小化后保留会话。"""
 from __future__ import annotations
 

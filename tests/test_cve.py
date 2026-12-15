@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """验证 CVE 原文、拒绝记录、分页、失败/过期、离线边界和同步水位。"""
 from __future__ import annotations
 

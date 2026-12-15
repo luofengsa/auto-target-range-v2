@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """模型档案只读核对；声明、官方参考与实际请求分列，不探测付费端点。"""
 from __future__ import annotations
 

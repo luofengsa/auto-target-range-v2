@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话档案：从持久化黑板与产出目录读取，不从事件流猜测事实。"""
 
 from __future__ import annotations

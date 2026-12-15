@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """单个 CTF 解题回合的编排；Agent 保留工具、状态与专项覆写钩子。"""
 
 from __future__ import annotations

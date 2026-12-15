@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """重复结果后的显式行动复核；同一模型选择动作，不预设解法或终止调查。"""
 from __future__ import annotations
 

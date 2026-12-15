@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """比赛平台档案与适配器：读取题目、管理实例、提交结果并保存进度。
 
 请求方式和字段映射来自平台档案，保留操作回执供模型核对。"""

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 仪表盘：执行与成果在前，费用、缓存和证据使用同一条北京时间轴。 */
 .dash-console { display: grid; gap: 18px; padding-bottom: 28px; }
 .dash-toolbar, .dash-panel > header, .dash-live-session > header, .dash-finding > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

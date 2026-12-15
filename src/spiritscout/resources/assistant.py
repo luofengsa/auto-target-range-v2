@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """资源管理对话：模型提案与安装执行分离，变更按持久化提案确认。"""
 
 from __future__ import annotations

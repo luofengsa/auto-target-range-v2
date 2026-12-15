@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读关联任务、实际成果与用量；执行结束不冒充解题成功，公共成本不强行摊派。"""
 from __future__ import annotations
 

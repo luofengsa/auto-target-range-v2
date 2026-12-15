@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """按需查询当前 Agent 可见的 MCP 工具；不复制全量 schema 到每次模型请求。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """传递失效只读计算，保留无关分支与历史版本，循环／长链不会递归崩溃。"""
 import json
 import tempfile

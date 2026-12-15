@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """工具策略与分模式审批。
 
 CTF、智能体模式自动授权并记录操作；SRC 模式按工具风险与动作类别审批。"""

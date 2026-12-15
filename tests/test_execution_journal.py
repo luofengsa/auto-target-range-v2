@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """执行台账、单次审批、SQLite 原子性与旧库升级的集成回归。"""
 
 from __future__ import annotations

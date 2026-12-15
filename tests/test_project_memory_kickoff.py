@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """开工前项目记忆：范围确认必须经用户答复，记忆本身不构成授权。"""
 
 from __future__ import annotations

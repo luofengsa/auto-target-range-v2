@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """模型可自主选择的技能目录与按需文件读取；不执行技能脚本。"""
 from __future__ import annotations
 

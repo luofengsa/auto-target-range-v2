@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """将未接入专用回调的 Agent 输出节流写入审计，供 SSE 实时回放。"""
 from __future__ import annotations
 

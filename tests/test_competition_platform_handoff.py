@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """平台供给回执、旧列题状态与专项执行者上下文必须保持一致。"""
 from __future__ import annotations
 

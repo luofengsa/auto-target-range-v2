@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """模型网关：端点接入、路由、故障切换、用量统计与协作调用。"""
 
 from spiritscout.gateway.backends import extract_json

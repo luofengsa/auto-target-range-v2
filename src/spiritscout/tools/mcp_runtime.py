@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话 MCP 连接、工具注册与后台续握；资源清理由基础设施句柄统一负责。"""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地 LLM 的 MCP 服务器：把本机推理端点接成一组工具。
 
 模型跑在自己机器上，提问不出网、不计费，适合拿它做摘要、改写、批量分类这类

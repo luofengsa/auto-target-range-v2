@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 会话页流式正文定格：模型调用收尾（model.call / model.failed / model.cancelled）
    必须立刻把 .tl-say 原文替换为 Markdown 渲染，不能等下一次回合边界——

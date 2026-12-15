@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """世界状态片段：系统提示保持稳定，授权扩围只追加自包含的变化片段。"""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """按执行来源回读沙箱日志；完整文件留在沙箱，仅返回有指纹的文本页。"""
 from __future__ import annotations
 

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 .schedule-page { max-width: 1300px; margin: 0 auto; }
 .schedule-layout { display: grid; grid-template-columns: minmax(260px,360px) minmax(0,1fr); gap: 24px; margin-top: 20px; align-items: start; }
 .schedule-form,.schedule-card { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }

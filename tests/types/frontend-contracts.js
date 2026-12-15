@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // 只由 tsc 检查，不加载到页面；反例未报错时 @ts-expect-error 会使检查失败。
 const typedStore = TaskTrace.create();
 TaskTrace.reduce(typedStore, {type:'agent.delta', actor:'agent-a', detail:{kind:'text',turn:1,text:'进展'}}, 128);

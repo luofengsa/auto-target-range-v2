@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AI 附件的离线只读检查器；作为独立脚本在既有沙箱内运行，不执行附件代码。"""
 from __future__ import annotations
 

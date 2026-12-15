@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """定时任务持久化、幂等投递、忙碌/暂停等待与接口校验；不调用真实模型。"""
 
 from __future__ import annotations

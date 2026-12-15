@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """补充审计回归：真实沙箱/HTTP/子进程与任务结果、并发提交边界。"""
 
 from __future__ import annotations

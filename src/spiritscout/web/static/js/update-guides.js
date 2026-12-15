@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 更新教程只展示操作说明；不向后端提交这些命令，不猜测不存在的发布产物。 */
 const UpdateGuides = (() => {

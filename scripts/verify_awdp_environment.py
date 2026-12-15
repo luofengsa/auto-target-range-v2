@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """在真实轻量 AWDP 沙箱断网编译微型项目，不调用模型或执行附件。"""
 from __future__ import annotations
 

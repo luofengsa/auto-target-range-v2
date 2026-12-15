@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """独立节点实测：所有测试请求经临时 Mihomo 固定出口，不影响会话。"""
 from __future__ import annotations
 

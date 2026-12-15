@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """显式真实测试专用的费用计量；不接入生产网关或业务预算。
 
 每次物理请求先预留最高单价费用；在途请求释放预留前等待，不因并发占用

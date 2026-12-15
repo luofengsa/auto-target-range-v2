@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """项目分区路由：用户创建的共享记忆分区。
 
 项目不是授权分区：不携带、不扩大任何授权；测试边界仍由模型结合本次用户上下文维护。

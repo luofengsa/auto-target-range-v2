@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地工具索引的接口：读配置、写目录、重扫、清暂存。
 
 边界都在这层：目录必须是已存在的绝对路径，驱动器根直接拒；接口本身不执行

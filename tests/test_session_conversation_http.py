@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """真实 LiteLLM/OpenAI SDK 通过本机端点验证续聊读取工具往返。"""
 from __future__ import annotations
 

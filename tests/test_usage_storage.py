@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """用量逐笔事务、旧格式迁移、读取缓存失效和资源游标回归。"""
 
 from __future__ import annotations

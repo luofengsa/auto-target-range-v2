@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """公开阶段目录独立于聊天页，且不会把推理／工具回执当成探索正文。"""
 import json
 import tempfile

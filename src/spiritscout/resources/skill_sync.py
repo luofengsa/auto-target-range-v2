@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """自定义技能库的仓库侧真源：``configs/skills.yaml``。
 
 技能原本只存在资源库的 ``settings`` 表里（``kind='skill'``），而资源库在

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """端点用量归一化；流式 usage 是累计快照，不是可相加的增量。"""
 from __future__ import annotations
 

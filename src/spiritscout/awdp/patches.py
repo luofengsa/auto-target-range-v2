@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """校验 AWDP shell 脚本或 tar.gz 提交件，并安全发布产物快照。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 测试记录归入资产工作区；只读显式关联，请求按会话与视图隔离。 */
 const CoveragePage = (() => {
   const labels={untested:'尚未开始',running:'进行中',blocked:'受阻',pending:'待验证',refuted:'本次未复现',confirmed:'已独立确认'};

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """真实数据包索引：保留 tshark 解析来源，不把应用层交互伪装成网络帧。"""
 from __future__ import annotations
 

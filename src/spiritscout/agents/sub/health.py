@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """根据进展、价值、失败和风险评估路线，记录成本并处理剪枝与合并。"""
 
 from __future__ import annotations

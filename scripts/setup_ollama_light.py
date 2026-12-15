@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """创建独立 Ollama 轻量配置，不修改正常模式或原始 Qwen 模型。"""
 from __future__ import annotations
 

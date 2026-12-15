@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """工具参数截断重发 + 页面观察保文案的回归测试。
 
 场景一（网关层）：模型把单次工具参数写得超长，生成中途被掐断，litellm

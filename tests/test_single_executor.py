@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """单执行者装配、无主控运行与真实 SIGPIPE 区分回归。"""
 from __future__ import annotations
 

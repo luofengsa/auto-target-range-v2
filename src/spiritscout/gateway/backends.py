@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """模型协议适配：LiteLLM 端点与离线 Mock。
 
 统一工具调用返回结构和流式增量回调；Mock 支持固定应答与故障注入。"""

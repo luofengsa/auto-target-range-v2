@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """CTF 执行者的公开探索落盘与上下文回读，不从正文推断因果。"""
 from __future__ import annotations
 

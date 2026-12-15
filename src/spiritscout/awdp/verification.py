@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """最终赛事补丁包的离线双环境回归及不可由沙箱改写的哈希回执。"""
 from __future__ import annotations
 

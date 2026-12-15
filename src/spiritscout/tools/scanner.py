@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """扫描器适配：沿用沙箱、审批和审计，完整 JSONL 落盘后逐条共享线索。"""
 from __future__ import annotations
 

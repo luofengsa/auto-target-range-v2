@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话注册、持久化和生命周期管理。
 
 各会话使用独立工作区和配置副本；meta.json 用于重启恢复。

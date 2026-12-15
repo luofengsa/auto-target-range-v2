@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """CTF / 智能体模式全自动操作；SRC 仍按调用即时审批。"""
 
 from __future__ import annotations

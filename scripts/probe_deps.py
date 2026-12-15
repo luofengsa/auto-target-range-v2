@@ -1,4 +1,8 @@
 #!/usr/bin/env python
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """检查灵枢的运行依赖是否装齐。
 
 给启动脚本用的轻量探针：按 `pyproject.toml` 里声明的**分发名**查

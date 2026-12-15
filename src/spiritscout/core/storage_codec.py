@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地存储的无损编码；原文与压缩记录可混读，不参与模型上下文裁剪。"""
 from __future__ import annotations
 

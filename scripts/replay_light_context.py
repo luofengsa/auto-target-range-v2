@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读回放真实轻量会话的上下文；不调用模型、不执行历史工具、不修改会话数据库。
 
 用法：.venv/bin/python scripts/replay_light_context.py --session PATH --find main --output REPORT.json

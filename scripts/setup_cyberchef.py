@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """安装锁定的官方 CyberChef Node API，不修改系统 Node 或用户配置。"""
 from __future__ import annotations
 

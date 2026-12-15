@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """以无外部目标的小型输入契约附件，多轮验证轻量编辑、打包、回归和结束状态。"""
 from __future__ import annotations
 

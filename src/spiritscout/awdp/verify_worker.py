@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """在独立 bubblewrap 中解包最终提交件并执行冻结的断言/unittest；仅使用标准库。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本机目录选择：给控制台的「选择文件夹」按钮配一个原生对话框。
 
 对话框由子进程弹（Tk 必须在主线程、且不能卡住 Web 的事件循环）。子进程只做一件事：

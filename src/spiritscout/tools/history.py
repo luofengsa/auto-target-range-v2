@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """按需读取历史档案；读取不产生网络请求，也不把旧观察提升为当前事实。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AWDP gzip/tar 文件规范与安全解包；仅依赖标准库，可冻结到验证沙箱。"""
 from __future__ import annotations
 

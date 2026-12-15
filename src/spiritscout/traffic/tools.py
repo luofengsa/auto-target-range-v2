@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """按会话复用已采集证据；三个工具均为本地只读，不重新请求目标。"""
 from __future__ import annotations
 

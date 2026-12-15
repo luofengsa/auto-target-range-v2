@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /** 审计字节游标；不是事件 seq，也不是数组下标。 */
 export type AuditCursor = number;
 export type TaskStatus = 'running' | 'waiting' | 'done' | 'failed' | 'cancelled' | 'pruned';

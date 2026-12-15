@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """MCP 环境变更提示不等同于 DoS；可信单工具配置不扩大审批许可。"""
 
 from __future__ import annotations

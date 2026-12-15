@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """供应商认证/额度：本地真实 HTTP 协议、密钥库与 Web API，绝不请求付费模型。"""
 from __future__ import annotations
 

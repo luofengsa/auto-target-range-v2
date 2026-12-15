@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """错误原文定位、冻结源码预检、真实沙箱打包入口的定向回归。"""
 from __future__ import annotations
 

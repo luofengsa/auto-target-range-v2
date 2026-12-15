@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """平台适配器测试：档案解析、列题映射、实例生命周期、提交判定。
 
 平台契约回到适配器边界：HTTP 用 httpx.MockTransport 模拟（含传输层

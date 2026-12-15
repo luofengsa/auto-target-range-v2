@@ -1,4 +1,8 @@
-﻿"""知识库向量检索：Chroma 存储与可配置的 embedding。"""
+﻿# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
+"""知识库向量检索：Chroma 存储与可配置的 embedding。"""
 
 from __future__ import annotations
 

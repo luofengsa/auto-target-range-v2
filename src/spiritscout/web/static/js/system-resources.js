@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 只更新稳定节点，不重建浮层；页面隐藏时中止请求和轮询。 */
 (() => {
   const trigger = document.getElementById('system-resource-toggle');

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """普通 CTF 保持路线连续性，人工提交回执不诱发重复探测。"""
 from __future__ import annotations
 

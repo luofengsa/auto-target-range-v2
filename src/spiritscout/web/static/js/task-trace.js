@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 公开正文按意图聚合；调用与结果收进对应消息的默认折叠明细。 */
 /** @typedef {import('./frontend-types').AuditEvent} AuditEvent */

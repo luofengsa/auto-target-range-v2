@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """可追溯漏洞假设生命周期；记录复用现有探索图，不另建存储层。"""
 
 from __future__ import annotations

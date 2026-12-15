@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """进程内短期端点能力记忆；只记录明确拒绝且成功降级过的可选参数。"""
 
 from __future__ import annotations

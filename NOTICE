@@ -1,0 +1,23 @@
+auto-target-range-v2
+Copyright 2026 luofengsa and contributors
+https://github.com/luofengsa/auto-target-range-v2
+
+本项目依据 Apache License, Version 2.0 授权；完整条款见 LICENSE。
+仓库已于 2026 年移交 luofengsa 组织维护；各贡献者的著作权记录见 .github/CONTRIBUTORS.md 与 Git 历史。
+
+上游作品与修改说明
+本仓库基于 FLIAZ/SpiritScout（灵枢，https://github.com/FLIAZ/SpiritScout）修改和扩展而来。
+上游作品版权与许可声明保留如下：
+  Copyright 2026 FLIAZ and Contributors
+  Licensed under the Apache License, Version 2.0.
+上游贡献者包括 F1iAz、BProbie 等（见 .github/CONTRIBUTORS.md）。
+本仓库在合并上游版本的基础上进行了大量重构、模块新增、协议实现、原生桌面端移植与缺陷修复；
+修改及新增部分由 qzuser、qeryy 及 auto-target-range-v2 贡献者完成，版权归各自作者所有，
+并按 Apache License 2.0 授权。上游原作者与贡献者对其原始作品保留原有版权，本 NOTICE 不改变该等权利。
+
+第三方组件与参考材料
+- 桌面端依赖 SaltUI 等第三方组件：许可与声明见 desktop/THIRD_PARTY_NOTICES.md 和
+  desktop/THIRD_PARTY/SaltUI-LICENSE.txt。
+- 项目依赖的 Python、npm、Gradle 第三方包由各自的包元数据与许可证随附，适用其各自许可。
+- 知识库、Skill、参考项目与外部 MCP 的来源及许可说明见 README.md「致谢」与 README_EN.md。
+上述第三方材料保留各自许可证；Apache-2.0 仅适用于项目有权许可的原创代码与修改。

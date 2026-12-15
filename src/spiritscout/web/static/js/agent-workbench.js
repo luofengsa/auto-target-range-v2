@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 每个实例独立聚合，SSE 历史回放与实时增量共用，模型文本复用安全 Markdown 渲染，工具原始响应保持纯文本。 */
 const AgentWorkbench = (() => {

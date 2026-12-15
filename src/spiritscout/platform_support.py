@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """原生平台的进程与 Node.js 入口；不借助 shell 解释用户参数。"""
 
 from __future__ import annotations

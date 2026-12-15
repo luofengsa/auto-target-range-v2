@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """火山个人套餐只读 OpenAPI：查询凭据与推理 Key 分开，固定主机与 Action。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Exa 公开资料检索：有时效的共享结果缓存、并发合并和稳定的模型输出。"""
 from __future__ import annotations
 

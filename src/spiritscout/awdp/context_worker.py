@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """沙箱内的离线源码导航索引；只解析快照，不导入附件或执行项目配置。"""
 from __future__ import annotations
 

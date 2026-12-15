@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地模型连通性入口允许无密钥；远端通用条目仍遵守既有密钥契约。"""
 from __future__ import annotations
 

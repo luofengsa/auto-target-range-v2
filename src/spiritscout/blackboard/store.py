@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """黑板存储：SQLite 强一致 + 版本号乐观锁 + 写入权限分级 + 事件发布。
 
 设计书 6.1 一致性机制：

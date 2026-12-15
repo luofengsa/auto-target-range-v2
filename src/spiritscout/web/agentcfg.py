@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """角色模型指派与会话命名候选的配置读写。
 
 两段配置一起读取并原子写回；保存前校验模型 ID。"""

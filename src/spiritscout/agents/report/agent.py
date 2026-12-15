@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """生成 SRC 报告：已收录漏洞进入正文，其余候选在附录计数。
 
 报告包含授权与 AI 参与声明，落盘前脱敏；该角色只读黑板。"""

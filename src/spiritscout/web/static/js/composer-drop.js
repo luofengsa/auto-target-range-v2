@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 拖放只加入所在页面的当前草稿，仍由用户点击发送；普通文本拖动保持原行为。 */
 const ComposerDrop = (() => {

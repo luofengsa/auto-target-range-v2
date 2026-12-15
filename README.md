@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 <div align="center">
 
 # 灵枢 · SpiritScout
@@ -9,7 +11,7 @@
 
 **简体中文 · [English](README_EN.md)**
 
-[![Version](https://img.shields.io/badge/version-v1.3.1-2563eb?style=flat-square)](CHANGELOG.md) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE)
+[![Version](https://img.shields.io/badge/version-v1.3.1-2563eb?style=flat-square)](CHANGELOG.md) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
 
 [快速开始](#快速开始) · [三种模式](#三种模式) · [界面](#界面) · [工作原理](#工作原理) · [配置参考](#配置参考) · [常见问题](#常见问题) · [部署指南](docs/部署与配置.md)
 
@@ -569,7 +571,9 @@ Docker 用 `python deploy.py migrate`；手工迁移时停服 → 拷 `.spiritsc
 
 ## 许可与使用约定
 
-项目代码采用 [Apache License 2.0](LICENSE)。引用的知识库、Skill 和外部工具遵循各自的许可证。
+- 项目代码采用 [Apache License 2.0](LICENSE)，完整条款以根目录 `LICENSE` 为准。版权所有 © 2026 luofengsa and contributors；上游 SpiritScout 源自 [FLIAZ/SpiritScout](https://github.com/FLIAZ/SpiritScout)，其原始版权归 FLIAZ 及上游贡献者所有，详见 [NOTICE](NOTICE)。
+- 项目按 DCO 1.1 接受贡献（不要求 CLA）：每个提交通过 `Signed-off-by` 表示有权按 Apache-2.0 提交；贡献者保留各自贡献的版权，权利传承和署名见 [CONTRIBUTOR_RIGHTS.md](CONTRIBUTOR_RIGHTS.md)、[.github/CONTRIBUTORS.md](.github/CONTRIBUTORS.md) 与 [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)。
+- 源文件带有 SPDX 版权与 `Apache-2.0` 标识；引用的知识库、Skill、参考项目和外部工具遵循各自的许可证，第三方声明见 [NOTICE](NOTICE) 与 [desktop/THIRD_PARTY_NOTICES.md](desktop/THIRD_PARTY_NOTICES.md)。
 
 <details>
 <summary>法律免责声明与使用合规须知</summary>

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """统一测试机会投影与行动收益指标。
 
 机会分数只表达当前证据下的执行就绪度、信息增益和重复成本，不代表漏洞

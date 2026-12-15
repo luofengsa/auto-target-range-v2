@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """督导识别摘要及来源，进度数字和投递状态不消耗新一轮模型调用。"""
 from __future__ import annotations
 

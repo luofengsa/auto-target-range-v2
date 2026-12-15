@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """HTTP 技术线索：只记录实际响应头、标签和资源路径，不猜测服务端技术。"""
 
 from __future__ import annotations

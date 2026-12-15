@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Linux 会话录制代理：独立 Go 进程、私有原文、可验证的调用归属。"""
 from __future__ import annotations
 

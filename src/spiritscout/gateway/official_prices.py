@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """从官方公开价目表读取价格；不发送密钥，不访问账户或购买接口，不执行远端脚本。"""
 from __future__ import annotations
 

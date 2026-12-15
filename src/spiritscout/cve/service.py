@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """固定官方公开源查询；缓存、分页与失败状态显式返回，不生成现场证据。"""
 from __future__ import annotations
 

@@ -1,4 +1,8 @@
 ﻿#Requires -Version 5.1
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 <#
 .SYNOPSIS
     Build a self-contained Python runtime for the native SpiritScout desktop app.

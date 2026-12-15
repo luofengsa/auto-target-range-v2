@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量 AWDP 源码扫描契约；结果可分页回读，扫描不直接登记漏洞。"""
 from __future__ import annotations
 

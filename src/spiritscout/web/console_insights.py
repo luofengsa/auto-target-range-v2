@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """可独立挂载的控制台通知与用量模块；主应用负责认证和静态资源接入。"""
 from __future__ import annotations
 

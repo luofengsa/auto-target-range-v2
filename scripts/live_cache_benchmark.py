@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """一次性真实综合 CTF 对照，费用与时间保护仅限此测试进程。"""
 import argparse
 import asyncio

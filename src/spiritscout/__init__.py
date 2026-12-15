@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """灵枢（SpiritScout）渗透测试智能体系统。
 
 架构：主Agent集中元决策 + 环形子Agent集群并行探索 + 黑板架构共享状态

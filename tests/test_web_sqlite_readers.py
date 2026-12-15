@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读会话连接及时释放，含 URI 特殊字符的路径保持原数据库身份。"""
 from __future__ import annotations
 

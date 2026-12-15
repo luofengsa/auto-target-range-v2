@@ -7,6 +7,9 @@
 
 **修 CI / Release 的失败，并补齐跨平台兜底。**
 
+- **开源许可与贡献治理**：补齐根目录 Apache License 2.0 标准全文、`NOTICE` 上游与第三方归属、
+  `CONTRIBUTOR_RIGHTS.md`、`DCO` 1.1 与 `.github/` 贡献指南、贡献者名单和 PR 模板；
+  为主要源文件补充 SPDX 版权与许可标识，版本号保持不变。
 - **上游同步（FLIAZ/SpiritScout #27）**：SRC 内置浏览器在 Docker Desktop 异常重启后，
   残留的 X99 锁和 socket 会让入口误判显示服务已就绪、导致浏览器持续重启；入口改为先清
   `/tmp/.X99-lock` 与 socket，再用 `xdpyinfo` 真实探活并检测 Xvfb 提前退出，不清空

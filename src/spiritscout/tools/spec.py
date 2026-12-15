@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """工具规格与结果模型。
 
 每个工具声明：类型（CLI/Docker/MCP）、风险级别、参数 schema、超时、

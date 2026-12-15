@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # 在 Fedora 44 源码部署机准备 AWDP 工具链；联网准备、断网验收分开执行。
 set -euo pipefail
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """独立付费测试的计量、等待和跨进程保守恢复；不发付费请求。"""
 from __future__ import annotations
 

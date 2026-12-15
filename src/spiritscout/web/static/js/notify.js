@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 const ConsoleNotify = (() => {
   const SEEN_KEY = "ss.notify.seen", READ_KEY = "ss.notify.read", ENABLED_KEY = "ss.notify.enabled";

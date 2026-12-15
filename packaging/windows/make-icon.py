@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """把网页标签页的图标（static/favicon.svg）做成 Windows 的 .ico。
 
 桌面版的窗口图标、任务栏图标、资源管理器图标都取 exe 里嵌的那一个，

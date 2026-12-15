@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 节点管理不改变运行中会话的固定出口。凭据仅在提交时发送。 */
 const ProxyPoolPage = (() => {

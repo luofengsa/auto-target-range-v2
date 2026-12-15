@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读图像工具：固定本次读取快照，交给当前角色模型查看，不向审计写 Base64。"""
 from __future__ import annotations
 

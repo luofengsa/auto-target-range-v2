@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """竞赛连续调度：中榜释放名额时，不等待同批或同题其他任务。"""
 from __future__ import annotations
 

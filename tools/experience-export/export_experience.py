@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """把运行期经验库导出成仓库跟踪的脱敏快照。
 
 数据源：``.spiritscout/experience.db`` 的 ``insights`` 表

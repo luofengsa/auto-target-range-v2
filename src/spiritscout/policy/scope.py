@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """授权事实与范围标注：测试边界由模型在上下文中维护。
 
 用户声明、项目规则与扩围答复交给模型理解，不在后端匹配禁打目标。

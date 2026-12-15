@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """真实 tshark 离线解析 / 重组与后台生命周期，不假称具备实时抓包权限。"""
 from __future__ import annotations
 

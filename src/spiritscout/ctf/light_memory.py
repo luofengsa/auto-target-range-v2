@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量路线的原文目录与模型笔记；不从助手正文推断事实或替模型规划。"""
 from __future__ import annotations
 

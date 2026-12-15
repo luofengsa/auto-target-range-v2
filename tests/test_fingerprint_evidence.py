@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """技术栈识别以标签和头部为依据；证据不足是正常阴性结果。"""
 
 from __future__ import annotations

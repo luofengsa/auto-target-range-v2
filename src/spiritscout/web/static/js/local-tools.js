@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 本地工具索引：设置目录，让 Agent 检索并运行本机工具，且用完还原原目录。 */
 const LocalToolsPage = (() => {
   const EMPTY = { config: { enabled: false, dirs: [] }, tools: [], summary: {} };

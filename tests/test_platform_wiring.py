@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """平台接线测试：主 Agent 调度期开容器/完成回收/复盘事实 + 装配完成态过滤。
 
 平台适配器本体在 test_platform_adapter（httpx.MockTransport 全真路径）；

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """更新 API 沿用控制台认证；健康回执另用一次性更新令牌。"""
 
 from __future__ import annotations

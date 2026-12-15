@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 // Skill/MCP 目录共享筛选契约；保留 false、分页、时间与连接摘要脱敏。
 const assert = require('node:assert/strict');

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """操作审批队列。
 
 只合并相同调用 ID 与参数摘要；批准仅对当前调用有效。审批无超时默认值，

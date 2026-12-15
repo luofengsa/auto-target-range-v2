@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """可恢复的模型服务故障与重试间隔；不重试配置、鉴权或本地编程错误。"""
 from __future__ import annotations
 

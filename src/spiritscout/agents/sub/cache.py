@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """子 Agent 内各路线共享的缓存，生命周期与 Agent 一致。"""
 
 from __future__ import annotations

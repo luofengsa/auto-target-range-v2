@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """业务分析：通过浏览器和 HTTP 工具记录页面、接口与流程，整理业务上下文。
 
 页面和接口观测写入黑板，由业务分析模型归纳角色、对象和流程。"""

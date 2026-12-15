@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """页面资源传输回归：静态压缩与实时接口彼此隔离，不调用模型。"""
 from __future__ import annotations
 

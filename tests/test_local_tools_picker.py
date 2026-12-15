@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """「选择文件夹」对话框：确认选中路径能直接进配置，取消与失败都不改配置。
 
 真正的原生窗口不在测试里弹（会卡住跑测试的人），用 mock 替换

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // Linux 会话录制进程。只监听回环地址；控制面经 stdin/stdout，不安装系统 CA。
 package main
 

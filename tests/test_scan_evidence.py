@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """扫描证据按原字节交付、候选门与访问边界；不调用付费模型。"""
 from __future__ import annotations
 

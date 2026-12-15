@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """单机工作区运行锁；不把可被沙箱修改的锁文件放进会话目录。"""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地工具运行器：复制到暂存目录里跑，跑完把原目录还原成用之前的样子。
 
 要求只有一句：**用完之后不得有残留**。做法是把风险按顺序压掉：

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 英文界面词表；键为中文源文案，{n} 只代表受保护的模板插值。 */
 const EN_MESSAGES = Object.freeze({

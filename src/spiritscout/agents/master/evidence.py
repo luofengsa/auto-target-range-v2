@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """实时督导的决策依据校验；验证来源与新鲜度，不替模型评判路线价值。"""
 from __future__ import annotations
 

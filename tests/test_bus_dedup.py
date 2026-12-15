@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """总线事件幂等去重：重复事件不重复执行，去重窗口有界不随会话增长。"""
 
 from __future__ import annotations

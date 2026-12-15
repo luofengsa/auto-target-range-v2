@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 .language-switch { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer; }
 .language-switch:hover { color: var(--accent-ink); border-color: var(--accent); }
 .language-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

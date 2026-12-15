@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 会话与全局流量页共用只读浏览器；离开、切会话时丢弃旧请求。 */
 const TrafficPage = (() => {

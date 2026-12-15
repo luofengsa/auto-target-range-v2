@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """原文续读与验证错误反馈：模型可直接使用真实入口，不需要猜参数或路径。"""
 from __future__ import annotations
 

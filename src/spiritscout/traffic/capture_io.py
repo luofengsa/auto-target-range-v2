@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """目录删除前必须等本次证据写入结束；与采集进程解耦以避免循环导入。"""
 from __future__ import annotations
 

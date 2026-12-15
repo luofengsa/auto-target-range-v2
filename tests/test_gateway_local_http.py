@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """真实 SDK 经本机 HTTP 兼容端点验证参数回退；不连接任何付费供应商。"""
 from __future__ import annotations
 

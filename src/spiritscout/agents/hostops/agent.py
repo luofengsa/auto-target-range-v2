@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """端口测绘、服务审计与横向线索分析。
 
 SRC 按任务自主调查并保留证据；凭据通过秘密引用复用。CTF 模式不装配这些角色。"""

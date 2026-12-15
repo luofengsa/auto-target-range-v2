@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """竞赛解题策略提示：目标是单位时间得分，不是完整研究或赛后写作。"""
 
 from __future__ import annotations

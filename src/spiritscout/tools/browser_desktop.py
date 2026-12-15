@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """源码部署的可见 Chrome：自动启动专用配置档案，独立于 MCP 连接存活。"""
 from __future__ import annotations
 

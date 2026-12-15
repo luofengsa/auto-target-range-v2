@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """在临时仓库使用真实 venv/pip 安装本地夹具，验证安装入口；不联网。"""
 from __future__ import annotations
 

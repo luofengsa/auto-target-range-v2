@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """企业资产 Provider 生成归属证据与 ICP 候选，不直接扩大测试范围。"""
 
 from __future__ import annotations

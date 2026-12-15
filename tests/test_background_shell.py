@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """真实 Linux 沙箱持续输出、条件等待、定时唤醒及进程组回收。"""
 
 from __future__ import annotations

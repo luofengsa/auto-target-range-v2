@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 单一调度器：SSE 负责即时反馈，轮询负责静默期和断线兜底。 */
 const ConsolePolling = (() => {

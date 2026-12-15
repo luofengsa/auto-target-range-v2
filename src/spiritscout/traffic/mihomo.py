@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """代理页和会话共用 Mihomo 运行时定位，不依赖 Web 进程的工作目录。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """正常模式：发布证据和完成确认均成功才结束，失败不能留下可误确认的答案。"""
 from __future__ import annotations
 

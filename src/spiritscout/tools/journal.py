@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """执行台账：同一会话 SQLite 内原子记录状态与事件，敏感结果只存密文。
 
 此层不自动重放历史调用；running/unknown 记录必须由恢复流程核实。

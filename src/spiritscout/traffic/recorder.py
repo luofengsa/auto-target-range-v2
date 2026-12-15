@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话 HTTP 证据索引：旁路记录，不改变请求、下载上限和工具结果。"""
 from __future__ import annotations
 

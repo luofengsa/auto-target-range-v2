@@ -1,4 +1,8 @@
-﻿"""本地 LLM 的 MCP 服务器：协议走通、工具真的能拿到模型输出。
+﻿# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
+"""本地 LLM 的 MCP 服务器：协议走通、工具真的能拿到模型输出。
 
 这条链路最容易坏在两个地方：一是 stdio 上的 JSON-RPC 说错话，客户端的握手直接
 挂住；二是端点连不上时只抛一个 URLError，使用者看不出「后端没起」还是「地址配

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """精确调用去重：单事件循环内原子占位，同伴订阅在途结果；失败不缓存。"""
 from __future__ import annotations
 

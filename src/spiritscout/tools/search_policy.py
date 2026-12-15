@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """网页搜索的能力边界；智能体竞赛禁止出网检索，独立于操作预授权。"""
 from __future__ import annotations
 

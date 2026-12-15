@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 经验列表、来源会话和提炼记录。 */
 const ExperiencePage = (() => {
   const state = {items: [], offset: 0, q: "", tag: "", generation: 0, more: false, total: 0};

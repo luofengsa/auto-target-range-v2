@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 回归：附件芯片绑定必须读「当前」S.compFiles/S.homeFiles。
  * 旧实现把数组引用捕获进 onchange 闭包，而切会话/发送后会整体换新数组，

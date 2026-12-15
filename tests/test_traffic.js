@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 无浏览器单测：切会话/离页的迟到响应不能覆盖新页面，详情只输出转义文本。 */
 const assert = require("node:assert/strict");

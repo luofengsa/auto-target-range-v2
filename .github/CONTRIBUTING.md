@@ -65,7 +65,26 @@ Dockerfile、Compose 和通用部署代码仍正常维护、提交。
 未经用户明确同意，不执行远端推送、标签推送、PR 合并或发布；修改完成、测试通过或
 完成本地 commit 不代表获得推送授权。用户已经明确授权本次目标和范围时无需重复询问。
 
+## 开源许可与贡献签名
+
+- 本项目按 [Apache License 2.0](../LICENSE) 发布。贡献者保留自己原创贡献的版权，并按 Apache-2.0 第 2、3 条授予版权与适用的专利许可；第 6 条保留商标权。完整权利链见 [CONTRIBUTOR_RIGHTS.md](../CONTRIBUTOR_RIGHTS.md)。
+- 本项目使用 [DCO 1.1](../DCO)，不要求 CLA。每个非合并提交的说明末尾必须有 `Signed-off-by: 姓名 <邮箱>`，其邮箱与本提交的作者或提交者邮箱一致，表示提交者有权按 Apache-2.0 提交贡献。
+- 新提交请使用 `git commit -s`（或 `git commit --signoff`）；为已有提交补签可用 `git rebase --signoff origin/main`（若已推送需与维护者协调，不强制推送共享分支）。也可通过 GitHub 网页在提交信息末尾手动添加签名行。
+- 本地提交后运行 `bash scripts/check-dco.sh origin/main..HEAD`，确认范围内每个非合并提交均有有效签名；该脚本只做本地文本核对。
+- 修改或从上游 SpiritScout（FLIAZ 等）同步文件时，保留原有版权、许可和修改说明；新增源文件按文件类型加 SPDX 头（见下），其中第三方/上游来源注明原版权，新增原创内容注明 `2026 luofengsa and contributors`，许可标识为 `Apache-2.0`。引用第三方素材或新增依赖时，仅合并许可兼容的内容，并按需更新 `NOTICE`、`desktop/THIRD_PARTY_NOTICES.md` 与致谢。
+- 合并由维护者核对 DCO、来源与许可证兼容性；版权归属以源文件头、NOTICE、DCO 签名和 Git 历史为准，贡献者名单见 [.github/CONTRIBUTORS.md](CONTRIBUTORS.md)。
+
+### 源文件 SPDX 头
+
+- Python、Shell、PowerShell 等使用 `#`，JavaScript/TypeScript、Go、Kotlin 等使用 `//`；CSS 使用 `/* ... */`，HTML 使用 `<!-- ... -->` 放在 `<!DOCTYPE html>` 之后。shebang 保持在第一行，编码声明紧随其后，`#Requires`、`@echo off` 等文件原有前置指令不得被破坏。
+- 项目修改或新增文件至少包含：
+  - `SPDX-FileCopyrightText: 2026 luofengsa and contributors`
+  - `SPDX-FileCopyrightText: 2026 FLIAZ and Contributors`（仅源自上游/保留上游版权的文件）
+  - `SPDX-License-Identifier: Apache-2.0`
+- 打包运行产物和 Gradle wrapper 等自动生成文件不加手写头；正文中涉及的第三方代码保留其原许可，不冒用项目 SPDX 头。
+
 ## 检查与验证
+
 
 在项目根目录执行，Windows 将 `.venv/bin/python` 替换为 `.venv\Scripts\python.exe`：
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """模型提问的送达与答复队列。
 
 问题和选项由模型提供，自由输入优先；同文问题合并，停止会话时唤醒等待项。

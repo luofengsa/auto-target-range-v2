@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """子 Agent 独立对话，可选引用实例任务，沿用原模式与审批。"""
 from __future__ import annotations
 

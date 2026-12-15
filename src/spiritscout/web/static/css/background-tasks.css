@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 后台任务是进程控制台，不复用流量表格：左侧队列负责扫视，右侧终端负责观察。 */
 #tab-background {
   --process-terminal: #20221f;

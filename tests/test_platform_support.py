@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """原生平台的真实锁竞争和 SQLite 并存，不依赖 Linux shell。"""
 
 import asyncio

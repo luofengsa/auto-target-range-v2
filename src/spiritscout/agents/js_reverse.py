@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """SRC JavaScript 静态分析角色；脚本不执行，敏感常量以秘密引用交接。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """在实际工具沙箱中按需查询本机用法，不把整套 CLI/API 文档塞进提示词。"""
 from __future__ import annotations
 

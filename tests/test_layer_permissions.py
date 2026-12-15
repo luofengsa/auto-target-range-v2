@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """黑板写权限回归：端口测绘/主机审计的 RECON_CLUE 线索写入。
 
 权限表缺 RECON_CLUE 时，PortScan / HostVuln 路线的线索留档在生产上

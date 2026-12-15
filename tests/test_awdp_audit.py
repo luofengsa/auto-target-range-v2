@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AWDP 源码扫描、技能接入与实际 patch.sh 应用；不调用模型或在线规则。"""
 from __future__ import annotations
 

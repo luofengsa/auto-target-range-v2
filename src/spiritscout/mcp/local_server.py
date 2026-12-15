@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """内置本地 MCP 服务：零依赖、单文件，跑在本机。
 
 设计取舍（为什么自己写而不引第三方）：

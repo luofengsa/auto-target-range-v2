@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """CTF 各方向的原生工具调用与持久对话执行。
 
 每条路线保留工具往返，按需读取同伴笔记和提交反馈；Flag 候选由模型登记。

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 会话记录：分类、列表和详情。 */
 .archive { --archive-teal:#426e72; --archive-plum:#80647f; --archive-blue:#527492;
   padding:6px 0 24px; }

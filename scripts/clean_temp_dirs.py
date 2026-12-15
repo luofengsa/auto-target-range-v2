@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """清掉测试跑出来的临时目录残留。
 
 Windows 上 `TemporaryDirectory` 的清理经常失败（SQLite/日志句柄还没放），

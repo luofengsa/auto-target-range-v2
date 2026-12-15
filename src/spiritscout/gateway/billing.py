@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """调用开始时固定官方报价；订阅费与 API 调用费用保持不同口径。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 模式仅决定常用入口；页面 ID 与旧链接保持兼容，不改变模型能力或执行流程。 */
 const SessionNavigation = (() => {

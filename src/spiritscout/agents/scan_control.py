@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """主控管理扫描者：待命、显式派遣、撤回及版本化指令，执行仍为独立异步任务。"""
 from __future__ import annotations
 

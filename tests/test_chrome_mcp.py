@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Chrome kit 接入：运行环境网关、现有登录态及工具权限保持可验证。"""
 
 from __future__ import annotations

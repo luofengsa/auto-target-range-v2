@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """主 Agent 模型请求契约：稳定前缀、原有参数与旧导入入口。"""
 
 from __future__ import annotations

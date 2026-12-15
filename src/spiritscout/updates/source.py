@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读安装识别与 Git 快进检查；不接受网页传入仓库地址或命令。"""
 
 from __future__ import annotations

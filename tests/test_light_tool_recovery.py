@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """实际工具沙箱的用法查询与完整日志回读；不依赖模型猜测或 Mock 执行。"""
 from __future__ import annotations
 

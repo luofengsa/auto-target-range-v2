@@ -1,3 +1,11 @@
+# 许可证与贡献治理文档随源码包分发，便于核对版权、DCO 与贡献流程。
+include NOTICE
+include DCO
+include CONTRIBUTOR_RIGHTS.md
+include .github/CONTRIBUTING.md
+include .github/CONTRIBUTORS.md
+include .github/PULL_REQUEST_TEMPLATE.md
+
 # 运维脚本：文档里直接让人跑 `python scripts/bootstrap.py` / `scripts/probe_deps.py`。
 # 平台启动器也需要随 sdist 发布，方便从源码包复现 Windows 与 Linux 入口。
 graft scripts

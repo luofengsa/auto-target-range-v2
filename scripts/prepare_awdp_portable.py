@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """准备沙箱可见的 TypeScript/Gradle 和 Maven 基础插件缓存；无需 root。"""
 from __future__ import annotations
 

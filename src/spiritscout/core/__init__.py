@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """核心层：数据模型、全局ID、事件、审计、异常。"""
 
 from spiritscout.core.exceptions import (

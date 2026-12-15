@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """供应商与模型配置的读取、校验和原子保存。
 
 YAML 只存接入配置；密钥由本机密钥库按供应商注入，API 不返回密钥。"""

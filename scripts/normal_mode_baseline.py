@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读回放正常模式历史的发送视图，输出体积指标；不调用模型、不改写会话。"""
 from __future__ import annotations
 

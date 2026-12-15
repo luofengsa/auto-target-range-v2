@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """从模型选定的修改文件生成赛事补丁包；不选择漏洞或执行补丁。"""
 from __future__ import annotations
 

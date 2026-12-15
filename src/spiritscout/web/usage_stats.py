@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """共享/会话用量的只读聚合，不复算重试用量，不用配置猜测历史供应商。"""
 from __future__ import annotations
 

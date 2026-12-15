@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """官方账户余额/套餐额度只读查询；失败保留旧值的时间，不把缺字段推成零。"""
 from __future__ import annotations
 

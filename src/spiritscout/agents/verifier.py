@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """独立复测角色与候选交接队列；危害含义由模型按用户原文判断。"""
 
 from __future__ import annotations

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """把 tools/experience-export/git-hooks/pre-commit 装进本仓库的 .git/hooks。
 
 钩子属于本机状态，不进版本库（.git/hooks 也不会被跟踪），所以每个 clone 都要装

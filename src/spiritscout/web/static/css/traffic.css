@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 流量以时间、方向和会话归属为主，不复用对话长列表的渲染状态。 */
 .traffic-browser { min-width: 0; }
 .traffic-original-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }

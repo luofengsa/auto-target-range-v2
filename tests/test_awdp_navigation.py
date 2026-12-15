@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """源码导航、精确编辑与实际沙箱/补丁链路；不把工具验证当作模型效果评测。"""
 from __future__ import annotations
 

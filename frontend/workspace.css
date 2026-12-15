@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 精密研究工作台：表面划分区域，字重表达层级，颜色只表达状态或交互。 */
 #app > main > section:not(#view-home):not(#view-session) { max-width: 1360px; margin-inline: auto; }
 main :is(h1, h2, h3, h4) { color: var(--ink); text-wrap: balance; }

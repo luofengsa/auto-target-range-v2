@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 总览只有观察与跳转操作；所有时间明确以 Asia/Shanghai 显示。 */
 const Dashboard = (() => {

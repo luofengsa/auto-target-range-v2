@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """费用覆盖率：已知金额与完整费用分开，币种不混加，缺配置不当作免费。"""
 from __future__ import annotations
 

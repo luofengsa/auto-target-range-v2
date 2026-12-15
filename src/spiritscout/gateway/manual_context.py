@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话手动压缩请求：持久化意图，由各上下文所有者在调用边界消费。"""
 from __future__ import annotations
 

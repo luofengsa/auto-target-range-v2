@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """模型注册表与主备关系。
 
 优先使用显式角色指派；未指派时按注册表顺序选择能力匹配的模型。"""

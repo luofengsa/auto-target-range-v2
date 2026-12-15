@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """稳定调查线索卡片与 HTTP 真实性消歧。
 
 这里只整理来源、响应差异和生命周期事实；是否值得继续投入仍由模型判断。

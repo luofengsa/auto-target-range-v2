@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Web 漏洞探测：通过基线和变异请求收集候选证据。
 
 模型引用必须能在实际响应中核对；候选写入黑板后交由独立复测角色审核。"""

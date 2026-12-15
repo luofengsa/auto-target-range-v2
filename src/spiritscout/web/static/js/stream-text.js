@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 只处理已净化的展示文本；数据、Markdown 解析和流式节奏仍由调用方负责。 */
 const StreamText = (() => {

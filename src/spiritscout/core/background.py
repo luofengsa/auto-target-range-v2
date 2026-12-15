@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """前台任务优先级与进程内后台槽；报告和经验提炼共用同一份计数。"""
 from __future__ import annotations
 

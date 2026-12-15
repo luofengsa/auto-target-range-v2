@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """内置本地 MCP 服务：协议握手、工具面、越界防护，以及 Windows 的编码坑。
 
 编码那条是踩出来的：`sys.stdout` 在 Windows 默认 GBK，中文描述被写成 GBK

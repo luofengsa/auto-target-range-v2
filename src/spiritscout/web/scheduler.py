@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """持久化独立自动任务与逐轮结果，兼容旧会话计划，不重放后台命令。"""
 
 from __future__ import annotations

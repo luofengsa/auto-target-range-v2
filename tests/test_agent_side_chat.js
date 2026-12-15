@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 通过控制器验证旁路创建/续聊的 API 契约，以及导航后异步返回隔离。 */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');

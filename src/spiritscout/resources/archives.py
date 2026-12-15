@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """仅在内存读取技能压缩包；不解压到磁盘，也不执行包内脚本。"""
 
 from __future__ import annotations

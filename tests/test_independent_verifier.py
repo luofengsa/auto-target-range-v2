@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """独立复测使用真实本地 HTTP；模型脚本只控制实验选择，不模拟探测结果。"""
 
 from __future__ import annotations

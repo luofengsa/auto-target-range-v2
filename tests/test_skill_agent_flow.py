@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """主控 JSON、SRC 子 Agent 与 CTF 原生工具共用真实技能读取。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 仅翻译显式声明的界面文案。模板插值保持原文，不扫描运行中的会话或证据 DOM。 */
 const I18n = (() => {

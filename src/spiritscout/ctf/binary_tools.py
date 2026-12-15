@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量单执行者的结构化二进制静态读取；工具解析在现有沙箱内完成。"""
 from __future__ import annotations
 

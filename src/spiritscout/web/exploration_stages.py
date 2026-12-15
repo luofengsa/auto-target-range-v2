@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读投影已有公开进展；独立于聊天分页，不写黑板或模型上下文。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 存储清理只在用户确认后提交；关闭弹窗不取消服务端任务，再打开可查看结果。 */
 const SessionStorage = (() => {

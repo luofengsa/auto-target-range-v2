@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """MCP 调用泵的回填护栏：等待方中途取消不拆掉整条常驻会话。
 
 ``McpClient.call`` 的 Future 会被等待方（工具调用被取消/超时外层放弃）

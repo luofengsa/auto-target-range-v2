@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """按原文和哈希生成最小修改副本；不做模糊匹配或跨文件猜测。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """单题 WriteUp 的读者材料与追溯附录；不改写真实命令、源码和输出。"""
 from __future__ import annotations
 

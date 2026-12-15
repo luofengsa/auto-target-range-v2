@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """真实 SQLite、审计游标及恢复链的无损压缩回归；不调用模型或远端工具。"""
 from __future__ import annotations
 

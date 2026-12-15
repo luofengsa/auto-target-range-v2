@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """附件原件引用：私有快照与公开工作副本分离，不猜测部署路径。"""
 from __future__ import annotations
 

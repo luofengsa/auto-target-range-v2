@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """缓存计量和前缀诊断；只记录哈希与长度，不保存提示词正文。"""
 
 from __future__ import annotations

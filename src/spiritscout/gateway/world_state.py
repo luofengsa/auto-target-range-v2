@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """运行时状态的增量消息。
 
 系统提示保持稳定；授权与环境放入 world_state，模型侧规则仅携带黑板引用。

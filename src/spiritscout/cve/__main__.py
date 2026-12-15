@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """python -m spiritscout.cve：不加载模型、不调用付费服务的情报库管理。"""
 from __future__ import annotations
 

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 常驻摘要保持安静；展开后才呈现资源细节和趋势。 */
 .system-resource-summary { flex: none; margin: 0 10px 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .resource-trigger { display: block; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: color-mix(in srgb, var(--surface) 65%, transparent); color: var(--ink-2); text-align: left; }

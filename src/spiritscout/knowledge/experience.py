@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话经验的共享存储与检索。
 
 会话结束后提炼适用场景和经验，保存在 experience.root/experience.db。

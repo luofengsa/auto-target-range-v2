@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 两种折叠分别保存；切换只改变布局，不重建会话列表或中断当前页面。 */
 const ConsoleSidebar = (() => {

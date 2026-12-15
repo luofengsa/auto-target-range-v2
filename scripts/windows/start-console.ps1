@@ -1,4 +1,8 @@
-﻿# Windows 原生控制台。完整工具沙箱请使用 python deploy.py up。
+﻿# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Windows 原生控制台。完整工具沙箱请使用 python deploy.py up。
 # 用法：.\scripts\windows\start-console.ps1 --port 8000；Ctrl+C 停止。
 $ErrorActionPreference = 'Stop'
 $env:PYTHONUTF8 = '1'

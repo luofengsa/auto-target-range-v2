@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """在隔离评测进程加载可信本机代码快照，不覆盖工作树或真实模型配置。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """调查候选只核对证据来源；漏洞语义与实际危害留给模型和独立复测。"""
 
 from __future__ import annotations

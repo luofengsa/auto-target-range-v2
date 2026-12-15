@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """子 Agent 协同台账：共享尝试记录、进展和督导意见。
 
 尝试记录用于提示同伴已有结果；是否复查、换向或结束由模型决定。"""

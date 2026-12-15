@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 供应商账户：价格公开查询、密钥只留后端、额度与任务消耗分开显示。 */
 const ProviderAccounts = (() => {
   const labels = { manual: I18n.t("自定义报价"), glm_api: I18n.t("GLM 按量"), glm_token_plan: I18n.t("GLM 套餐"),

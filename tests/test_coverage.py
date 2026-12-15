@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """覆盖投影不推断身份、不把尝试或陈旧引用升级为已验证。"""
 from __future__ import annotations
 

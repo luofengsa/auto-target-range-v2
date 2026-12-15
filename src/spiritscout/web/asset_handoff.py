@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """把用户勾选的资产冻结为会话材料；不把整个项目或批次自动当作授权。"""
 from __future__ import annotations
 

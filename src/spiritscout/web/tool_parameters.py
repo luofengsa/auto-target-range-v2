@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """从执行台账只读查看调用参数；不修改审计，也不重放工具。
 
 新审计记录的参数已原文落盘（前端直接显示，不走这里）；本模块服务

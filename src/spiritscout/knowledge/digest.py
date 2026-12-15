@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """把经验快照压成一份人读的摘要，随发行包一起发出去。
 
 为什么要塞进包里：经验库是这个项目最值钱的部分，装完就想知道「它到底攒了多少、

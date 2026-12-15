@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """图像快照边界、在线读取与真实 SDK/本机协议传输；不调用真实模型。"""
 from __future__ import annotations
 

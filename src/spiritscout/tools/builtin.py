@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """内置工具：HTTP 探测（http_probe）、DNS 解析（dns_resolve）、本地文件分析（file_analyze）。
 
 内置工具直接由 Python 实现，网络测试边界由模型结合完整用户上下文维护，

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话经验反馈和人工整理路由；手动提炼复用运行期提示词与持久队列。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /** 未纳入本轮 checkJs 的原生脚本集成边界；事件和任务模型见 frontend-types.d.ts。 */
 interface LocalizedText {
   (text: string): string;

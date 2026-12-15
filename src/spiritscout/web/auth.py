@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """控制台管理员凭据与会话认证。
 
 管理员账号落在工作区 SQLite（``admin.db``），密码只保存 scrypt 加盐哈希；

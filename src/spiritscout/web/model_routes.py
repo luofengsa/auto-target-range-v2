@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """供应商、模型画像与 Agent 编队路由；沿用配置与密钥库接口。"""
 from __future__ import annotations
 

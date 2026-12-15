@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """提问作答的真实 ASGI/Broker 链路；非法回答不得唤醒或隐式扩围。"""
 
 from __future__ import annotations

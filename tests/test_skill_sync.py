@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """自定义技能的真源在版本库：同步进资源库、可从 markdown 导入、能反向导出。
 
 技能以前只活在 `catalog.db` 的 `settings` 表里，工作区一重建就连同页面上的

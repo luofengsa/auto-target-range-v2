@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """按需申请已存账号；平台匹配只用于发现，明确答复才授予本次运行的访问。"""
 from __future__ import annotations
 

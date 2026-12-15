@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """更新边界、缓存、安装识别、真实 Git/进程切换；不调用模型或更新本机仓库。"""
 
 from __future__ import annotations

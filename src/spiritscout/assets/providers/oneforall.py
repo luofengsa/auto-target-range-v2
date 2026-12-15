@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """OneForAll 被动子域情报适配器。
 
 仅运行 OneForAll 的多源收集模块，关闭爆破、DNS 解析、HTTP 请求和接管检查。

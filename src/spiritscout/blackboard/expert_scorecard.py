@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """专家行动记分卡：只测量当前事实并给校准提示，不作为自动停机门。"""
 from __future__ import annotations
 

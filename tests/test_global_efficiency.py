@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """长会话低水位整理、加密增量恢复、模型接力和请求尝试的离线验证。"""
 from __future__ import annotations
 

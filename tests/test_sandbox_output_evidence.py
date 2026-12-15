@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """真实沙箱输出证据：比较原始字节，不将有损文本或头尾预览相同当作完整相同。"""
 from __future__ import annotations
 

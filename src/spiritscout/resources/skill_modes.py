@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """技能按任务模式分类：SRC 渗透 / CTF 解题 / 智能体竞赛。
 
 技能库里存的是**技术领域**（domain: web/reverse/crypto…），而任务界面选的是

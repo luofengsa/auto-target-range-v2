@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 项目分区：用户创建的共享记忆分区，不是授权边界。
    项目页只做归属与历史浏览；测试边界由各会话模型结合用户原文上下文维护。 */
 const ProjectsPage = (() => {

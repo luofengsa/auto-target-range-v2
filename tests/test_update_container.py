@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """宿主协议及 Compose 更新顺序；Docker 命令替身不代表真实容器部署验证。"""
 
 from __future__ import annotations

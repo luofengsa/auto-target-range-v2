@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """`local_tool` 内置工具：在用户设置的目录里找工具、看说明、跑一次。
 
 三个操作，一个入口：

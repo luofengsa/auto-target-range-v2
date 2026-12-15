@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Metasploit 检查适配：固定资源脚本，数据用 JSON 传递，沿用审批与沙箱。"""
 from __future__ import annotations
 

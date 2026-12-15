@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话存储预览与后台清理；只清已投递通知、旧 DAG/检查点和已知下载缓存。"""
 from __future__ import annotations
 

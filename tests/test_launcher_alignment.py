@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """启动脚本与当前源码的对齐：入口命令、CLI 参数、依赖清单、端口口径、版本横幅。
 
 为什么单列一条：仓库根那几个脚本由双击/计划任务直接跑，不经过任何构建。源码一改

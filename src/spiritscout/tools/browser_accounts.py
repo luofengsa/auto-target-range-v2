@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """每个账号/会话独占 MCP 浏览器上下文，登录态只在受控入口解密。"""
 from __future__ import annotations
 

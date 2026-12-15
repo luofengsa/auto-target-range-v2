@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """汇聚合并的「模型裁决」契约：后端不排状态优先级、不替模型下结论。
 
 回归：同键冲突曾按状态名的字母序挑赢家——'candidate' 字母序大于

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """流量旁路采集：真实本机 HTTP、隔离、脱敏、分页、失败与只读 API。"""
 from __future__ import annotations
 

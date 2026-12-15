@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """在临时工作区验证存储精简、恢复链、运行互斥及真实 SQLite 文件收缩。"""
 from __future__ import annotations
 

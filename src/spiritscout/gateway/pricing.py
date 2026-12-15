@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """官方 DeepSeek 人民币价格快照；独立于美元账本，不冒充平台结算金额。"""
 from __future__ import annotations
 

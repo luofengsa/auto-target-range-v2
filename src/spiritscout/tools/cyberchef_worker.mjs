@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // CyberChef runs in a fresh, offline bubblewrap process, never in the web server.
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """逐笔用量持久化和按文件版本缓存的读取视图；旧 usage.json 保持可读。"""
 
 from __future__ import annotations

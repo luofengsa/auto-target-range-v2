@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """智能体赛事平台接口发现：有界读取入口、接口描述与同源前端脚本。
 
 发现阶段只收集证据，不调用候选业务接口。平台档案仍由模型结合用户原话

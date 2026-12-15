@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """合格轻量 CTF/AWDP 的单执行者入口；不运行主控模型或派遣其他执行者。"""
 from __future__ import annotations
 

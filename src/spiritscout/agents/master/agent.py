@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """主 Agent 入口：组装规划、协调、交互职责及分段执行生命周期。"""
 from __future__ import annotations
 

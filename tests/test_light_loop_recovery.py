@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """重复动作进入一次模型行动复核；动作、重试与退出仍由模型选择。"""
 from __future__ import annotations
 

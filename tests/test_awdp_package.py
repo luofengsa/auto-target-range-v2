@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """最终 tar.gz 的安全解包与赛事入口规范，失败时不写部分文件。"""
 from __future__ import annotations
 

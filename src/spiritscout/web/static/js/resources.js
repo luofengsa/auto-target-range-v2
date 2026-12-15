@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 资源管理对话拥有独立历史；目录、检索和变更不会派发安全测试。 */
 const ResourceConsole = (() => {
   const states = new Map(); let editor = null, poll, inspecting = 0;

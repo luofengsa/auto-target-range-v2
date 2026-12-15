@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """将暂存附件材料化到会话目录，文件夹保留结构且同名根目录不覆盖。"""
 from __future__ import annotations
 

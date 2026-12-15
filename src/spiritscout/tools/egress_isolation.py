@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Linux 命令出口隔离：网络命名空间中的 HTTP 代理经 Unix socket 接回会话网关。"""
 from __future__ import annotations
 

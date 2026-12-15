@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """开放赛制：自定义名称与规则不触发固定赛制分支或执行模板。"""
 from __future__ import annotations
 

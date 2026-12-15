@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量发送视图：软阈值、可回读参考资料及逐字重复契约的无损引用。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 分块编辑：未改动块原样回写，避免整篇 HTML 反转导致元数据、格式或引用丢失。 */
 const SkillMarkdownEditor = (() => {

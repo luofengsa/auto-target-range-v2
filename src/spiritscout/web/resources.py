@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """资源控制台路由：管理对话隔离于测试会话，所有变更显式版本校验。"""
 
 from __future__ import annotations

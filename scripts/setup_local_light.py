@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """用标准库生成共用的本地轻量配置；Windows 主机不必先安装项目依赖。"""
 from __future__ import annotations
 

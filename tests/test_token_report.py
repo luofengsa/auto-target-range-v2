@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """只读版本基线：旧台账不冒充当前版本，未知尝试不冒充零用量。"""
 from __future__ import annotations
 

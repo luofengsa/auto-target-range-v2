@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """准备本机 Linux Mihomo：优先复用已有内核，官方下载校验后原子替换。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """子任务报告的无损文件化；不调用模型，不改变结果与完成判据。"""
 from __future__ import annotations
 

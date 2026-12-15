@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 会话文件卡片：像聊天软件一样收发文件。
  * - 卡片渲染（按扩展名给图标，预览/下载按钮）

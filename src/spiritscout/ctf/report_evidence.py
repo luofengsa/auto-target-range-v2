@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """CTF 报告技术材料：读取本会话执行证据与源码，生成带来源的代码附录。"""
 from __future__ import annotations
 

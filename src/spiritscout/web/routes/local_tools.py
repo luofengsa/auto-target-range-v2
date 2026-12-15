@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地工具索引的读写接口：目录由用户在控制台设置，扫描与清理都在工作区里做。
 
 五条路由，边界都在这一层定好：

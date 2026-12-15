@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """事实来源由运行时记录；证据状态反映可追溯性，不替模型证明语义结论。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """流量目录与会话记录只读 API；沿用控制台认证、项目归类和会话生命周期。"""
 from __future__ import annotations
 

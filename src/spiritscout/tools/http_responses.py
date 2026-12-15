@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """会话内 HTTP 原文快照：预览与正文分离，本地读取不再请求目标站点。"""
 from __future__ import annotations
 

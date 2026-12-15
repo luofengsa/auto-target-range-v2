@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """按资产、身份和测试方向只读投影探索记录，证据可定位不等于结论成立。"""
 from __future__ import annotations
 

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """端点明确不支持参数的短期记忆，不改变成功请求的消息和采样参数。"""
 from __future__ import annotations
 

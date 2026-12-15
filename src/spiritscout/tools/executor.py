@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """工具执行器：超时控制、参数校验、输出截断、重试与降级、回滚保护。
 
 回滚保护（验收标准）：执行失败或超时后，将目标状态恢复到执行前快照。

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """轻量续聊跨运行 ID 恢复真实检查点，保留证据编号、笔记和回读位置。"""
 from __future__ import annotations
 

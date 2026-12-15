@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """工具注册表：统一调度内置工具与 CLI/Docker 封装工具。
 
 - 所有调用先经 PolicyEngine 风险门（危险动作即时审批）；测试边界由模型判断；

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """总线抽象：发布-订阅 + 主题分区 + 优先级 + 流量控制。
 
 主题命名约定（4.2.1 主题分区）：

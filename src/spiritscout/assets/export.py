@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """资产明细的确定性导出；HTTP 观察按出口保留，不生成模型总结。"""
 from __future__ import annotations
 

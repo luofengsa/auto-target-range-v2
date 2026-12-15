@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """用户请求时读取供应商模型列表。
 
 按供应商协议选择接口；不重试、不缓存，失败时返回已尝试的地址和错误。"""

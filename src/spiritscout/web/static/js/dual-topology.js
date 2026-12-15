@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 资产是独立资料图；会话画布只展示公开目标、意图与事实的探索关系。 */
 const SessionTopology = (() => {
   const W=232;

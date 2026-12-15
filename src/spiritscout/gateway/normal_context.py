@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """正常解题上下文的发送视图；完整历史不改写，成组归档以保留协议配对。"""
 from __future__ import annotations
 

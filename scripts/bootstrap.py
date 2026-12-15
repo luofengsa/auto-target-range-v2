@@ -1,4 +1,8 @@
 #!/usr/bin/env python
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """环境自检与一键修复：找解释器 → 建 venv → 装依赖（国内镜像，失败换源重试）。
 
 为什么单独抽一个脚本：`scripts/windows/start-web.ps1` 里那套逻辑只有 PowerShell 能跑，

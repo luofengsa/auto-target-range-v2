@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """阶段间上下文投影：保留出处、用户答复和决策约束，减少原文重复灌入。"""
 
 from __future__ import annotations

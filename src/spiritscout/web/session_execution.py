@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """单轮 Web 会话执行：路由、续传装配与模式分发，不拥有监督任务或终态清理。"""
 
 from __future__ import annotations

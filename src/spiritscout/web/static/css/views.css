@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* ================= 视图：主页/会话/拓扑/报告/编队/模型/仪表盘 ================= */
 /* 新建任务 */
 #view-home { max-width: 860px; margin: 0 auto; width: 100%;

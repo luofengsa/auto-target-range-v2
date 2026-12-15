@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """面向智能体的 CVE 情报工具；参考数据不参与现场证据认定。"""
 from __future__ import annotations
 

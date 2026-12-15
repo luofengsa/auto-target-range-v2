@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本机密钥库：SQLite 保存 Fernet 密文。
 
 主密钥从 SPIRITSCOUT_VAULT_KEY 读取，或首次写入 vault.key（权限 0600）。

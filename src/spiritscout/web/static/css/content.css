@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 内容区延续菜单的柔和层次；语义色与可读文字沿用主题，不用减淡正文换取柔和。 */
 #app > main {
   --line: color-mix(in srgb, var(--ink) 11%, var(--surface));

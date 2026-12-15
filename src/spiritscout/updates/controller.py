@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """控制台更新控制面：固定官方源、缓存检查、安装能力和更新进程状态。"""
 
 from __future__ import annotations

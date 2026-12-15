@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """运行时编排：把各模块组装成一次可运行的授权任务。
 
 run_engagement() 统一编排 SRC 链路，独立核验结果写入单条漏洞记录。

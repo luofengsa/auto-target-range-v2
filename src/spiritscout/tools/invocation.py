@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """调用上下文：只在当前异步调用链传播，不把审批扩大到整个会话。"""
 
 from __future__ import annotations

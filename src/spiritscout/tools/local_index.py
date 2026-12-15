@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """本地工具索引：把用户指定目录里的可执行工具编成清单交给 Agent。
 
 三条线，缺一条这个功能就会变成"全盘乱翻"：

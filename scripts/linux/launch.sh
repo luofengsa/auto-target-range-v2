@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # 灵枢 SpiritScout 启动器
 #   ./scripts/linux/launch.sh                      前台启动（Ctrl+C 停止）；额外参数透传给程序（如 --port 8000）
 #   ./scripts/linux/launch.sh start --offline      启动本地轻量控制台（Ollama / llama.cpp，默认端口 8001）

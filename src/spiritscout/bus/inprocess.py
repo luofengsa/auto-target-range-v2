@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """单进程异步总线（默认后端）。
 
 语义与分布式后端一致：主题分区 Pub/Sub、事件优先级派发、令牌桶流量控制、

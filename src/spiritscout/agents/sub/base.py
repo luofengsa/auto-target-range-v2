@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """子 Agent 基类：生成路线、执行工具、更新进度并上报结果。
 
 路线描述交付目标；模型结合任务和现场信息选择执行步骤。"""

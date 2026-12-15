@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+ * SPDX-FileCopyrightText: 2026 luofengsa and contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 命令与解释成列，沿用控制台的纸面、墨色与琥珀色选择态。 */
 .command-menu { position: fixed; z-index: 100; max-height: min(360px, 45vh); overflow: auto;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius);

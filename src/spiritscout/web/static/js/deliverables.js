@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /* 会话档案：按需分页读取持久化数据；请求世代隔离会话切换和检索竞争。 */
 const SessionArchive = (() => {
   const categories = [["sources", I18n.t("证据与文件")], ["evidence", I18n.t("原始证据")], ["file", I18n.t("文件")],

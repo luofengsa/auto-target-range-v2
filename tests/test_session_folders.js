@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 // 会话侧栏文件夹：按项目分组、未知项目归未分类、目录顺序与未分类殿后。
 const assert = require("node:assert/strict");

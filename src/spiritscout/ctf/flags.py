@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Flag 候选登记、去重、提交与反馈。
 
 提交函数可替换，未决响应按退避间隔重试；结果写入审计并发布反馈事件。"""

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """配置加载与校验。
 
 - YAML 为主，支持 ``${ENV_VAR}`` 展开（通用机制；模型密钥不用它——

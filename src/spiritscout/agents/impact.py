@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """SRC 实际危害证明契约。
 
 发现者可以提交任意漏洞候选，但进入可提交报告前需要通过与漏洞类型匹配的

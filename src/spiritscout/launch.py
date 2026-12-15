@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """任务启动装配（Web 控制台会话创建的唯一装配入口）。
 
 授权范围 / 授权对象 / 赛题清单 / 赛制规则的解析与校验只在此处维护，

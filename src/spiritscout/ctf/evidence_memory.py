@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """路线证据笔记：按模式隔离状态，模型选择内容，后端只校验引用和修订号。"""
 from __future__ import annotations
 

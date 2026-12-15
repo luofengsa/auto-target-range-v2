@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """私有 Unix socket 到会话录制网关的桥接；不提供任意目标拨号能力。"""
 from __future__ import annotations
 

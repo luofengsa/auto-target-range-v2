@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 /* 审计游标只负责取数；连续消息由虚拟列表保留身份、交互状态与测量高度。 */
 /** @typedef {import('./frontend-types').AuditItem} AuditItem */

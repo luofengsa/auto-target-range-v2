@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """流式累计快照、协议口径和失败 / 重试用量不能漏记或重复相加。"""
 from __future__ import annotations
 

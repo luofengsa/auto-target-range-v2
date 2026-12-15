@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """字符近似候选与可恢复整理；不调用模型，不删除或覆盖任何原件。"""
 from __future__ import annotations
 
