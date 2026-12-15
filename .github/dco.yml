@@ -1,0 +1,12 @@
+# DCO2 配置
+# 隐藏失败时的“Set DCO to pass”一键强制通过按钮
+allowOverrideAction: false
+
+# 允许通过补救提交为漏签 commit 补签，无需改写历史
+allowRemediationCommits:
+  individual: true
+  thirdParty: false
+
+# 组织成员免于签名；外部贡献者仍必须带 Signed-off-by
+require:
+  members: false
