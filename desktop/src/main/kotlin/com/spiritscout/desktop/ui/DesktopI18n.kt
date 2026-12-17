@@ -152,7 +152,9 @@ object DesktopI18n {
         "调整原因" to "Reason for change",
         "计划已暂停" to "Plan paused",
         "依据或上游条件发生变化，等待复核；不代表原结论已被推翻。" to "Evidence or upstream conditions changed. Review is pending; the original conclusion has not necessarily been refuted.",
-        "正在拟定转达" to "Drafting guidance"
+        "正在拟定转达" to "Drafting guidance",
+        "连续执行" to "Continuous execution",
+        "在途任务" to "Active tasks"
     )
 }
 
