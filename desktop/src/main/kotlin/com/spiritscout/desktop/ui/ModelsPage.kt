@@ -62,6 +62,7 @@ import com.spiritscout.desktop.model.objectOrEmpty
 import com.spiritscout.desktop.model.string
 import com.spiritscout.desktop.state.ModelItem
 import com.spiritscout.desktop.state.ProviderItem
+import com.spiritscout.desktop.state.ProviderProtocols
 
 @OptIn(UnstableSaltUiApi::class)
 @Composable
@@ -244,7 +245,7 @@ private fun ProviderRow(
             ProviderKeyStatus(provider)
         }
         LocalizedText(
-            "${protocolText(provider.provider)} · ${provider.baseUrl.ifBlank { "（未填 API 地址）" }}",
+            "${ProviderProtocols.label(provider.provider, provider.apiFormat)} · ${provider.baseUrl.ifBlank { "（未填 API 地址）" }}",
             style = SaltTheme.textStyles.sub,
             color = SaltTheme.colors.subText
         )
@@ -500,7 +501,12 @@ private fun ProviderDialog(
 ) {
     val catalog = controller.modelProviders
     var name by remember(provider?.name) { mutableStateOf(provider?.name.orEmpty()) }
-    var protocol by remember(provider?.name) { mutableStateOf(provider?.provider ?: "openai_compatible") }
+    var protocol by remember(provider?.name) {
+        mutableStateOf(
+            provider?.let { ProviderProtocols.forEdit(it.provider, it.apiFormat) }
+                ?: ProviderProtocols.EDIT_OPENAI_CHAT
+        )
+    }
     var baseUrl by remember(provider?.name) { mutableStateOf(provider?.baseUrl.orEmpty()) }
     var apiKey by remember(provider?.name) { mutableStateOf("") }
 
@@ -534,7 +540,7 @@ private fun ProviderDialog(
                             LocalizedButton(
                                 onClick = {
                                     name = preset.key
-                                    protocol = preset.provider
+                                    protocol = ProviderProtocols.forEdit(preset.provider, "")
                                     baseUrl = preset.baseUrl
                                 },
                                 text = preset.familyName.ifBlank { preset.name } +
@@ -547,17 +553,11 @@ private fun ProviderDialog(
                 Field("供应商名称") { SpiritTextField(name, { name = it }, "唯一名称") }
                 Field("协议") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(
-                            listOf(
-                            "openai_compatible" to "OpenAI 兼容",
-                            "anthropic_compatible" to "Anthropic 兼容",
-                            "ollama" to "Ollama 原生"
-                            )
-                        ) { (value, label) ->
+                        items(ProviderProtocols.options, key = { it.value }) { option ->
                             LocalizedButton(
-                                onClick = { protocol = value },
-                                text = label,
-                                appearance = if (protocol == value) ButtonAppearance.Filled else ButtonAppearance.Subtle
+                                onClick = { protocol = option.value },
+                                text = option.label,
+                                appearance = if (protocol == option.value) ButtonAppearance.Filled else ButtonAppearance.Subtle
                             )
                         }
                     }
@@ -914,14 +914,6 @@ private fun Field(label: String, content: @Composable () -> Unit) {
         LocalizedText(label, style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
         content()
     }
-}
-
-private fun protocolText(provider: String): String = when (provider) {
-    "openai_compatible" -> "OpenAI 兼容"
-    "anthropic_compatible" -> "Anthropic 兼容"
-    "ollama" -> "Ollama 原生"
-    "mock" -> "离线演练"
-    else -> provider.ifBlank { "协议未记录" }
 }
 
 private fun keySourceText(source: String): String = when (source) {
