@@ -128,7 +128,30 @@ object DesktopI18n {
         "快速" to "Fast",
         "关闭" to "Off",
         "中文" to "Chinese",
-        "英文" to "English"
+        "英文" to "English",
+        "当前计划" to "Current plan",
+        "待执行" to "Pending",
+        "进行中" to "In progress",
+        "已完成" to "Completed",
+        "受阻" to "Blocked",
+        "已撤回" to "Withdrawn",
+        "待复核" to "Needs review",
+        "事项完成" to "Items complete",
+        "无进行中的阶段" to "No active stage",
+        "历史阶段" to "Previous stages",
+        "阶段结论" to "Stage conclusion",
+        "已证实条件" to "Established conditions",
+        "待解决问题" to "Open questions",
+        "完成依据" to "Completion evidence",
+        "完成判据" to "Success criteria",
+        "所需能力" to "Required capabilities",
+        "能力依据" to "Capability evidence",
+        "当前验证" to "Current experiment",
+        "影响的决策" to "Decision impact",
+        "依赖阶段" to "Dependencies",
+        "调整原因" to "Reason for change",
+        "计划已暂停" to "Plan paused",
+        "依据或上游条件发生变化，等待复核；不代表原结论已被推翻。" to "Evidence or upstream conditions changed. Review is pending; the original conclusion has not necessarily been refuted."
     )
 }
 

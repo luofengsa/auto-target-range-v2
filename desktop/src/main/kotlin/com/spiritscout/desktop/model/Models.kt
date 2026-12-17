@@ -227,7 +227,8 @@ data class WorkspaceSnapshot(
     val pendingApprovals: List<PendingApprovalItem>,
     val pendingQuestions: List<PendingQuestionItem>,
     val layers: Map<String, Long>,
-    val rawJson: String
+    val rawJson: String,
+    val researchPlan: ResearchPlan = ResearchPlan.EMPTY
 )
 
 data class PendingApprovalItem(

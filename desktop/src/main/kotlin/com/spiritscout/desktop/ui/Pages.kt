@@ -1013,6 +1013,13 @@ private fun ConversationCard(controller: AppController, modifier: Modifier = Mod
             } else if (workspace == null) {
                 LoadingBlock("正在载入任务状态…")
             } else {
+                if (workspace.researchPlan.hasContent) {
+                    ResearchPlanSection(
+                        plan = workspace.researchPlan,
+                        sessionId = workspace.session.id,
+                        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp)
+                    )
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp),

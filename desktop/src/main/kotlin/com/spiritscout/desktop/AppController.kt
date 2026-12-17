@@ -15,6 +15,7 @@ import com.spiritscout.desktop.model.AssetProviderItem
 import com.spiritscout.desktop.model.NewTaskRequest
 import com.spiritscout.desktop.model.PendingApprovalItem
 import com.spiritscout.desktop.model.PendingQuestionItem
+import com.spiritscout.desktop.model.ResearchPlan
 import com.spiritscout.desktop.model.JsonActionState
 import com.spiritscout.desktop.model.ResourceItem
 import com.spiritscout.desktop.model.ResourcePaging
@@ -2429,7 +2430,8 @@ class AppController {
                 pendingApprovals = approvals,
                 pendingQuestions = questions,
                 layers = layers,
-                rawJson = pretty(root)
+                rawJson = pretty(root),
+                researchPlan = ResearchPlan.fromJson(root.element("research_plan"))
             )
             if (workspaceTab != WorkspaceTab.CHAT) {
                 loadWorkspaceTabInternal(workspaceTab)
