@@ -109,7 +109,9 @@ class InvestigationFeedback:
         rows = reader(self.cursor, list(tasks)) if callable(reader) else (
             list(reversed(journal.list_recent(500))) if callable(getattr(journal, 'list_recent', None)) else [])
         if rows and callable(reader):
-            self.cursor = (rows[-1]['updated_at'], rows[-1]['invocation_id'])
+            # 粗粒度时钟会让多条记录共享 updated_at；只推进到时间边界并重读该时间戳，
+            # 由 records 去重，避免按字符串比较调用 ID 时跳过 '10'、'11' 等新记录。
+            self.cursor = (rows[-1]['updated_at'], '')
         for row in rows:
             tid = row.get('task_id')
             if tid not in tasks or row.get('execution_status') not in {
@@ -313,7 +315,9 @@ class SupervisionGate:
                    and callable(getattr(journal, "list_recent", None)) else [])
         cached = {}
         # 同一动作重试只比较最新一次结果；不因滚动窗口淘汰旧调用而触发。
-        for row in sorted(records, key=lambda row: row.get("updated_at") or row.get("created_at") or 0):
+        # Windows 粗时钟下完成时间可能并列，rowid 作为插入顺序保证旧结果先于新结果覆盖。
+        for row in sorted(records, key=lambda row: (
+                row.get("updated_at") or row.get("created_at") or 0, row.get("_rowid", 0))):
             tid = row.get("task_id")
             if tid not in tasks or row.get("execution_status") not in {"succeeded", "failed", "cancelled", "unknown", "denied"}:
                 continue

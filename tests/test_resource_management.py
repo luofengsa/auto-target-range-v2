@@ -189,6 +189,30 @@ class ResourceStoreTests(unittest.TestCase):
             self.assertEqual(row["observations"], 2)
             self.assertEqual(row["data"]["fingerprint"]["server"], "second")
 
+    def test_import_order_is_deterministic_when_versions_share_timestamp(self) -> None:
+        from datetime import UTC, datetime
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspace = root / "sess-old"
+            workspace.mkdir()
+            bb = Blackboard(workspace / "bb.db")
+            now = datetime(2026, 1, 1, tzinfo=UTC)
+            with patch("spiritscout.blackboard.store.datetime") as clock:
+                clock.now.return_value = now
+                for server in ("first", "second"):
+                    bb.write(BlackboardLayer.ASSET, "asset", {
+                        "asset_type": "app",
+                        "value": "https://example.test",
+                        "fingerprint": {"server": server},
+                    })
+            bb.close()
+            store = ResourceStore(root / "resources")
+            self.assertGreater(store.import_session(workspace), 0)
+            row = store.assets()["items"][0]
+            self.assertEqual(row["observations"], 2)
+            self.assertEqual(row["data"]["fingerprint"]["server"], "second")
+
     def test_project_crud_membership_and_scoped_observations(self) -> None:
         """项目分区：CRUD、成员继承/回填、A/B/未分类/全部四视图互不串桶。"""
         with tempfile.TemporaryDirectory() as directory:

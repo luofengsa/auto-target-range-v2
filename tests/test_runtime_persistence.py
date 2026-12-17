@@ -74,6 +74,20 @@ class PersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([row['invocation_id'] for row in completed], ['slow'])
         self.assertEqual(self.journal.invocation('slow')['task_id'], 'slow-task')
 
+    async def test_list_recent_breaks_equal_creation_timestamps_by_insertion_order(self):
+        from unittest.mock import patch
+
+        with patch('spiritscout.tools.journal.time.time', return_value=1234.5):
+            for index in range(505):
+                identifier = f'tied-{index:04d}'
+                self.journal.begin(identifier, 'echo', identifier, 'safe', scope=ExecutionScope(task_id='t'))
+                self.journal.transition(identifier, 'succeeded')
+        identifiers = [row['invocation_id'] for row in self.journal.list_recent(500)]
+        self.assertEqual(len(identifiers), 500)
+        self.assertEqual(identifiers[0], 'tied-0504')
+        self.assertEqual(identifiers[-1], 'tied-0005')
+        self.assertNotIn('tied-0000', identifiers)
+
     async def test_concurrent_scope_and_encrypted_parameters_are_isolated(self) -> None:
         registry = ToolRegistry(LocalExecutor(), journal=self.journal)
         registry.register(ToolSpec(name="echo", kind=ToolKind.CLI,

@@ -616,6 +616,25 @@ class InstructionAndAnswerRecoveryTests(unittest.TestCase):
             self.assertTrue(restored.steering_feedback('ctf_web', task_id='t', route_id='r', instruction_id=first, status='completed'))
             bb.close()
 
+    def test_tied_instruction_timestamps_restore_in_creation_order(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            bb = Blackboard(Path(temp) / 'bb.db')
+            with patch('spiritscout.agents.ring.time.time', return_value=1234.5):
+                ring = RingLedger()
+                ring.bind_blackboard(bb)
+                first = ring.steer('ctf_web', '先读取附件', task_id='t')
+                second = ring.steer('ctf_web', '再核对端口', task_id='t')
+            restored = RingLedger()
+            restored.bind_blackboard(bb)
+            self.assertEqual([item['id'] for item in restored.steerings_for('ctf_web', task_id='t')], [first, second])
+            self.assertTrue(restored.steering_feedback(
+                'ctf_web', task_id='t', route_id='r', instruction_id=first, status='completed'))
+            after_feedback = RingLedger()
+            after_feedback.bind_blackboard(bb)
+            self.assertEqual([item['id'] for item in after_feedback.steerings_for('ctf_web', task_id='t')],
+                             [first, second])
+            bb.close()
+
     def test_reopened_answer_keeps_old_candidate_but_requires_new_confirmation(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'flags.json'

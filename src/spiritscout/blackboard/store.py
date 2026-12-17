@@ -175,7 +175,7 @@ class Blackboard:
                 # 重复时两边都落在最近更新的一条，否则收敛写回撞版本冲突
                 hit = self._conn.execute(
                     "SELECT record_id FROM bb_records WHERE layer=? AND dedup_key=?"
-                    " ORDER BY updated_at DESC LIMIT 1",
+                    " ORDER BY updated_at DESC, rowid DESC LIMIT 1",
                     (layer.value, dedup_key)).fetchone()
                 if hit:
                     record_id = hit["record_id"]
@@ -282,8 +282,12 @@ class Blackboard:
         dedup_key: str | None = None,
         limit: int = 1000,
         data_filter: tuple[str, str] | None = None,
+        with_rowid: bool = False,
     ) -> list[dict[str, Any]]:
-        sql = "SELECT record_id, version, data, updated_by, updated_at FROM bb_records WHERE layer=?"
+        columns = "record_id, version, data, updated_by, updated_at"
+        if with_rowid:
+            columns += ", rowid AS record_rowid"
+        sql = f"SELECT {columns} FROM bb_records WHERE layer=?"
         params: list[Any] = [layer.value]
         if dedup_key is not None:
             sql += " AND dedup_key=?"
@@ -295,22 +299,27 @@ class Blackboard:
             # 字段已按标识符校验；固定 JSON 路径让 SQLite 能使用对应的表达式索引。
             sql += f" AND json_extract(data, '$.{field}')=?"
             params.append(value)
-        sql += " ORDER BY updated_at DESC LIMIT ?"
+        # Windows 的系统时钟粒度较粗，同一次快照前后写入的两行可能共享时间戳。
+        # rowid 随插入递增，用作同一时间戳内的稳定顺序，避免把较新的记录排在旧记录前。
+        sql += " ORDER BY updated_at DESC, rowid DESC LIMIT ?"
         params.append(limit)
         with self._lock, self._read_snapshot():
             rows = self._conn.execute(sql, params).fetchall()
             from spiritscout.blackboard.provenance import evidence_view
             dependency_cache: dict = {}
-            return [
-                {
+            result = []
+            for r in rows:
+                row = {
                     "record_id": r["record_id"],
                     "version": r["version"],
                     "data": evidence_view(self._conn, json.loads(r["data"]), dependency_cache=dependency_cache),
                     "updated_by": r["updated_by"],
                     "updated_at": r["updated_at"],
                 }
-                for r in rows
-            ]
+                if with_rowid:
+                    row["_rowid"] = r["record_rowid"]
+                result.append(row)
+            return result
 
     def find_by_dedup_key(self, layer: BlackboardLayer, dedup_key: str) -> dict[str, Any] | None:
         results = self.query(layer, dedup_key=dedup_key, limit=1)

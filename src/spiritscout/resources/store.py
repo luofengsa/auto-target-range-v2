@@ -1261,8 +1261,17 @@ class ResourceStore:
             if not has_history and previous and cursor >= 0 and previous["legacy_version"] == legacy_version:
                 return 0
             if "bb_records" in tables and (cursor < 0 or not has_history):
-                rows.extend(conn.execute("SELECT layer,record_id,version,data,updated_at FROM bb_records "
-                                         "WHERE layer IN ('asset','vuln')").fetchall())
+                if has_history:
+                    # 新库的历史已包含所有版本；首次全量重扫只补尚未进入历史的旧记录，
+                    # 避免把当前版本先于旧版本重复导入，在时间戳并列时抢到“最新”位置。
+                    rows.extend(conn.execute(
+                        "SELECT r.layer,r.record_id,r.version,r.data,r.updated_at FROM bb_records r "
+                        "WHERE r.layer IN ('asset','vuln') AND NOT EXISTS ("
+                        "SELECT 1 FROM bb_record_history h WHERE h.layer=r.layer "
+                        "AND h.record_id=r.record_id AND h.version=r.version)").fetchall())
+                else:
+                    rows.extend(conn.execute("SELECT layer,record_id,version,data,updated_at FROM bb_records "
+                                             "WHERE layer IN ('asset','vuln')").fetchall())
             if has_history:
                 rows.extend(conn.execute("SELECT layer,record_id,version,data,updated_at FROM bb_record_history "
                     "WHERE rowid>? AND rowid<=? AND layer IN ('asset','vuln')", (cursor, upper)).fetchall())

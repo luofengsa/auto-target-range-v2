@@ -120,6 +120,44 @@ class EgressTests(unittest.IsolatedAsyncioTestCase):
                     async with session_egress(store, session):
                         self.fail('改变出口后不能开工')
 
+    async def test_egress_bridge_forwards_stream_on_windows_and_unix(self):
+        from urllib.parse import urlsplit
+
+        from spiritscout.traffic.bridge import EgressBridge
+
+        async def serve(reader, writer):
+            try:
+                data = await reader.readuntil(b'\n')
+                writer.write(b'echo:' + data)
+                await writer.drain()
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+        server = await asyncio.start_server(serve, '127.0.0.1', 0)
+        port = server.sockets[0].getsockname()[1]
+        bridge = EgressBridge(f'http://127.0.0.1:{port}')
+        await bridge.start()
+        try:
+            endpoint = urlsplit(bridge.path)
+            if sys.platform == 'win32':
+                self.assertEqual((endpoint.scheme, endpoint.hostname), ('tcp', '127.0.0.1'))
+                reader, writer = await asyncio.open_connection(endpoint.hostname, endpoint.port)
+            else:
+                self.assertTrue(Path(bridge.path).is_socket())
+                reader, writer = await asyncio.open_unix_connection(bridge.path)
+            try:
+                writer.write(b'ping\n')
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.readuntil(b'\n'), 3), b'echo:ping\n')
+            finally:
+                writer.close()
+                await writer.wait_closed()
+        finally:
+            await bridge.close()
+            server.close()
+            await server.wait_closed()
+
     @unittest.skipUnless(os.environ.get('SPIRITSCOUT_RUN_LOCAL_BROWSER_TEST') == '1', '按需启用本机真实浏览器验证')
     async def test_real_browser_through_isolated_stdio_and_recording_gateway(self):
         from spiritscout.config.settings import McpServerConfig

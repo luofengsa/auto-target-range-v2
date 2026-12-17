@@ -249,7 +249,8 @@ async def run_collection(manager: Any, campaign: dict[str, Any], running: Any) -
         def drain_reports(ref: str, *, final: bool = False) -> None:
             nonlocal report_offset, report_pending, report_line
             try:
-                fd = os.open(report_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+                fd = os.open(report_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
             except FileNotFoundError:
                 return
             try:

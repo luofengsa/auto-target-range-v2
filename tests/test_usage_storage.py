@@ -19,7 +19,13 @@ from spiritscout.blackboard import Blackboard
 from spiritscout.config.settings import ModelEntry
 from spiritscout.core.models import BlackboardLayer
 from spiritscout.gateway import ModelGateway, ModelRegistry
-from spiritscout.gateway.usage import UsageLedger, _file_cache, bind_usage, read_usage
+from spiritscout.gateway.usage import (
+    UsageLedger,
+    _file_cache,
+    bind_usage,
+    file_version,
+    read_usage,
+)
 from spiritscout.resources.store import ResourceStore
 
 
@@ -80,6 +86,19 @@ class UsageStorageTests(unittest.TestCase):
                 self.assertEqual(read_usage(path)["used_tokens"], tokens)
                 self.assertIs(_file_cache(str(path.resolve()), False), cache)
             self.assertEqual(cache.snapshot["used_tokens"], 29)
+
+    def test_file_version_detects_different_content_when_metadata_is_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "usage.json"
+            path.write_text('{"used_tokens":100}')
+            original = path.stat()
+            real_stat = Path.stat
+            with patch.object(Path, "stat", autospec=True,
+                              side_effect=lambda item: original if item == path else real_stat(item)):
+                before = file_version(path, content=True)
+                path.write_text('{"used_tokens":200}')
+                after = file_version(path, content=True)
+            self.assertNotEqual(before, after)
 
     def test_transactions_survive_reopen_and_do_not_expose_uncommitted_calls(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

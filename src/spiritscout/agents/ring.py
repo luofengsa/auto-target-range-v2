@@ -52,8 +52,11 @@ class RingLedger:
 
     def bind_blackboard(self, blackboard: Any) -> None:
         self._blackboard = blackboard
-        rows = blackboard.query(BlackboardLayer.TOPOLOGY, limit=10000, data_filter=("kind", "instruction"))
-        for row in sorted(rows, key=lambda item: item["data"].get("ts", 0)):
+        rows = blackboard.query(BlackboardLayer.TOPOLOGY, limit=10000, data_filter=("kind", "instruction"),
+                                with_rowid=True)
+        # Windows 粗时钟下指令时间戳可能相同；用插入顺序 rowid 做稳定的次级排序，
+        # 避免后写的指令被先恢复（反馈更新 updated_at 也不影响创建顺序）。
+        for row in sorted(rows, key=lambda item: (item["data"].get("ts", 0), item["_rowid"])):
             record = {key: value for key, value in row["data"].items() if key != "kind"}
             self._instructions.setdefault(record["id"], record)
             if not record.get("superseded"):

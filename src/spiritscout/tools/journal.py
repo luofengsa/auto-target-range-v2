@@ -399,8 +399,8 @@ class ExecutionJournal:
             rows = conn.execute(
                 "SELECT invocation_id,run_id,tool_name,params_digest,execution_status,"
                 "effect_status,replay_policy,created_at,updated_at,task_id,route_id,agent_id,"
-                "identity_id FROM tool_invocations"
-                " ORDER BY created_at DESC LIMIT ?", (max(1, min(limit, 500)),)).fetchall()
+                "identity_id,rowid AS _rowid FROM tool_invocations"
+                " ORDER BY created_at DESC,rowid DESC LIMIT ?", (max(1, min(limit, 500)),)).fetchall()
         return [dict(row) for row in rows]
 
     def recent_for_task(self, task_id: str, limit: int = 8) -> list[dict[str, Any]]:
@@ -408,8 +408,9 @@ class ExecutionJournal:
         with self.blackboard.transaction() as conn:
             rows = conn.execute(
                 'SELECT invocation_id,run_id,tool_name,params_digest,execution_status,'
-                'effect_status,replay_policy,created_at,updated_at,task_id,route_id,agent_id,identity_id '
-                'FROM tool_invocations WHERE task_id=? ORDER BY created_at DESC,invocation_id DESC LIMIT ?',
+                'effect_status,replay_policy,created_at,updated_at,task_id,route_id,agent_id,identity_id,'
+                'rowid AS _rowid FROM tool_invocations WHERE task_id=? '
+                'ORDER BY created_at DESC,rowid DESC LIMIT ?',
                 (task_id, max(1, min(limit, 500)))).fetchall()
         return [dict(row) for row in rows]
 

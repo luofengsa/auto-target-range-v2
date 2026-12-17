@@ -158,6 +158,32 @@ class SteeringEvidenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(record(10, 'new-condition', 360), '新实验先独立执行')
         self.assertTrue(record(11, 'new-condition', 400), '新的独立阻塞仍可触发，不是每任务只能指导一次')
 
+    def test_feedback_reads_new_records_after_lexical_id_gap_with_tied_timestamps(self):
+        from unittest.mock import patch
+
+        from spiritscout.tools.invocation import ExecutionScope
+        from spiritscout.tools.journal import ExecutionJournal
+        from spiritscout.tools.spec import ToolResult
+
+        journal = ExecutionJournal(self.bb, Path(self.folder.name), 'tied-clock')
+        feedback = InvestigationFeedback(interval=30)
+        start = feedback.reviewed_at
+
+        def record(index, action, elapsed):
+            journal.begin(str(index), 'fixture_read', action, 'safe', scope=ExecutionScope(task_id='t'))
+            journal.transition(str(index), 'succeeded',
+                               result=ToolResult(tool='fixture_read', ok=True, stdout='same shape'))
+            return feedback.poll(self.digest(.1, '自主验证'), journal, now=start + elapsed)
+
+        with patch('spiritscout.tools.journal.time.time', return_value=1234.5):
+            for index in range(8):
+                self.assertFalse(record(index, f'input-{index}', 1 + 31 * index))
+            self.assertTrue(record(8, 'input-7', 280))
+            feedback.consumed()
+            self.assertFalse(record(9, 'input-7', 320))
+            self.assertFalse(record(10, 'new-condition', 360))
+            self.assertTrue(record(11, 'new-condition', 400))
+
     def test_toolless_solver_steps_are_visible_without_inventing_discoveries(self):
         feedback = InvestigationFeedback(interval=30)
         snapshot = self.digest(.1, '模型只输出口述计划')
@@ -329,6 +355,32 @@ class SteeringEvidenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(gate.ready(digest, journal, self.master.ctx.ring))
         digest['tasks'][0]['_supervision'][0]['blockers'] = []
         self.assertTrue(gate.ready(digest, journal, self.master.ctx.ring), '解除阻塞也是实际状态变化')
+
+    def test_gate_uses_latest_result_when_completions_share_a_timestamp(self):
+        from unittest.mock import patch
+
+        from spiritscout.tools.invocation import ExecutionScope
+        from spiritscout.tools.journal import ExecutionJournal
+        from spiritscout.tools.spec import ToolResult
+
+        with patch('spiritscout.tools.journal.time.time', return_value=1234.5):
+            journal = ExecutionJournal(self.bb, Path(self.folder.name), 'tied-supervision')
+            gate = SupervisionGate()
+            digest = self.digest(.1, '正在验证')
+
+            def record(identifier, body):
+                journal.begin(identifier, 'http_probe', 'same-request', 'safe', scope=ExecutionScope(task_id='t'))
+                journal.transition(identifier, 'succeeded', result=ToolResult(
+                    tool='http_probe', ok=True, stdout=identifier,
+                    parsed={'status_code': 200, 'body_sha256': body, 'final_url': 'https://fixture.test/'}))
+
+            record('one', 'same')
+            self.assertTrue(gate.ready(digest, journal, None))
+            record('two', 'same')
+            self.assertFalse(gate.ready(digest, journal, None))
+            record('three', 'changed')
+            self.assertTrue(gate.ready(digest, journal, None), '同时间戳的新结果不能被旧结果覆盖')
+            self.assertFalse(gate.ready(digest, journal, None))
 
     async def test_notes_do_not_trigger_but_fresh_results_are_not_round_limited(self):
         snapshots = []

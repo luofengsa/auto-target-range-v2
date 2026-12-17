@@ -508,18 +508,42 @@ class WorkerIntegrationTests(unittest.TestCase):
             stderr=subprocess.DEVNULL,
         )
         self.addCleanup(self.stop, process)
-        for _ in range(100):
-            if portfile.exists():
-                return process, int(portfile.read_text())
+        deadline = time.monotonic() + 2
+        port = None
+        while time.monotonic() < deadline:
+            try:
+                # Windows 的索引/防护进程可能短暂持有刚替换的文件，继续等待可读。
+                value = portfile.read_text().strip()
+            except (FileNotFoundError, PermissionError):
+                value = ""
+            if value:
+                port = int(value)
+                break
             time.sleep(0.02)
-        self.fail("fixture server did not start")
+        if port is None:
+            self.fail("fixture server did not start")
+        # 端口文件出现不等于服务已开始受理请求；Windows 全量并发测试时曾观察到
+        # 紧接着的握手被拒绝。这里显式等待健康接口可连接，再交给更新工作进程。
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                response = httpx.get(
+                    f"http://127.0.0.1:{port}/api/updates/health",
+                    headers={"X-SpiritScout-Update": token}, timeout=1,
+                    trust_env=False)
+                if response.status_code == 200 and response.json().get("id") == jobid:
+                    return process, port
+            except (httpx.HTTPError, ValueError):
+                pass
+            time.sleep(0.02)
+        self.fail("fixture server did not become ready")
 
     @staticmethod
     def stop(process):
         if process.poll() is None:
             process.terminate()
         with contextlib.suppress(subprocess.TimeoutExpired):
-            process.wait(timeout=3)
+            process.wait(timeout=10)
 
     def test_real_fast_forward_backup_restart_and_health(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -569,7 +593,7 @@ class WorkerIntegrationTests(unittest.TestCase):
                 patch.object(worker, "spawn_service", side_effect=start),
             ):
                 self.assertEqual(worker.run(folder / "plan.json"), 0)
-            original.wait(timeout=3)
+            original.wait(timeout=10)
             self.assertEqual(source.git(root, "rev-parse", "HEAD"), target)
             self.assertEqual(
                 (folder / "backup/workspace/evidence.txt").read_text(), "keep me"
@@ -645,7 +669,7 @@ class WorkerIntegrationTests(unittest.TestCase):
                     patch.object(worker, "healthy", return_value=False),
                 ):
                     self.assertEqual(worker.run(folder / "plan.json"), 1)
-                original.wait(timeout=3)
+                original.wait(timeout=10)
                 self.assertEqual(
                     source.git(root, "rev-parse", "HEAD"),
                     target if started_version else old,

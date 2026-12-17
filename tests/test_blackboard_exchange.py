@@ -60,6 +60,34 @@ class BlackboardExchangeTests(unittest.TestCase):
             finally:
                 current_execution_scope.reset(token)
 
+    def test_same_timestamp_uses_latest_arrival_for_query_and_dedup(self):
+        """Windows 时钟同时间戳时，查询与去重仍按后写入的行排序。"""
+        from datetime import UTC, datetime
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bb = Blackboard(Path(tmp) / 'bb.db')
+            self.addCleanup(bb.close)
+            now = datetime(2026, 1, 1, tzinfo=UTC)
+            with patch('spiritscout.blackboard.store.datetime') as clock:
+                clock.now.return_value = now
+                for record_id in ('first', 'second'):
+                    bb.write(BlackboardLayer.TOPOLOGY, record_id, {'label': record_id},
+                             updated_by='test', dedup_key=f'dedup-{record_id}')
+                # 模拟旧库：两条历史记录共享去重键，时间戳也完全相同。
+                with bb.transaction() as conn:
+                    conn.execute("UPDATE bb_records SET dedup_key='shared' WHERE layer=?",
+                                 (BlackboardLayer.TOPOLOGY.value,))
+                self.assertEqual([row['record_id'] for row in bb.query(BlackboardLayer.TOPOLOGY, limit=2)],
+                                 ['second', 'first'])
+                self.assertEqual(bb.find_by_dedup_key(BlackboardLayer.TOPOLOGY, 'shared')['record_id'],
+                                 'second')
+                bb.write(BlackboardLayer.TOPOLOGY, 'third', {'label': 'third'},
+                         updated_by='test', dedup_key='shared')
+            self.assertEqual(bb.record_versions([
+                (BlackboardLayer.TOPOLOGY, 'first'), (BlackboardLayer.TOPOLOGY, 'second')]),
+                {(BlackboardLayer.TOPOLOGY, 'first'): 1, (BlackboardLayer.TOPOLOGY, 'second'): 2})
+
     def test_shared_rejection_is_searchable_after_newer_facts_and_revisable_by_peer(self):
         from spiritscout.gateway.world_state import snapshot
 
