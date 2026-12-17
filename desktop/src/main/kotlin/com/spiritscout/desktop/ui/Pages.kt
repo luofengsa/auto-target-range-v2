@@ -1963,7 +1963,10 @@ private fun SettingsPage(controller: AppController) {
     var showStorageCleanup by remember { mutableStateOf(false) }
     var showUpdates by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize().padding(26.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Card(Modifier.fillMaxWidth(), color = SaltTheme.colors.subBackground) {
                 Column(Modifier.padding(20.dp)) {
                     LocalizedText("运行状态", fontWeight = FontWeight.SemiBold)

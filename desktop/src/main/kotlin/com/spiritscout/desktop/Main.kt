@@ -70,11 +70,9 @@ fun main() = application {
             resizable = true,
             properties = SaltWindowProperties.default(
                 captionButtonIsDarkTheme = controller.darkTheme,
-                backgroundType = when {
-                    SaltWindowBackgroundType.Mica.isSupported() -> SaltWindowBackgroundType.Mica
-                    SaltWindowBackgroundType.Vibrancy.isSupported() -> SaltWindowBackgroundType.Vibrancy
-                    else -> SaltWindowBackgroundType.None
-                },
+                // 使用与主题一致的不透明背景，避免 Mica 未生效时标题栏变成黑底，
+                // 导致浅色模式的深色窗口控制图标不可见。
+                backgroundType = SaltWindowBackgroundType.None,
                 backgroundIsDarkTheme = controller.darkTheme
             )
         ) {
