@@ -454,7 +454,9 @@ function renderSessionHead() {
   $("#s-title").textContent = s.title || s.target || s.session_id;
   $("#s-title").title = s.target || "";
   $("#op-rename").onclick = () => startRename(S.cur, $("#s-title"));
-  $("#s-meta").innerHTML = [
+  // 状态胶囊里的运行呼吸动画属于同一个 DOM 节点。用时每秒都会变化，
+  // 因此把用时放在结构签名之外，轮询时只更新文字，避免每 3 秒重启动画。
+  const metaHtml = [
     `<span class="pill ${waiting ? "queued" : s.status}">${waiting ? I18n.t("等待调度") : STATUS_CN[s.status] || s.status}</span>`,
     running && s.paused ? I18n.html`<span class="pill paused">已暂停</span>` : "",
     `<span class="tag blue">${MODE_CN[s.mode] || s.mode}</span>`,
@@ -463,23 +465,31 @@ function renderSessionHead() {
       title="${esc(attachmentsOf().map(a => a.name).join("\n"))}">附件 ${attachmentsOf().length}</button>` : "",
     I18n.html`<button type="button" class="tag proj-chip" data-move-project title="切换会话所属项目" aria-label="切换项目：${esc(projectName(s.project_id))}" aria-haspopup="dialog"><span>${esc(projectName(s.project_id))}</span><svg class="proj-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>`,
     // 用时扣除暂停与执行间隙区间（门内累计，实时随轮询刷新）
-    s.started_at ? I18n.html`<span class="tag">用时 ${fmtDur(s.started_at + (s.excluded_seconds || 0), s.finished_at)}</span>` : "",
+    s.started_at ? `<span class="tag" data-session-duration></span>` : "",
     `<span class="tag mono">${esc(s.session_id)}</span>`,
     s.side_session?.parent_session_id ? I18n.html('<button type="button" class="tag" data-side-parent>返回来源会话</button>') : "",
   ].join("");
-  const sideParent=$("#s-meta [data-side-parent]");
-  if(sideParent) sideParent.onclick=()=>openSession(s.side_session.parent_session_id);
-  const attChip=$("#s-meta [data-attachments]");
-  if(attChip) attChip.onclick=()=>{
-    // 经存档点轨道回溯：命中附件名的横条点击即定位（窗口外自动补页）
-    const names=attachmentsOf().map(a => a.name);
-    const bar=[...(document.querySelector("#um-rail")?.children || [])]
-      .find(el => names.some(n => (el.dataset.preview || "").includes(n)));
-    bar?.click();
-  };
-  const moveProject = $("#s-meta [data-move-project]");
-  if (moveProject) moveProject.onclick = () => ProjectsPage.moveSession(S.cur);
-  $("#s-err").innerHTML = s.error ? `<div class="err-banner">${esc(s.error)}</div>` : "";
+  const meta = $("#s-meta");
+  if (meta.dataset.signature !== metaHtml) {
+    meta.dataset.signature = metaHtml;
+    meta.innerHTML = metaHtml;
+    const sideParent=$("#s-meta [data-side-parent]");
+    if(sideParent) sideParent.onclick=()=>openSession(s.side_session.parent_session_id);
+    const attChip=$("#s-meta [data-attachments]");
+    if(attChip) attChip.onclick=()=>{
+      // 经存档点轨道回溯：命中附件名的横条点击即定位（窗口外自动补页）
+      const names=attachmentsOf().map(a => a.name);
+      const bar=[...(document.querySelector("#um-rail")?.children || [])]
+        .find(el => names.some(n => (el.dataset.preview || "").includes(n)));
+      bar?.click();
+    };
+    const moveProject = $("#s-meta [data-move-project]");
+    if (moveProject) moveProject.onclick = () => ProjectsPage.moveSession(S.cur);
+  }
+  if (s.started_at) $("#s-meta [data-session-duration]").textContent =
+    I18n.t`用时 ${fmtDur(s.started_at + (s.excluded_seconds || 0), s.finished_at)}`;
+  const errBox = $("#s-err"), errHtml = s.error ? `<div class="err-banner">${esc(s.error)}</div>` : "";
+  if (errBox.innerHTML !== errHtml) errBox.innerHTML = errHtml;
   syncComposerControl();
   $("#comp-input").placeholder = running
     ? I18n.t("补充消息或线索，输入 / 使用命令…")
@@ -492,7 +502,7 @@ function renderSessionHead() {
   const reportTitle = String(s.title || s.target || s.session_id || "")
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim().replace(/[. ]+$/, "") || I18n.t("报告");
   const reportName = /\.md$/i.test(reportTitle) ? reportTitle : `${reportTitle}.md`;
-  $("#s-ops").innerHTML = I18n.html`
+  const opsHtml = I18n.html`
     <details class="session-more" id="session-more" ${moreOpen ? "open" : ""}><summary class="action-icon" title="更多操作" aria-label="更多操作"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></summary><div class="session-more-menu">
       ${s.mode === "src" ? "" : I18n.html`<a class="btn sm" href="/api/sessions/${encodeURIComponent(S.cur)}/report/download" download="${esc(reportName)}">下载报告</a>`}
       <a class="btn sm" href="/api/sessions/${encodeURIComponent(S.cur)}/audit/download" download>导出审计</a>
@@ -500,14 +510,19 @@ function renderSessionHead() {
       ${running ? I18n.html`<button class="btn danger sm" id="op-stop">结束任务</button>` : ""}
       <button class="btn danger sm" id="op-del" ${running ? "disabled" : ""}>删除会话</button>
     </div></details>`;
-  if (running) $("#op-stop").onclick = async () => {
-    const sessionId = S.cur;
-    try { await api(`/api/sessions/${encodeURIComponent(sessionId)}/stop`, {method:"POST", body:"{}"});
-      toast(I18n.t("已结束任务，记录与成果保留")); if(S.cur === sessionId) refreshState(); }
-    catch(e) { toast(e.message, true); }
-  };
-  $("#op-storage").onclick = () => SessionStorage.open(S.cur);
-  $("#op-del").onclick = (ev) => armDelete(ev.currentTarget, S.cur);
+  const opsBox = $("#s-ops");
+  if (opsBox.dataset.signature !== opsHtml) {
+    opsBox.dataset.signature = opsHtml;
+    opsBox.innerHTML = opsHtml;
+    if (running) $("#op-stop").onclick = async () => {
+      const sessionId = S.cur;
+      try { await api(`/api/sessions/${encodeURIComponent(sessionId)}/stop`, {method:"POST", body:"{}"});
+        toast(I18n.t("已结束任务，记录与成果保留")); if(S.cur === sessionId) refreshState(); }
+      catch(e) { toast(e.message, true); }
+    };
+    $("#op-storage").onclick = () => SessionStorage.open(S.cur);
+    $("#op-del").onclick = (ev) => armDelete(ev.currentTarget, S.cur);
+  }
 }
 
 function renderSessionProxy(session) {
@@ -545,7 +560,7 @@ function renderChips() {
     stopping: I18n.t("正在停止"), interrupted: I18n.t("已中断") }[TERMINAL.has(st.session.status) ? st.session.status : st.session.phase] || st.session.phase || I18n.t("等待启动");
   const firstChip = st.session.mode === "src" && coverage
     ? [I18n.t("业务覆盖"), coverage] : [I18n.t("当前阶段"), phase];
-  $("#s-chips").innerHTML = [
+  const html = [
     firstChip,
     [I18n.t("收录漏洞"), v.accepted || 0], [I18n.t("候选/核验中"), (v.candidate || 0) + (v.verifying || 0)],
     ["Flag", flagChipValue(st.flags)],
@@ -554,6 +569,8 @@ function renderChips() {
       : [I18n.t("主控轮次"), rounds],
     ["Token", tokens != null ? Number(tokens).toLocaleString(I18n.dateLocale) : "—"],
   ].map(([k, x]) => `<div class="chip"><b>${x}</b>${k}</div>`).join("");
+  const box = $("#s-chips");
+  if (box.innerHTML !== html) box.innerHTML = html;
 }
 
 /* ================= 拓扑画布 ================= */
