@@ -274,6 +274,7 @@ class AppController {
     private var pendingRuleConflictCallback: ((SessionItem) -> Unit)? = null
     private var activeUploadOperations = 0
     private val desktopPreferences = Preferences.userNodeForPackage(AppController::class.java)
+    private var notificationsRequestInFlight = false
     var notificationsEnabled by mutableStateOf(true)
         private set
     var notificationJson by mutableStateOf<JsonElement?>(null)
@@ -357,7 +358,7 @@ class AppController {
                 scope.launch {
                     while (true) {
                         loadNotifications()
-                        delay(30_000)
+                        delay(NotificationPolicy.POLL_INTERVAL_MS)
                     }
                 }
             } catch (error: Exception) {
@@ -1810,34 +1811,32 @@ class AppController {
 
     fun loadNotifications() {
         val currentApi = api ?: return
+        if (notificationsRequestInFlight) return
+        notificationsRequestInFlight = true
         scope.launch {
             try {
                 notificationJson = currentApi.get("/api/notifications")
                 val items = notificationJson?.objectOrEmpty()?.array("items").orEmpty()
+                    .map { it.objectOrEmpty() }
                 val readAt = desktopPreferences.getLong("notifications_read_at", 0L) / 1000.0
-                notificationUnread = items.count { raw ->
-                    val ts = raw.objectOrEmpty().element("ts")?.toString()?.toDoubleOrNull() ?: 0.0
-                    ts > readAt
-                }
+                notificationUnread = NotificationPolicy.unreadCount(items, readAt)
                 val notified = desktopPreferences.get("notified_notification_ids", "")
                     .split('|')
                     .filter(String::isNotBlank)
                     .toSet()
-                val pending = items.map { it.objectOrEmpty() }
-                    .filter { item ->
-                        val ts = item.element("ts")?.toString()?.toDoubleOrNull() ?: 0.0
-                        ts > readAt && item.string("id") !in notified
-                    }
-                    .take(3)
-                if (notificationsEnabled && pending.isNotEmpty()) {
-                    pending.forEach { item -> showTrayNotification(item) }
-                    val ids = (notified.toList() + pending.map { it.string("id") })
-                        .takeLast(120)
-                        .toSet()
+                val pending = NotificationPolicy.unseenUnread(items, readAt, notified)
+                NotificationPolicy.trayAlerts(pending, notificationsEnabled)
+                    .forEach { item -> showTrayNotification(item) }
+                if (pending.isNotEmpty()) {
+                    // Completed outcomes and ordinary reminders all count as seen here;
+                    // suppressed or overflow alerts are not replayed on later polls.
+                    val ids = NotificationPolicy.remember(notified, pending.map(NotificationPolicy::id))
                     desktopPreferences.put("notified_notification_ids", ids.joinToString("|"))
                 }
             } catch (error: Exception) {
                 toast = "通知读取失败：${error.message}"
+            } finally {
+                notificationsRequestInFlight = false
             }
         }
     }
@@ -2513,47 +2512,14 @@ class AppController {
 
     private suspend fun handleWorkspaceAuditEvent(data: String, sessionId: String) {
         val event = runCatching { Json.parseToJsonElement(data).objectOrEmpty() }.getOrNull() ?: return
-        val type = event.string("type")
-        val detail = event.element("detail")?.objectOrEmpty() ?: JsonObject(emptyMap())
-        val body = listOf(
-            "content", "text", "message", "result", "result_summary",
-            "summary", "command", "error", "detail"
-        ).firstNotNullOfOrNull { key ->
-            val value = detail.string(key).ifBlank { event.string(key) }
-            value.takeIf(String::isNotBlank)
-        }.orEmpty()
-        if (body.isBlank() && type.isBlank()) return
-        val kind = when {
-            type.startsWith("user.") -> TimelineKind.USER
-            type.startsWith("agent.") || type.startsWith("task.") -> TimelineKind.AGENT
-            type.startsWith("vuln.") || type.startsWith("flag.") -> TimelineKind.FINDING
-            type.startsWith("master.") -> TimelineKind.MASTER
-            else -> TimelineKind.SYSTEM
-        }
-        val title = when {
-            type.startsWith("user.") -> "你"
-            type.startsWith("master.") -> "灵枢"
-            type.startsWith("agent.") -> "子 Agent"
-            type.startsWith("vuln.") -> "漏洞"
-            type.startsWith("flag.") -> "Flag"
-            type.startsWith("task.") -> "任务"
-            type.isBlank() -> "轨迹"
-            else -> type.substringBefore('.').replaceFirstChar { it.uppercase() }
-        }
+        val next = WorkspaceAuditPresentation.timelineItem(event) ?: return
         withContext(Dispatchers.Swing) {
             if (selectedSession?.id != sessionId) return@withContext
             val current = workspace ?: return@withContext
-            val next = TimelineItem(
-                title = title,
-                body = body.ifBlank { type },
-                kind = kind
-            )
             workspace = current.copy(timeline = (current.timeline + next).takeLast(200))
         }
-        if (type.startsWith("task.") || type.startsWith("agent.") ||
-            type.startsWith("vuln.") || type.startsWith("flag.") ||
-            type.startsWith("system.")
-        ) {
+        // agent.plan_updated arrives as agent.* and therefore refreshes too.
+        if (WorkspaceAuditPresentation.requiresRefresh(event.string("type"))) {
             scope.launch { refreshWorkspaceInternal() }
         }
     }
