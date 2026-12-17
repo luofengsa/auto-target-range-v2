@@ -37,7 +37,8 @@ data class ProviderItem(
     val keySource: String,
     val authMethod: String,
     val authStatus: String,
-    val rawJson: String
+    val rawJson: String,
+    val apiFormat: String = ""
 )
 
 data class ModelItem(
@@ -122,6 +123,7 @@ class ModelProviderController(
                     ProviderItem(
                         name = item.string("name"),
                         provider = item.string("provider"),
+                        apiFormat = item.string("api_format"),
                         baseUrl = item.string("base_url"),
                         keyConfigured = item.boolean("key_configured"),
                         keySource = item.string("key_source"),
@@ -191,12 +193,17 @@ class ModelProviderController(
             actionBusy = true
             error = null
             try {
-                val payload = buildJsonObject {
-                    put("name", name.trim())
-                    put("provider", protocol)
-                    put("base_url", baseUrl.trim())
-                    if (apiKey.isNotBlank()) put("api_key_value", apiKey.trim())
+                // 编辑时带回未在桌面表单展示的既有公开字段，避免 PUT 后重置计费/认证等设置。
+                val existingRawJson = originalName?.let { original ->
+                    providers.firstOrNull { it.name == original }?.rawJson
                 }
+                val payload = providerSavePayload(
+                    name = name,
+                    protocol = protocol,
+                    baseUrl = baseUrl,
+                    apiKey = apiKey,
+                    existingRawJson = existingRawJson
+                )
                 if (originalName == null) {
                     currentApi.post("/api/providers", payload.toString())
                 } else {
@@ -240,6 +247,9 @@ class ModelProviderController(
             error = null
             fetchedModels.clear()
             try {
+                // 这里的 protocol 实为已保存供应商的 provider（调用方传 provider.provider）：
+                // 模型列表端点按它选择路径与鉴权头（responses 仍属 openai_compatible，
+                // 历史 ollama/anthropic_compatible 也要保持原值）；该接口不读取 api_format。
                 val payload = buildJsonObject {
                     put("provider", protocol)
                     put("base_url", baseUrl.trim())

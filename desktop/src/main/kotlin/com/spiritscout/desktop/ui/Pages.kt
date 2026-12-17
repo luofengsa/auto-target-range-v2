@@ -75,6 +75,7 @@ import com.moriafly.salt.ui.Switcher
 import com.moriafly.salt.ui.Text
 import com.moriafly.salt.ui.UnstableSaltUiApi
 import com.spiritscout.desktop.AppController
+import com.spiritscout.desktop.model.ExecutionProgress
 import com.spiritscout.desktop.model.MetricTone
 import com.spiritscout.desktop.model.ResourceItem
 import com.spiritscout.desktop.model.Section
@@ -483,9 +484,20 @@ private fun SessionCard(session: SessionItem, onClick: () -> Unit) {
         Column(Modifier.width(110.dp)) {
             StatusPill(session.stateLabel, sessionStatusColor(session))
         }
-        Column(Modifier.width(120.dp)) {
+        Column(Modifier.widthIn(min = 120.dp, max = 220.dp)) {
             LocalizedText("Token ${formatNumber(session.tokens)}", style = SaltTheme.textStyles.sub)
-            LocalizedText("${session.rounds} 轮 · ${session.createdAt}", style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
+            // 连续执行（CTF / 竞赛）不推进主控轮次，列表接口也没有在途任务数，不能显示误导性的“0 轮”。
+            LocalizedText(
+                if (session.isContinuous) {
+                    DesktopI18n.translate("连续执行") + " · ${session.createdAt}"
+                } else {
+                    "${session.rounds} 轮 · ${session.createdAt}"
+                },
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Icon(Icons.Outlined.ChevronRight, null, modifier = Modifier.size(18.dp), tint = SaltTheme.colors.subText)
     }
@@ -514,8 +526,11 @@ private fun WorkspacePage(controller: AppController) {
             SpiritIconButton(Icons.Outlined.ArrowBack, "返回任务", controller::returnToTasks)
             Column(Modifier.weight(1f)) {
                 LocalizedText(session?.title ?: "任务工作区", style = SaltTheme.textStyles.largeTitle)
+                val activeTasks = workspace?.takeIf { it.session.isContinuous }?.let { current ->
+                    DesktopI18n.translate("在途任务") + " ${ExecutionProgress.inFlightTaskCount(current.tasks)}"
+                }
                 LocalizedText(
-                    listOfNotNull(session?.target, session?.model, workspace?.session?.stateLabel)
+                    listOfNotNull(session?.target, session?.model, workspace?.session?.stateLabel, activeTasks)
                         .filter { it.isNotBlank() }.joinToString(" · "),
                     style = SaltTheme.textStyles.sub,
                     color = SaltTheme.colors.subText
@@ -1013,6 +1028,13 @@ private fun ConversationCard(controller: AppController, modifier: Modifier = Mod
             } else if (workspace == null) {
                 LoadingBlock("正在载入任务状态…")
             } else {
+                if (workspace.researchPlan.hasContent) {
+                    ResearchPlanSection(
+                        plan = workspace.researchPlan,
+                        sessionId = workspace.session.id,
+                        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp)
+                    )
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp),
@@ -1941,7 +1963,10 @@ private fun SettingsPage(controller: AppController) {
     var showStorageCleanup by remember { mutableStateOf(false) }
     var showUpdates by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize().padding(26.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Card(Modifier.fillMaxWidth(), color = SaltTheme.colors.subBackground) {
                 Column(Modifier.padding(20.dp)) {
                     LocalizedText("运行状态", fontWeight = FontWeight.SemiBold)

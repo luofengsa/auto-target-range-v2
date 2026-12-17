@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS bb_records (
     PRIMARY KEY (layer, record_id)
 );
 CREATE INDEX IF NOT EXISTS idx_bb_dedup ON bb_records(layer, dedup_key);
+CREATE INDEX IF NOT EXISTS idx_bb_research_model ON bb_records(layer, json_extract(data, '$.research_model'), updated_at DESC);
 CREATE TABLE IF NOT EXISTS bb_record_history (
     layer TEXT NOT NULL, record_id TEXT NOT NULL, version INTEGER NOT NULL,
     data TEXT NOT NULL, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -174,7 +175,7 @@ class Blackboard:
                 # 重复时两边都落在最近更新的一条，否则收敛写回撞版本冲突
                 hit = self._conn.execute(
                     "SELECT record_id FROM bb_records WHERE layer=? AND dedup_key=?"
-                    " ORDER BY updated_at DESC LIMIT 1",
+                    " ORDER BY updated_at DESC, rowid DESC LIMIT 1",
                     (layer.value, dedup_key)).fetchone()
                 if hit:
                     record_id = hit["record_id"]
@@ -255,6 +256,25 @@ class Blackboard:
             from spiritscout.blackboard.provenance import evidence_view
             return (evidence_view(self._conn, json.loads(row["data"])), row["version"]) if row else None
 
+    def record_versions(self, references: list[tuple[BlackboardLayer, str]]) -> dict[tuple[BlackboardLayer, str], int | None]:
+        """批量读取版本元数据；督导检查不解码正文，也不逐条往返数据库。"""
+        result = dict.fromkeys(references)
+        grouped: dict[BlackboardLayer, list[str]] = {}
+        for layer, record_id in result:
+            grouped.setdefault(layer, []).append(record_id)
+        if not result:
+            return result
+        with self._lock, self._read_snapshot():
+            for layer, keys in grouped.items():
+                for start in range(0, len(keys), 400):
+                    page = keys[start:start + 400]
+                    rows = self._conn.execute(
+                        'SELECT record_id,version FROM bb_records WHERE layer=? AND record_id IN ('
+                        + ','.join('?' for _ in page) + ')', [layer.value, *page]).fetchall()
+                    for row in rows:
+                        result[(layer, row['record_id'])] = row['version']
+        return result
+
     def query(
         self,
         layer: BlackboardLayer,
@@ -262,8 +282,12 @@ class Blackboard:
         dedup_key: str | None = None,
         limit: int = 1000,
         data_filter: tuple[str, str] | None = None,
+        with_rowid: bool = False,
     ) -> list[dict[str, Any]]:
-        sql = "SELECT record_id, version, data, updated_by, updated_at FROM bb_records WHERE layer=?"
+        columns = "record_id, version, data, updated_by, updated_at"
+        if with_rowid:
+            columns += ", rowid AS record_rowid"
+        sql = f"SELECT {columns} FROM bb_records WHERE layer=?"
         params: list[Any] = [layer.value]
         if dedup_key is not None:
             sql += " AND dedup_key=?"
@@ -272,24 +296,30 @@ class Blackboard:
             field, value = data_filter
             if not field.isidentifier():
                 raise ValueError("黑板筛选字段必须为标识符")
-            sql += " AND json_extract(data, ?)=?"
-            params.extend((f'$.{field}', value))
-        sql += " ORDER BY updated_at DESC LIMIT ?"
+            # 字段已按标识符校验；固定 JSON 路径让 SQLite 能使用对应的表达式索引。
+            sql += f" AND json_extract(data, '$.{field}')=?"
+            params.append(value)
+        # Windows 的系统时钟粒度较粗，同一次快照前后写入的两行可能共享时间戳。
+        # rowid 随插入递增，用作同一时间戳内的稳定顺序，避免把较新的记录排在旧记录前。
+        sql += " ORDER BY updated_at DESC, rowid DESC LIMIT ?"
         params.append(limit)
         with self._lock, self._read_snapshot():
             rows = self._conn.execute(sql, params).fetchall()
             from spiritscout.blackboard.provenance import evidence_view
             dependency_cache: dict = {}
-            return [
-                {
+            result = []
+            for r in rows:
+                row = {
                     "record_id": r["record_id"],
                     "version": r["version"],
                     "data": evidence_view(self._conn, json.loads(r["data"]), dependency_cache=dependency_cache),
                     "updated_by": r["updated_by"],
                     "updated_at": r["updated_at"],
                 }
-                for r in rows
-            ]
+                if with_rowid:
+                    row["_rowid"] = r["record_rowid"]
+                result.append(row)
+            return result
 
     def find_by_dedup_key(self, layer: BlackboardLayer, dedup_key: str) -> dict[str, Any] | None:
         results = self.query(layer, dedup_key=dedup_key, limit=1)

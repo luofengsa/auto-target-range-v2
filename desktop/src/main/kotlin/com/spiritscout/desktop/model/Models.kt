@@ -113,10 +113,14 @@ data class SessionItem(
     val projectId: String = "",
     val sideParentId: String = "",
     val sideAgent: String = "",
-    val sideTaskId: String = ""
+    val sideTaskId: String = "",
+    val executionStyle: String = ""
 ) {
     val isSideSession: Boolean
         get() = sideParentId.isNotBlank()
+
+    val isContinuous: Boolean
+        get() = ExecutionProgress.isContinuous(executionStyle, mode, isSideSession)
 
     val stateLabel: String
         get() = when {
@@ -136,7 +140,7 @@ data class SessionItem(
                 id = obj.string("session_id"),
                 title = obj.string("title").ifBlank { obj.string("target") }.ifBlank { "未命名任务" },
                 target = obj.string("target"),
-                mode = obj.string("mode").uppercase(),
+                mode = ExecutionProgress.normalizeMode(obj.string("mode")),
                 status = obj.string("status"),
                 phase = obj.string("phase"),
                 model = obj.string("model").ifBlank { "自动" },
@@ -148,7 +152,8 @@ data class SessionItem(
                 projectId = obj.string("project_id"),
                 sideParentId = side?.string("parent_session_id").orEmpty(),
                 sideAgent = side?.string("agent").orEmpty(),
-                sideTaskId = side?.string("task_id").orEmpty()
+                sideTaskId = side?.string("task_id").orEmpty(),
+                executionStyle = ExecutionProgress.normalizeExecutionStyle(obj.string("execution_style"))
             )
         }
     }
@@ -227,7 +232,8 @@ data class WorkspaceSnapshot(
     val pendingApprovals: List<PendingApprovalItem>,
     val pendingQuestions: List<PendingQuestionItem>,
     val layers: Map<String, Long>,
-    val rawJson: String
+    val rawJson: String,
+    val researchPlan: ResearchPlan = ResearchPlan.EMPTY
 )
 
 data class PendingApprovalItem(

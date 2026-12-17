@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import sqlite3
@@ -45,6 +46,7 @@ class UsageCall(BaseModel):
     mode: str = ""
     call_id: str = ""
     runtime_version: str = ""
+    runtime_manifest_id: str = ""
     patch_optimization_enabled: bool | None = None
     sdk_attempts: int | None = Field(default=None, ge=0)
     unreported_attempts: int | None = Field(default=None, ge=0)
@@ -85,10 +87,19 @@ class UsageSnapshot(BaseModel):
     mode: str = ""
 
 
-def file_version(path: Path) -> tuple[int, ...]:
+def file_version(path: Path, *, content: bool = False) -> tuple[Any, ...]:
+    """返回文件版本；短周期内可能同尺寸、同时间戳，用量缓存需附带内容摘要。"""
     try:
         stat = path.stat()
-        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+        version: tuple[Any, ...] = (
+            stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        if not content:
+            return version
+        digest = hashlib.blake2b(digest_size=16)
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        return (*version, digest.digest())
     except FileNotFoundError:
         return ()
 
@@ -179,10 +190,11 @@ def read_usage(legacy: Path, *, ledger: Path | None = None,
     ledger = ledger or legacy.with_suffix(".db")
     if ledger.is_file():
         path = ledger
-        version = (file_version(path), file_version(Path(str(path) + "-wal")))
+        version = (file_version(path, content=True),
+                   file_version(Path(str(path) + "-wal"), content=True))
         is_ledger = True
     elif legacy.is_file():
-        path, version, is_ledger = legacy, (file_version(legacy),), False
+        path, version, is_ledger = legacy, (file_version(legacy, content=True),), False
     else:
         return None
     try:

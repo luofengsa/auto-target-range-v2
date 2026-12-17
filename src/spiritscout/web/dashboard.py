@@ -113,8 +113,9 @@ class DashboardReader:
         root = session.workspace
         key = str(root)
         ledger = root / "usage.db"
-        version = ((file_version(ledger), file_version(Path(str(ledger) + "-wal")))
-                   if ledger.exists() else (file_version(root / "usage.json"),))
+        version = ((file_version(ledger, content=True),
+                    file_version(Path(str(ledger) + "-wal"), content=True))
+                   if ledger.exists() else (file_version(root / "usage.json", content=True),))
         old = self._usage_snapshots.get(key)
         if old and old[0] == version:
             return old[1]

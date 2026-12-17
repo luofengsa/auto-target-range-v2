@@ -189,6 +189,30 @@ class ResourceStoreTests(unittest.TestCase):
             self.assertEqual(row["observations"], 2)
             self.assertEqual(row["data"]["fingerprint"]["server"], "second")
 
+    def test_import_order_is_deterministic_when_versions_share_timestamp(self) -> None:
+        from datetime import UTC, datetime
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspace = root / "sess-old"
+            workspace.mkdir()
+            bb = Blackboard(workspace / "bb.db")
+            now = datetime(2026, 1, 1, tzinfo=UTC)
+            with patch("spiritscout.blackboard.store.datetime") as clock:
+                clock.now.return_value = now
+                for server in ("first", "second"):
+                    bb.write(BlackboardLayer.ASSET, "asset", {
+                        "asset_type": "app",
+                        "value": "https://example.test",
+                        "fingerprint": {"server": server},
+                    })
+            bb.close()
+            store = ResourceStore(root / "resources")
+            self.assertGreater(store.import_session(workspace), 0)
+            row = store.assets()["items"][0]
+            self.assertEqual(row["observations"], 2)
+            self.assertEqual(row["data"]["fingerprint"]["server"], "second")
+
     def test_project_crud_membership_and_scoped_observations(self) -> None:
         """项目分区：CRUD、成员继承/回填、A/B/未分类/全部四视图互不串桶。"""
         with tempfile.TemporaryDirectory() as directory:
@@ -937,8 +961,14 @@ class ResourceConversationTests(unittest.IsolatedAsyncioTestCase):
                     else:
                         self.assertIsNone(infra.blackboard.read(
                             BlackboardLayer.TOPOLOGY, "historical-assets"))
+                        from spiritscout.gateway.world_state import (
+                            record_user_statement,
+                        )
+
+                        record_user_statement(infra.blackboard, {'statement_id': 'history-request', 'text': '核对 sess-1 的原始资产观察'})
+                        sources = [{'source_session_id': 'sess-1', 'statement_ref': 'history-request', 'purpose': '核对历史资产'}]
                         history = await infra.tools.call(
-                            "history_lookup", {"kind": "assets", "host": "example.test"},
+                            "history_lookup", {"kind": "assets", "host": "example.test", 'history_sources': sources},
                             **infra.builtin_ctx,
                         )
                         self.assertTrue(history.ok, history.error)
@@ -947,17 +977,17 @@ class ResourceConversationTests(unittest.IsolatedAsyncioTestCase):
                         self.assertFalse(items[0]["verified_current_session"])
                         result = await infra.tools.call(
                             "asset_memory_lookup",
-                            {"host": "example.test"},
+                            {"host": "example.test", "history_sources": sources},
                             **infra.builtin_ctx,
                         )
                         self.assertTrue(result.ok, result.error)
                         self.assertEqual(
-                            json.loads(result.stdout)["items"][0]["data"]["fingerprint"]["server"],
-                            "new",
+                            json.loads(result.stdout)["items"][0]["source"].split(":", 1)[0],
+                            "sess-1",
                         )
                         denied = await infra.tools.call(
                             "asset_memory_lookup",
-                            {"host": "blocked.example.test"},
+                            {"host": "blocked.example.test", "history_sources": sources},
                             **infra.builtin_ctx,
                         )
                         self.assertTrue(denied.ok, denied.error)

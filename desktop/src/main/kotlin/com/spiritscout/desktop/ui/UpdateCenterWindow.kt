@@ -38,6 +38,7 @@ import com.moriafly.salt.ui.SaltTheme
 import com.moriafly.salt.ui.Text
 import com.moriafly.salt.ui.UnstableSaltUiApi
 import com.spiritscout.desktop.AppController
+import com.spiritscout.desktop.UpdatePresentation
 import com.spiritscout.desktop.model.boolean
 import com.spiritscout.desktop.model.element
 import com.spiritscout.desktop.model.objectOrEmpty
@@ -157,7 +158,10 @@ fun UpdateCenterWindow(controller: AppController, onClose: () -> Unit) {
                     }
                 }
 
-                LocalizedText("更新日志", fontWeight = FontWeight.SemiBold)
+                LocalizedText(
+                    UpdatePresentation.changelogHeading(release),
+                    fontWeight = FontWeight.SemiBold
+                )
                 Column(
                     Modifier.fillMaxWidth()
                         .heightIn(min = 160.dp, max = 300.dp)

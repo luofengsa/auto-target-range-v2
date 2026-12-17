@@ -272,6 +272,69 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
             await self.updater.check()
         self.assertEqual(get.call_args.kwargs["headers"]["If-None-Match"], '"tag"')
 
+    async def test_changelog_failure_preserves_discovery_and_manual_retry_repairs_cached_release(self):
+        for failure in (httpx.ConnectError('raw unavailable'), ValueError('oversized'),
+                        (200, b'\xff', {})):
+            with self.subTest(failure=repr(failure)):
+                self.updater.cache = {}
+                replies = [
+                    (200, json.dumps({'tag_name':self.tag,'body':'# fallback','assets':[]}).encode(), {'etag':'release-etag'}),
+                    (200, json.dumps({'object':{'type':'commit','sha':'c'*40}}).encode(), {}),
+                    failure,
+                ]
+                with patch.object(self.updater, '_get', new=AsyncMock(side_effect=replies)):
+                    await self.updater.check(force=True)
+                release = self.updater.cache['release']
+                self.assertEqual(release['tag'], self.tag)
+                self.assertEqual(release['commit'], 'c'*40)
+                self.assertEqual(release['changelog'], '# fallback')
+                self.assertEqual(release['changelog_source'], 'Release 发布说明')
+                self.assertTrue(release['changelog_warning'])
+                self.assertFalse(self.updater.cache['error'])
+                self.assertEqual(read_json(self.updater.root/'release.json')['release'],release)
+                with patch('spiritscout.updates.controller.installation',return_value={
+                        'kind':'package','label':'pip','supported':True}):
+                    status = await self.updater.snapshot(details=True)
+                self.assertTrue(status['available'])
+                self.assertTrue(status['can_update'],'附加日志不可用不阻止已验证版本的更新')
+                with patch.object(self.updater,'_get',new=AsyncMock(side_effect=[
+                        (304,None,{}),(200,b'# restored changelog',{})])) as get:
+                    await self.updater.check(force=True)
+                self.assertEqual(get.await_count,2,'手动检查即使命中版本 ETag 也会重试失败日志')
+                self.assertEqual(get.call_args_list[0].kwargs['headers']['If-None-Match'],'release-etag')
+                self.assertEqual(self.updater.cache['release']['changelog'],'# restored changelog')
+                self.assertNotIn('changelog_warning',self.updater.cache['release'])
+
+    async def test_manual_check_bypasses_recent_failure_but_background_check_retains_backoff(self):
+        self.updater.cache = {'checked_at':time.time(),'error':'previous failure'}
+        with patch.object(self.updater,'_get',new=AsyncMock(return_value=(404,None,{}))) as get:
+            await self.updater.check()
+            get.assert_not_awaited()
+            await self.updater.check(force=True)
+            get.assert_awaited_once()
+        self.assertIsNone(self.updater.cache['release'])
+        self.assertFalse(self.updater.cache['error'])
+
+    async def test_optional_changelog_does_not_relax_release_or_commit_validation(self):
+        for release, ref in (
+            ({'tag_name':'invalid-version'},None),
+            ({'tag_name':self.tag,'prerelease':True},None),
+            ({'tag_name':self.tag,'draft':True},None),
+            ({'tag_name':self.tag},{'type':'commit','sha':'not-a-commit'}),
+        ):
+            with self.subTest(release=release,ref=ref):
+                self.updater.cache={'release':self.release,'checked_at':time.time()}
+                replies=[(200,json.dumps(release).encode(),{})]
+                if ref:
+                    replies.append((200,json.dumps({'object':ref}).encode(),{}))
+                with patch.object(self.updater,'_get',new=AsyncMock(side_effect=replies)):
+                    await self.updater.check(force=True)
+                self.assertEqual(self.updater.cache['release'],self.release,'保留原先已验证的版本')
+                self.assertTrue(self.updater.cache['error'])
+                with patch('spiritscout.updates.controller.installation',return_value={
+                        'kind':'package','label':'pip','supported':True}):
+                    self.assertFalse((await self.updater.snapshot())['can_update'])
+
     async def test_apply_blocks_active_and_never_accepts_arbitrary_commands(self):
         self.manager.list = lambda: [SimpleNamespace(status="running")]
         with (
@@ -445,18 +508,42 @@ class WorkerIntegrationTests(unittest.TestCase):
             stderr=subprocess.DEVNULL,
         )
         self.addCleanup(self.stop, process)
-        for _ in range(100):
-            if portfile.exists():
-                return process, int(portfile.read_text())
+        deadline = time.monotonic() + 2
+        port = None
+        while time.monotonic() < deadline:
+            try:
+                # Windows 的索引/防护进程可能短暂持有刚替换的文件，继续等待可读。
+                value = portfile.read_text().strip()
+            except (FileNotFoundError, PermissionError):
+                value = ""
+            if value:
+                port = int(value)
+                break
             time.sleep(0.02)
-        self.fail("fixture server did not start")
+        if port is None:
+            self.fail("fixture server did not start")
+        # 端口文件出现不等于服务已开始受理请求；Windows 全量并发测试时曾观察到
+        # 紧接着的握手被拒绝。这里显式等待健康接口可连接，再交给更新工作进程。
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                response = httpx.get(
+                    f"http://127.0.0.1:{port}/api/updates/health",
+                    headers={"X-SpiritScout-Update": token}, timeout=1,
+                    trust_env=False)
+                if response.status_code == 200 and response.json().get("id") == jobid:
+                    return process, port
+            except (httpx.HTTPError, ValueError):
+                pass
+            time.sleep(0.02)
+        self.fail("fixture server did not become ready")
 
     @staticmethod
     def stop(process):
         if process.poll() is None:
             process.terminate()
         with contextlib.suppress(subprocess.TimeoutExpired):
-            process.wait(timeout=3)
+            process.wait(timeout=10)
 
     def test_real_fast_forward_backup_restart_and_health(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -506,7 +593,7 @@ class WorkerIntegrationTests(unittest.TestCase):
                 patch.object(worker, "spawn_service", side_effect=start),
             ):
                 self.assertEqual(worker.run(folder / "plan.json"), 0)
-            original.wait(timeout=3)
+            original.wait(timeout=10)
             self.assertEqual(source.git(root, "rev-parse", "HEAD"), target)
             self.assertEqual(
                 (folder / "backup/workspace/evidence.txt").read_text(), "keep me"
@@ -582,7 +669,7 @@ class WorkerIntegrationTests(unittest.TestCase):
                     patch.object(worker, "healthy", return_value=False),
                 ):
                     self.assertEqual(worker.run(folder / "plan.json"), 1)
-                original.wait(timeout=3)
+                original.wait(timeout=10)
                 self.assertEqual(
                     source.git(root, "rev-parse", "HEAD"),
                     target if started_version else old,
