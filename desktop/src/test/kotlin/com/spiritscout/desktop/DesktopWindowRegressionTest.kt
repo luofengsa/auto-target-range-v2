@@ -34,4 +34,28 @@ class DesktopWindowRegressionTest {
             ).containsMatchIn(settings)
         )
     }
+
+    @Test
+    fun `page header and status pills expose selectable text`() {
+        val ui = source("ui/SpiritUi.kt")
+        val header = ui.substringAfter("fun PageHeader(").substringBefore("fun SpiritIconButton(")
+        val statusPill = ui.substringAfter("fun StatusPill(").substringBefore("fun MetricCard(")
+
+        assertTrue(header.contains("SelectionContainer(modifier = Modifier.weight(1f))"))
+        assertTrue(statusPill.contains("SelectionContainer"))
+    }
+
+    @Test
+    fun `workspace header exposes selectable text while task rows keep navigating on click`() {
+        val pages = source("ui/Pages.kt")
+        val card = pages
+            .substringAfter("private fun SessionCard(")
+            .substringBefore("private fun WorkspacePage(")
+        val workspaceHeader = pages
+            .substringAfter("private fun WorkspacePage(")
+            .substringBefore("WorkspaceTabBar(")
+
+        assertTrue(card.contains(".clickable(onClick = onClick)"))
+        assertTrue(workspaceHeader.contains("SelectionContainer(modifier = Modifier.weight(1f))"))
+    }
 }

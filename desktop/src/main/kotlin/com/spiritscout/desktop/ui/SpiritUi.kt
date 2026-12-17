@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -64,18 +65,20 @@ fun PageHeader(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            LocalizedText(
-                section.title,
-                style = SaltTheme.textStyles.largeTitle,
-                color = SaltTheme.colors.text
-            )
-            Spacer(Modifier.height(4.dp))
-            LocalizedText(
-                section.subtitle,
-                style = SaltTheme.textStyles.sub,
-                color = SaltTheme.colors.subText
-            )
+        SelectionContainer(modifier = Modifier.weight(1f)) {
+            Column {
+                LocalizedText(
+                    section.title,
+                    style = SaltTheme.textStyles.largeTitle,
+                    color = SaltTheme.colors.text
+                )
+                Spacer(Modifier.height(4.dp))
+                LocalizedText(
+                    section.subtitle,
+                    style = SaltTheme.textStyles.sub,
+                    color = SaltTheme.colors.subText
+                )
+            }
         }
         StatusPill(
             text = if (connected) "本机已连接" else "连接中断",
@@ -232,16 +235,18 @@ fun SpiritCodeEditor(
 
 @Composable
 fun StatusPill(text: String, color: Color) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 11.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-        LocalizedText(text, style = SaltTheme.textStyles.sub, color = color, fontWeight = FontWeight.Medium)
+    SelectionContainer {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(color.copy(alpha = 0.12f))
+                .padding(horizontal = 11.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+            LocalizedText(text, style = SaltTheme.textStyles.sub, color = color, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
