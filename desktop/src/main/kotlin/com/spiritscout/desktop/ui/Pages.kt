@@ -524,17 +524,19 @@ private fun WorkspacePage(controller: AppController) {
     Column(Modifier.fillMaxSize().padding(24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SpiritIconButton(Icons.Outlined.ArrowBack, "返回任务", controller::returnToTasks)
-            Column(Modifier.weight(1f)) {
-                LocalizedText(session?.title ?: "任务工作区", style = SaltTheme.textStyles.largeTitle)
-                val activeTasks = workspace?.takeIf { it.session.isContinuous }?.let { current ->
-                    DesktopI18n.translate("在途任务") + " ${ExecutionProgress.inFlightTaskCount(current.tasks)}"
+            SelectionContainer(modifier = Modifier.weight(1f)) {
+                Column {
+                    LocalizedText(session?.title ?: "任务工作区", style = SaltTheme.textStyles.largeTitle)
+                    val activeTasks = workspace?.takeIf { it.session.isContinuous }?.let { current ->
+                        DesktopI18n.translate("在途任务") + " ${ExecutionProgress.inFlightTaskCount(current.tasks)}"
+                    }
+                    LocalizedText(
+                        listOfNotNull(session?.target, session?.model, workspace?.session?.stateLabel, activeTasks)
+                            .filter { it.isNotBlank() }.joinToString(" · "),
+                        style = SaltTheme.textStyles.sub,
+                        color = SaltTheme.colors.subText
+                    )
                 }
-                LocalizedText(
-                    listOfNotNull(session?.target, session?.model, workspace?.session?.stateLabel, activeTasks)
-                        .filter { it.isNotBlank() }.joinToString(" · "),
-                    style = SaltTheme.textStyles.sub,
-                    color = SaltTheme.colors.subText
-                )
             }
             if (workspace != null) {
                 StatusPill(workspace.session.stateLabel, sessionStatusColor(workspace.session))
