@@ -96,7 +96,8 @@ class WindowsPackagingTests(unittest.TestCase):
         for hosted_platform in ("ubuntu-", "ubuntu-latest", "macos-", "macos-latest"):
             self.assertNotIn(hosted_platform, ci)
         self.assertNotIn("docker-build", ci)
-        self.assertIn("unittest discover -s tests -v", ci)
+        self.assertIn("tests/run_ci_shard.py --shard ${{ matrix.shard }} --shards 6", ci)
+        self.assertNotIn("python -m unittest discover", ci)
         self.assertIn("packaging/windows/build-traffic-proxy.ps1", ci)
         self.assertIn("npm run typecheck", ci)
         self.assertIn("npm run test:frontend", ci)

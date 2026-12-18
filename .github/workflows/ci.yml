@@ -12,18 +12,19 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  LITELLM_LOCAL_MODEL_COST_MAP: "True"
+  PYTHON_DOTENV_DISABLED: "1"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+  GOTOOLCHAIN: local
+  GOPROXY: https://goproxy.cn,direct
+
 jobs:
-  windows-native:
-    name: Windows 原生测试
+  quality:
+    name: Windows 原生测试 / 静态与前端
     runs-on: windows-latest
     timeout-minutes: 45
-    env:
-      LITELLM_LOCAL_MODEL_COST_MAP: "True"
-      PYTHON_DOTENV_DISABLED: "1"
-      PYTHONUTF8: "1"
-      PYTHONIOENCODING: "utf-8"
-      GOTOOLCHAIN: local
-      GOPROXY: https://goproxy.cn,direct
     steps:
       - uses: actions/checkout@v4
       - name: 规范 Windows 临时目录的长路径
@@ -78,8 +79,6 @@ jobs:
           } finally {
             Pop-Location
           }
-      - name: Run backend tests on Windows
-        run: uv run --no-sync python -m unittest discover -s tests -v
       - run: uv run --no-sync python -m spiritscout --help
       - name: Check frontend types, tests and build
         working-directory: frontend
@@ -99,3 +98,67 @@ jobs:
             node $_.FullName
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+  backend:
+    name: Windows 原生测试 / 后端 (${{ matrix.shard }}/6)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - name: 规范 Windows 临时目录的长路径
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.ComponentModel;
+          using System.Runtime.InteropServices;
+          using System.Text;
+
+          public static class SpiritscoutLongPath
+          {
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+              private static extern uint GetLongPathNameW(string shortPath, StringBuilder longPath, uint capacity);
+
+              public static string GetLongPath(string path)
+              {
+                  var buffer = new StringBuilder(32768);
+                  uint length = GetLongPathNameW(path, buffer, (uint)buffer.Capacity);
+                  if (length == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+                  return buffer.ToString(0, (int)length);
+              }
+          }
+          '@
+          $longTemp = [SpiritscoutLongPath]::GetLongPath($env:TEMP)
+          Write-Host "Windows 临时目录：$($env:TEMP) -> $longTemp"
+          "TEMP=$longTemp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "TMP=$longTemp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --extra test
+      - name: Run backend tests on Windows - shard ${{ matrix.shard }}/6
+        run: uv run --no-sync python tests/run_ci_shard.py --shard ${{ matrix.shard }} --shards 6
+
+  windows-native:
+    name: Windows 原生测试
+    needs: [quality, backend]
+    if: always()
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all Windows checks passed
+        shell: pwsh
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+        run: |
+          if ($env:QUALITY_RESULT -ne 'success' -or $env:BACKEND_RESULT -ne 'success') {
+            Write-Error "Windows checks failed: quality=$env:QUALITY_RESULT backend=$env:BACKEND_RESULT"
+            exit 1
+          }
+          Write-Host 'All Windows checks passed.'
