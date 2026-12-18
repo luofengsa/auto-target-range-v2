@@ -92,7 +92,7 @@ class SteeringEvidenceTests(unittest.IsolatedAsyncioTestCase):
         record('one')
         self.assertFalse(feedback.poll(digest, journal, now=start + 1), '合并结果，不按工具次数调用主控')
         record('two')
-        self.assertTrue(feedback.poll(digest, journal, now=start + 31))
+        self.assertTrue(feedback.poll(digest, journal, now=start + 32))
         signal = digest['tasks'][0]['execution_feedback']
         self.assertEqual(signal['completed_calls'], 2)
         self.assertEqual(signal['same_request_results'], 1)
@@ -126,7 +126,8 @@ class SteeringEvidenceTests(unittest.IsolatedAsyncioTestCase):
                 start = feedback.reviewed_at
                 # 每个分支独立任务，避免上一案例的执行进入当前采样。
                 digest = {'tasks': [{'task_id': tool, '_supervision': []}]}
-                for index, elapsed in enumerate((1, 31)):
+                # 不以恰好 30 秒的浮点差值作断言：Windows 高精度时钟相减可能少一个 ulp。
+                for index, elapsed in enumerate((1, 32)):
                     identifier = f'{tool}-{index}'
                     journal.begin(identifier, tool, 'same-input', 'safe', scope=ExecutionScope(task_id=tool))
                     journal.transition(identifier, 'succeeded', result=ToolResult(tool=tool, ok=True,
@@ -190,7 +191,7 @@ class SteeringEvidenceTests(unittest.IsolatedAsyncioTestCase):
         snapshot['tasks'][0]['_supervision'][0]['steps_executed'] = 1
         self.assertFalse(feedback.poll(snapshot, None, now=feedback.reviewed_at), '先让学生独立思考')
         snapshot['tasks'][0]['_supervision'][0]['steps_executed'] = 2
-        self.assertTrue(feedback.poll(snapshot, None, now=feedback.reviewed_at + 31))
+        self.assertTrue(feedback.poll(snapshot, None, now=feedback.reviewed_at + 32))
         signal = snapshot['tasks'][0]['execution_feedback']
         self.assertEqual(signal['completed_steps'], 2)
         self.assertEqual(signal['completed_calls'], 0)
