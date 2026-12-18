@@ -173,8 +173,6 @@ class AppController {
         private set
     var workspace by mutableStateOf<WorkspaceSnapshot?>(null)
         private set
-    var workspaceLoading by mutableStateOf(false)
-        private set
     var workspaceDraft by mutableStateOf("")
         private set
     var workspaceError by mutableStateOf<String?>(null)
@@ -2360,7 +2358,6 @@ class AppController {
     private suspend fun refreshWorkspaceInternal() {
         val currentApi = api ?: return
         val current = selectedSession ?: return
-        workspaceLoading = true
         workspaceError = null
         try {
             val root = currentApi.get("/api/sessions/${current.id}/state").objectOrEmpty()
@@ -2458,8 +2455,6 @@ class AppController {
             }
         } catch (error: Exception) {
             workspaceError = error.message
-        } finally {
-            workspaceLoading = false
         }
     }
 
