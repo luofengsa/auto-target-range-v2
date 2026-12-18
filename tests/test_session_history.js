@@ -5,7 +5,8 @@
 "use strict";
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const historyPath=path.join(__dirname,'../src/spiritscout/web/static/js/session-history.js');
-const historySource=fs.readFileSync(historyPath,'utf8');
+// Windows runner 可能按 core.autocrlf=true 检出 CRLF；匹配跨行源码片段前统一为 LF。
+const historySource=fs.readFileSync(historyPath,'utf8').replace(/\r\n?/g,'\n');
 const handlers={}, frames=new Map();let frameId=0,requests=[],rendered=[],observed=[],starts=0,stops=0,block=null;
 let duringFrame=null, renderTarget=null;
 const button={disabled:false},status={textContent:''};
