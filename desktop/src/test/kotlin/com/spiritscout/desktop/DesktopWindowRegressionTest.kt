@@ -58,4 +58,34 @@ class DesktopWindowRegressionTest {
         assertTrue(card.contains(".clickable(onClick = onClick)"))
         assertTrue(workspaceHeader.contains("SelectionContainer(modifier = Modifier.weight(1f))"))
     }
+
+    @Test
+    fun `conversation timeline bubbles expose selectable title and body`() {
+        val pages = source("ui/Pages.kt")
+        val bubble = pages
+            .substringAfter("private fun TimelineBubble(")
+            .substringBefore("private fun WorkspaceSidebar(")
+        val selection = bubble.indexOf("SelectionContainer(")
+
+        assertTrue(selection >= 0)
+        assertTrue(selection < bubble.indexOf("LocalizedText(item.title"))
+        assertTrue(selection < bubble.indexOf("LocalizedText(item.body"))
+    }
+
+    @Test
+    fun `periodic workspace refresh does not toggle visible syncing labels`() {
+        val pages = source("ui/Pages.kt")
+        val controller = source("AppController.kt")
+        val conversation = pages
+            .substringAfter("private fun ConversationCard(")
+            .substringBefore("private fun ColumnScope.SideChatBody(")
+        val dataCard = pages
+            .substringAfter("private fun WorkspaceDataCard(")
+            .substringBefore("private fun WorkspaceReport(")
+
+        assertFalse(conversation.contains("同步中…"))
+        assertFalse(dataCard.contains("if (controller.workspaceTabLoading) {"))
+        assertFalse(pages.contains("controller.workspaceLoading"))
+        assertFalse(controller.contains("var workspaceLoading "))
+    }
 }

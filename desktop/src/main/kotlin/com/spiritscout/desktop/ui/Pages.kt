@@ -667,15 +667,12 @@ private fun WorkspaceDataCard(controller: AppController, modifier: Modifier = Mo
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LocalizedText(tab.title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                if (controller.workspaceTabLoading) {
-                    LocalizedText("同步中…", style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
-                } else {
-                    LocalizedText(
-                        "每 3 秒同步",
-                        style = SaltTheme.textStyles.sub,
-                        color = SaltTheme.colors.subText
-                    )
-                }
+                // 数据卡已保留上一次的有效内容；后台刷新不得用短暂的状态文案打断阅读。
+                LocalizedText(
+                    "每 3 秒同步",
+                    style = SaltTheme.textStyles.sub,
+                    color = SaltTheme.colors.subText
+                )
                 val sid = controller.selectedSession?.id
                 if (sid != null && tab == WorkspaceTab.REPORT) {
                     LocalizedButton(
@@ -1020,9 +1017,6 @@ private fun ConversationCard(controller: AppController, modifier: Modifier = Mod
                         )
                     }
                 }
-                if (controller.workspaceLoading) {
-                    LocalizedText("同步中…", style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
-                }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(SaltTheme.colors.stroke))
             if (controller.sideActor.isNotBlank()) {
@@ -1363,16 +1357,18 @@ private fun TimelineBubble(item: TimelineItem) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (item.kind == TimelineKind.USER) Arrangement.End else Arrangement.Start
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.82f)
-                .clip(RoundedCornerShape(10.dp))
-                .background(color.copy(alpha = 0.08f))
-                .padding(14.dp)
-        ) {
-            LocalizedText(item.title, style = SaltTheme.textStyles.sub, color = color, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(5.dp))
-            LocalizedText(item.body, style = SaltTheme.textStyles.paragraph)
+        SelectionContainer(modifier = Modifier.fillMaxWidth(0.82f)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(color.copy(alpha = 0.08f))
+                    .padding(14.dp)
+            ) {
+                LocalizedText(item.title, style = SaltTheme.textStyles.sub, color = color, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(5.dp))
+                LocalizedText(item.body, style = SaltTheme.textStyles.paragraph)
+            }
         }
     }
 }

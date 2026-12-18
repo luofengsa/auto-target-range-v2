@@ -36,6 +36,19 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def _has_universal_ctags():
+    """只有支持 JSON 输出的 Universal Ctags 才满足真实 ctags 测试的前提。"""
+    executable = shutil.which('ctags')
+    if not executable:
+        return False
+    try:
+        result = subprocess.run([executable, '--version'], capture_output=True, text=True,
+                                timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and 'Universal Ctags' in result.stdout
+
+
 class NavigationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -124,7 +137,7 @@ class NavigationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             query_index(self.root, 'two', {'action': 'map', 'index': self.index_path})
 
-    @unittest.skipUnless(shutil.which('ctags'), '需要 Universal Ctags')
+    @unittest.skipUnless(_has_universal_ctags(), '需要带 JSON 支持的 Universal Ctags')
     def test_real_ctags_multilanguage_definitions_and_lexical_references(self):
         examples = {'app.php': '<?php\nfunction serve($x) { return file_get_contents($x); }\n',
             'app.js': 'export function serve(x) { return read(x); }\n',
@@ -220,7 +233,7 @@ class ExactEditTests(unittest.TestCase):
 
 
 class NavigationAgentTests(unittest.IsolatedAsyncioTestCase):
-    @unittest.skipUnless(sandbox_available() and shutil.which('ctags'), '需要真实 bubblewrap 与 Universal Ctags')
+    @unittest.skipUnless(sandbox_available() and _has_universal_ctags(), '需要真实 bubblewrap 与 Universal Ctags')
     async def test_actual_sandbox_index_read_and_edit_tool_dispatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

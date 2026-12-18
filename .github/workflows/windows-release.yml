@@ -1,0 +1,227 @@
+name: 发布 Windows 原生桌面版
+
+# 唯一的发布入口：构建并发布 Windows 原生桌面完整版、同源的跨平台整仓源码 ZIP
+# 和校验文件。Python 后端 wheel 仅作为 Windows 打包过程的中间件，不进入 Release；
+# 不构建 Linux/Docker 二进制，也不发布后端兼容包。
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-native-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: 构建并发布 Windows 原生桌面版
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 校验发布来源、tag 与版本
+        id: ver
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Get-Content -Raw -LiteralPath 'src\spiritscout\__init__.py'
+          $match = [regex]::Match($source, '__version__\s*=\s*"([^"]+)"')
+          if (-not $match.Success) { throw '无法读取 src\spiritscout\__init__.py 的版本号' }
+          $version = $match.Groups[1].Value
+
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+          } elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_REF -eq 'refs/heads/main') {
+            $tag = "v$version"
+          } else {
+            throw 'Windows 发布只能由 v* tag 推送触发，或在 main 上手动触发。'
+          }
+          if ($tag -ne "v$version") {
+            throw "tag $tag 与源码版本 v$version 不一致，先升版本号或改用正确的 tag。"
+          }
+
+          git rev-parse -q --verify "refs/tags/$tag^{commit}" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "tag $tag 不存在；请先在 main 上创建并推送该 tag。" }
+          $head = (git rev-parse HEAD).Trim()
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tagCommit = (git rev-parse "refs/tags/$tag^{commit}").Trim()
+            if ($tagCommit -ne $head) { throw "tag $tag 不指向当前发布提交 $head，不能发布。" }
+          } else {
+            # 同一版本可以在 main 上修复后手动刷新 Release；tag 是 Release 的版本标签，
+            # 不代表本次附件的构建提交。实际构建提交由本次 run 的 HEAD 和日志决定。
+            Write-Host "从 main 手动刷新现有 $tag Release；构建源提交：$head（不移动 tag）。"
+          }
+
+          Write-Host "发布 v$version：$tag -> $head"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: 安装 Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: "21"
+
+      - name: 安装 Go（构建内嵌流量代理）
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.3"
+          cache-dependency-path: traffic-proxy/go.sum
+
+      - name: 生成经验摘要
+        run: python src/spiritscout/knowledge/digest.py --repo . --package . --limit 60
+
+      - name: 打包跨平台源代码 ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.ver.outputs.version }}'
+          $prefix = "SpiritScout-$version/"
+          $outDir = 'dist/source'
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $raw = Join-Path $outDir 'source-raw.zip'
+          $zip = Join-Path $outDir "SpiritScout-$version-source.zip"
+          Remove-Item -LiteralPath $raw, $zip -Force -ErrorAction SilentlyContinue
+          git archive --format=zip --prefix=$prefix -o $raw HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive 生成源代码 ZIP 失败' }
+          $code = @'
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          raw, output, prefix = sys.argv[1:4]
+          digest_rel = "docs/workspace/EXPERIENCE.md"
+          if not Path(digest_rel).is_file():
+              raise SystemExit(f"missing {digest_rel}")
+          replaced = 0
+          with zipfile.ZipFile(raw) as source, zipfile.ZipFile(
+              output, "w", zipfile.ZIP_DEFLATED
+          ) as target:
+              for info in source.infolist():
+                  if info.filename == prefix + digest_rel:
+                      replaced += 1
+                      continue
+                  target.writestr(info, source.read(info.filename))
+              target.write(digest_rel, prefix + digest_rel)
+          with zipfile.ZipFile(output) as archive:
+              names = archive.namelist()
+              if names.count(prefix + digest_rel) != 1:
+                  raise SystemExit("source zip must contain exactly one EXPERIENCE.md")
+              if not any(
+                  name.startswith(prefix + "tools/experience-export/") for name in names
+              ):
+                  raise SystemExit("source zip is missing tools/experience-export/")
+              if archive.testzip() is not None:
+                  raise SystemExit("source zip CRC check failed")
+          print(
+              "source zip:",
+              output,
+              Path(output).stat().st_size,
+              "bytes; replaced",
+              replaced,
+              "tracked experience digest(s)",
+          )
+          '@
+          $code | python - $raw $zip $prefix
+          if ($LASTEXITCODE -ne 0) { throw '源代码 ZIP 打包或校验失败' }
+          Remove-Item -LiteralPath $raw -Force
+          Write-Host "跨平台源码 ZIP：$zip（$([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB）"
+
+      - name: 构建桌面运行时所需的 wheel
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --upgrade build
+          if ($LASTEXITCODE -ne 0) { throw '安装构建工具失败' }
+          python -m build --wheel --outdir dist/python .
+          if ($LASTEXITCODE -ne 0) { throw 'wheel 构建失败' }
+          $wheel = Get-ChildItem dist/python -Filter 'spiritscout-*.whl' | Select-Object -First 1
+          if (-not $wheel) { throw '没有找到 wheel 产物' }
+          python -c "import sys, zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); required=('spiritscout/web/static/js/core.js','spiritscout/web/static/app/session.js','spiritscout/knowledge/data/experience.json'); missing=[n for n in required if n not in names]; assert not missing, missing" $wheel.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'wheel 缺少前端或经验数据' }
+          Write-Host "wheel：$($wheel.Name)（$([math]::Round($wheel.Length / 1MB, 1)) MB）"
+
+      - name: 构建 Windows 原生桌面完整版
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $wheel = Get-ChildItem dist/python -Filter 'spiritscout-*.whl' | Select-Object -First 1
+          if (-not $wheel) { throw '没有找到 wheel 产物' }
+          ./packaging/windows/build-desktop.ps1 -Wheel $wheel.FullName -OutputDir dist\windows\desktop
+          if ($LASTEXITCODE -ne 0) { throw "桌面打包失败（退出码 $LASTEXITCODE）" }
+
+      - name: 校验产物并生成 SHA256
+        id: artifact
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.ver.outputs.version }}'
+          $zip = Get-ChildItem dist/windows/desktop -Filter "SpiritScout-$version-windows-x64.zip" | Select-Object -First 1
+          if (-not $zip) { throw '没有生成 Windows 桌面 ZIP' }
+          if ($zip.Length -lt 50MB) { throw "Windows 桌面 ZIP 只有 $([math]::Round($zip.Length / 1MB)) MB，像是编残了" }
+          $source = Get-ChildItem dist/source -Filter "SpiritScout-$version-source.zip" | Select-Object -First 1
+          if (-not $source) { throw '没有生成跨平台源代码 ZIP' }
+          if ($source.Length -lt 1MB) { throw "跨平台源代码 ZIP 只有 $([math]::Round($source.Length / 1KB)) KB，像是残缺了" }
+          $lines = foreach ($file in @($zip, $source)) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "发布文件：$($file.Name)（$([math]::Round($file.Length / 1MB, 1)) MB）"
+            Write-Host "SHA256：$hash"
+            "$hash  $($file.Name)"
+          }
+          $sums = 'dist/windows/desktop/SHA256SUMS.txt'
+          $lines | Set-Content -LiteralPath $sums -Encoding ascii
+          "zip=$($zip.FullName)" >> $env:GITHUB_OUTPUT
+          "source=$($source.FullName)" >> $env:GITHUB_OUTPUT
+          "sums=$((Resolve-Path -LiteralPath $sums).Path)" >> $env:GITHUB_OUTPUT
+
+      - name: 同名 Release 只保留 Windows 完整版和跨平台源码
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $existing = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name' 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "同名 Release 尚不存在，稍后创建。"
+            exit 0
+          }
+          $allowed = @(
+            "SpiritScout-$env:VERSION-windows-x64.zip",
+            "SpiritScout-$env:VERSION-source.zip",
+            'SHA256SUMS.txt'
+          )
+          foreach ($name in @($existing)) {
+            if ([string]::IsNullOrWhiteSpace($name)) { continue }
+            if ($allowed -contains $name) { continue }
+            Write-Host "移除不在发布范围内的旧附件：$name"
+            gh release delete-asset $env:TAG $name --repo $env:GITHUB_REPOSITORY --yes
+            if ($LASTEXITCODE -ne 0) { throw "删除旧附件失败：$name" }
+          }
+
+      - name: 上传 Windows 原生桌面版、跨平台源码和校验文件
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          files: |
+            ${{ steps.artifact.outputs.zip }}
+            ${{ steps.artifact.outputs.source }}
+            ${{ steps.artifact.outputs.sums }}
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          draft: false
+          prerelease: false

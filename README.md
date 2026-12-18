@@ -320,42 +320,34 @@ MCP、Skill 文件编辑、本地工具、自动任务、代理池、浏览器�
 
 ### 发行包（Release 附件）
 
-不想拉源码自己装，就直接下打包好的。三个包都带**做题经验**，但技能库不一样，
-按需要挑；Windows 用户还可以直接拿桌面版 exe：
+Release 发布 **Windows 原生桌面完整版**，并附一份与本次发布提交同树的
+**跨平台整仓源码 ZIP**（可在任意平台据此构建）。Release 上传下面三个附件；
+GitHub 自动生成的 Source code 压缩包是平台提供的源码下载，不属于工作流附件。
 
 | 附件 | 带什么 |
 | --- | --- |
-| `spiritscout-1.3.1-py3-none-any.whl` | `pip install` 用：前端静态页面、知识库种子、报告模板、内置安全技能与经验摘要 |
-| `spiritscout-1.3.1.tar.gz` | sdist：整份源码 + 技能文本素材 + 配置模板 + 经验 |
-| `SpiritScout-1.3.1-source.zip` | 整仓源码：代码、`skills/`、`configs/`、`tools/experience-export/`、`docs/workspace/EXPERIENCE.md` |
 | `SpiritScout-1.3.1-windows-x64.zip` | **Windows 原生桌面完整版**：SaltUI/Compose Desktop，内嵌 JRE 与 Python 运行时 |
-| `SpiritScout-1.3.1-windows-x64-backend.zip` | 纯 Python/Web 后端兼容包（仅首次发布该版本的 Release 附带；本地可用 `build-backend-console.ps1` 自行构建） |
-| `SHA256SUMS` | 上面几个包的校验和，装前先对一遍 |
+| `SpiritScout-1.3.1-source.zip` | **跨平台整仓源码**：当前提交的 git 跟踪文件、现算经验摘要、各平台源码与打包脚本（不代替下面附的 Windows 二进制） |
+| `SHA256SUMS.txt` | Windows ZIP 与源码 ZIP 的 SHA-256 校验和，装前先对一遍 |
 
-```bash
-pip install spiritscout-1.3.1-py3-none-any.whl
-spiritscout --help
-```
+**怎么出的包**：推一个 `v*` tag，或到 Actions 页面选「发布 Windows 原生桌面版」→
+Run workflow（只允许 `main`）。手动刷新同版本 Release 不会移动 tag，附件来自
+`main` 当时的提交；推送 tag 时则要求 tag 指向该提交。
+`.github/workflows/windows-release.yml` 会核对 tag 与 `__version__`；用
+`python -m spiritscout.knowledge.digest` 现算经验摘要；用 `git archive` 以当前提交
+生成跨平台整仓源码 ZIP，并把现算摘要写为其中唯一的 `EXPERIENCE.md`；构建 wheel
+作为桌面运行时的中间件（不发布）；调用 `packaging\windows\build-desktop.ps1` 通过
+Compose/jpackage 生成完整桌面版；检查产物大小并写出 `SHA256SUMS.txt`，最后只把
+Windows ZIP、源码 ZIP 与校验和上传到同名 Release（wheel、sdist 等旧附件会被移除）。
 
-pip 装完只有内置技能，想补上仓库那套自定义技能包：
-
-```bash
-python -m spiritscout.resources.skill_sync import skills   # 从解开的 zip / sdist 里导
-```
-
-**怎么出的包**：推一个 `v*` tag，仓库根 `.github/workflows/package.yml` 会自动
-核对 tag 与 `__version__` 是否一致（不一致直接失败）、用
-`python -m spiritscout.knowledge.digest` 现算一份经验摘要、`uv build` 出
-wheel 与 sdist、`git archive` 打整仓 zip 并把摘要塞进去、再装进干净 venv 验证
-`web/static/js/core.js` 和 `knowledge/data/experience.json` 真在包里。完整桌面版
-在 Windows 任务里通过 Compose/jpackage 打包，两边产物汇到
-最后一并算 `SHA256SUMS` 再附到同名 Release。没打 tag 也能出包：Actions 页面选
-「打包并发布」→ Run workflow，填一个已存在的 tag 即可。
+仓库的 CI 也只跑 Windows（Python 3.12）：校验依赖锁、ruff/compileall、全套后端
+测试、Windows 流量代理构建与测试，以及前端类型检查、阅读组件测试、构建和原生
+JS 检查。Linux/Docker 等暂不纳入 CI 或发布。
 
 删了重传同名附件后，下载链接可能还被 CDN 缓存几分钟（表现是校验和对不上），
 加个 ?cb=<随机> 再取一次才是新文件。
 
-> 打包只带 git 跟踪的文件加现算的摘要：`.venv/`、`.spiritscout/` 工作区数据、
+> 发布包只带 git 跟踪的文件加现算的摘要：`.venv/`、`.spiritscout/` 工作区数据、
 > `configs/models.yaml` 里的真实密钥都不会进包；经验在导出时已脱敏（地址、IP、
 > flag、密钥都换成标记）。
 
