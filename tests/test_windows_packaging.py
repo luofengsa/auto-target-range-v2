@@ -86,23 +86,56 @@ class WindowsPackagingTests(unittest.TestCase):
         self.assertTrue((PACKAGE / "scripts" / "windows" / "start-web.ps1").is_file())
         self.assertTrue((PACKAGE / "scripts" / "windows" / "start-web.cmd").is_file())
 
-    def test_release_workflows_have_one_owner(self) -> None:
-        """发布工作流是审查过的白名单；手动补包工具不得升级为自动发布去抢 tag。"""
+    def test_ci_and_release_workflows_are_windows_only(self) -> None:
         workflow_dir = PACKAGE / ".github" / "workflows"
         workflows = {path.name for path in workflow_dir.glob("*.yml")}
-        self.assertEqual(
-            workflows,
-            {"ci.yml", "package.yml", "release.yml", "backend-compat.yml"},
-        )
-        # backend-compat 是手动补包工具：只往已有 Release 补资产，不建 Release。
-        # 必须保持 workflow_dispatch-only，不能带 push tag / workflow_run 抢自动发布。
-        compat = (workflow_dir / "backend-compat.yml").read_text(encoding="utf-8")
-        self.assertIn("workflow_dispatch:", compat)
-        self.assertNotIn("workflow_run:", compat)
-        self.assertNotIn("tags:", compat)
+        self.assertEqual(workflows, {"ci.yml", "windows-release.yml"})
 
-    def test_package_workflow_checks_a_shipped_frontend_asset(self) -> None:
-        workflow = (PACKAGE / ".github" / "workflows" / "package.yml").read_text(
+        ci = (workflow_dir / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("runs-on: windows-latest", ci)
+        for hosted_platform in ("ubuntu-", "ubuntu-latest", "macos-", "macos-latest"):
+            self.assertNotIn(hosted_platform, ci)
+        self.assertNotIn("docker-build", ci)
+        self.assertIn("unittest discover -s tests -v", ci)
+        self.assertIn("packaging/windows/build-traffic-proxy.ps1", ci)
+        self.assertIn("npm run typecheck", ci)
+        self.assertIn("npm run test:frontend", ci)
+        self.assertIn("npm run build", ci)
+
+    def test_release_workflow_publishes_windows_build_and_cross_platform_source(self) -> None:
+        workflow = (
+            PACKAGE / ".github" / "workflows" / "windows-release.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("workflow_run:", workflow)
+        self.assertIn("runs-on: windows-latest", workflow)
+        for hosted_platform in ("ubuntu-", "ubuntu-latest", "macos-", "macos-latest"):
+            self.assertNotIn(hosted_platform, workflow)
+        self.assertNotIn("docker-build", workflow)
+        self.assertNotIn("build-backend-console.ps1", workflow)
+        self.assertIn("build-desktop.ps1", workflow)
+        self.assertIn("git archive --format=zip", workflow)
+        self.assertIn("SpiritScout-$version-source.zip", workflow)
+        self.assertIn("gh release delete-asset", workflow)
+        allowed = workflow.split("$allowed = @(", 1)[1].split(")", 1)[0]
+        self.assertIn("SpiritScout-$env:VERSION-windows-x64.zip", allowed)
+        self.assertIn("SpiritScout-$env:VERSION-source.zip", allowed)
+        self.assertIn("SHA256SUMS.txt", allowed)
+        self.assertNotIn("*.whl", allowed)
+        self.assertNotIn("*.tar.gz", allowed)
+        upload = workflow.split(
+            "- name: 上传 Windows 原生桌面版、跨平台源码和校验文件", 1
+        )[1]
+        self.assertIn("steps.artifact.outputs.zip", upload)
+        self.assertIn("steps.artifact.outputs.source", upload)
+        self.assertIn("steps.artifact.outputs.sums", upload)
+        for forbidden_asset in ("*.whl", "*.tar.gz", "*backend*.zip"):
+            self.assertNotIn(forbidden_asset, upload)
+
+    def test_release_workflow_checks_a_shipped_frontend_asset(self) -> None:
+        workflow = (
+            PACKAGE / ".github" / "workflows" / "windows-release.yml"
+        ).read_text(
             encoding="utf-8"
         )
         self.assertIn("web/static/app/session.js", workflow)

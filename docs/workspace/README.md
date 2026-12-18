@@ -1,4 +1,4 @@
-﻿# 全自动打靶 · 灵枢（SpiritScout）本机工作区
+# 全自动打靶 · 灵枢（SpiritScout）本机工作区
 
 > ## 原生桌面端
 >
@@ -193,16 +193,20 @@ Windows SmartScreen 对未签名程序仍可能显示“发布者未知”，这
 
 ## 发布产物
 
-Release 上按需取：
+Release 发布 Windows 原生桌面完整版，并附一份同源的跨平台整仓源码 ZIP；
+上传的附件为三个：
 
 | 附件 | 给谁用 |
 | --- | --- |
 | `SpiritScout-<版本>-windows-x64.zip` | **Windows 原生桌面完整版**：SaltUI/Compose 窗口，内嵌 JRE 与 Python 运行时 |
-| `SpiritScout-<版本>-windows-x64-backend.zip` | 兼容性后端运行时包，仅用于不能启用原生桌面的场景；只在首次发布该版本的 Release 里附带，其余情况用 `build-backend-console.ps1` 本地构建 |
-| `spiritscout-<版本>-py3-none-any.whl` | `pip install` 用。带 CTF 工具箱要写成 `pip install "spiritscout[toolkit] @ file:///…whl"`——写成 `xxx.whl[toolkit]` 会被 pip **静默丢弃 extras**，一个工具箱依赖都不装还不报错 |
-| `spiritscout-<版本>.tar.gz` | sdist：源码 + `scripts/` + `skills/` 文本素材 + 配置模板 |
-| `SpiritScout-<版本>-source.zip` | 整仓源码，解开就能看/构建 |
-| `SHA256SUMS` | 上面几个的校验和 |
+| `SpiritScout-<版本>-source.zip` | **跨平台整仓源码**：当前提交的 git 跟踪文件、现算经验摘要、Linux/Docker/Windows 源码与打包脚本 |
+| `SHA256SUMS.txt` | Windows ZIP 与源码 ZIP 的 SHA-256 校验和 |
+
+GitHub 自动生成的 Source code 压缩包是平台提供的源码下载，不是 Actions 上传的
+Release 附件。wheel、sdist、纯后端兼容包不再由 Release 工作流发布；需要时在本地
+用对应打包脚本构建。整仓 source ZIP 由 `git archive` 从当前提交生成，并把现算的
+经验摘要写成唯一的 `docs/workspace/EXPERIENCE.md`。上面的桌面 ZIP 仍会把 wheel
+当作生成内嵌运行时的中间文件，但不会上传它。
 
 **原生桌面包怎么来的**：`python -m build --outdir dist\python .` 出 wheel，
 `build-desktop.ps1` 再调用 `build-backend-runtime.ps1` 生成 `py\` 与 `configs\`，
