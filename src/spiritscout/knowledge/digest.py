@@ -17,6 +17,9 @@ spiritscout.knowledge.digest`（装了依赖时），也能直接
 
 两种来源都认：仓库里那份老的 `spiritscout-experience-insights`（`insights` 字段）
 与同步用的 `spiritscout.experience/v1`（`items` 字段）。
+
+独立运行时会固定标准输出/错误流的编码，避免 Windows 管道或 cp1252 控制台
+打印中文路径时失败；写出的 Markdown 和 JSON 始终为 UTF-8。
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sys
 import time
 from collections.abc import Sequence
 from datetime import datetime
@@ -38,6 +42,18 @@ DIGEST_NAME = "EXPERIENCE.md"
 DATA_JSON = "experience.json"
 DATA_MD = "experience.md"
 PACKAGE_DATA_DIR = Path("src/spiritscout/knowledge/data")
+
+
+def _configure_console() -> None:
+    """把文本流切到 UTF-8；不含 reconfigure 的替身流保持原样。"""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not callable(reconfigure):
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+        except (OSError, ValueError):
+            pass
 
 
 def _epoch(value: Any) -> float:
@@ -222,6 +238,7 @@ def write_bundle(repo: Path, package_dir: Path, *, limit: int = 60,
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    _configure_console()
     parser = argparse.ArgumentParser(
         prog="python -m spiritscout.knowledge.digest",
         description="生成随包发布的经验摘要（docs/workspace/EXPERIENCE.md 与 experience.json）")
