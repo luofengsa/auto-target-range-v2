@@ -7,6 +7,11 @@
 
 **修 CI / Release 的失败，并补齐跨平台兜底。**
 
+- **Windows 发布时经验摘要打印失败**：在 Windows runner 的 cp1252 控制台下，独立运行
+  `digest.py` 打印中文状态和路径会抛 `UnicodeEncodeError`，摘要虽已写入，后续源码 ZIP、
+  wheel 和桌面打包却全部跳过。入口现在将标准输出与错误流切换为 UTF-8，不可编码字符
+  走安全转义，保留原有中文日志；新增中文目录下的 cp1252 回归测试，覆盖成功输出和
+  错误提示两条路径。
 - **开源许可与贡献治理**：补齐根目录 Apache License 2.0 标准全文、`NOTICE` 上游与第三方归属、
   `CONTRIBUTOR_RIGHTS.md`、`DCO` 1.1 与 `.github/` 贡献指南、贡献者名单和 PR 模板；
   为主要源文件补充 SPDX 版权与许可标识，版本号保持不变。
