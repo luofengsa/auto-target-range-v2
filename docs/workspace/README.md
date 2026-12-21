@@ -6,7 +6,7 @@
 > Desktop + SaltUI，直接运行后端进程，不使用 WebView2，也不把浏览器标签页当成
 > 产品界面。旧的 `DesktopApp/`、WebView2 壳和单文件兼容流程已移除。
 >
-> 当前源码版本为 `1.3.1`。打包产物按用途放在 `dist/windows/desktop/` 和
+> 当前源码版本为 `1.3.2`。打包产物按用途放在 `dist/windows/desktop/` 和
 > `dist/python/`，这些目录不进入 Git。
 
 > 上游项目：**[FLIAZ/SpiritScout](https://github.com/FLIAZ/SpiritScout)**（灵枢，多智能体渗透/CTF 系统）。

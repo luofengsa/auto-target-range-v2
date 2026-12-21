@@ -11,7 +11,7 @@ and progress, evidence, and artifacts stay in the same session.
 
 **English · [简体中文](README.md)**
 
-[![Version](https://img.shields.io/badge/version-v1.3.1-2563eb?style=flat-square)](CHANGELOG.md) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
+[![Version](https://img.shields.io/badge/version-v1.3.2-2563eb?style=flat-square)](CHANGELOG.md) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
 
 [Quick start](#quick-start) · [Three modes](#three-modes) · [Interface](#interface) · [How it works](#how-it-works) · [Configuration](#configuration) · [FAQ](#faq) · [Deployment guide (中文)](docs/部署与配置.md)
 
@@ -204,7 +204,7 @@ line every 60 seconds, so you do not need a task manager to know it is alive.
 ```
   SPIRITSCOUT
   灵枢 · 多智能体安全测试控制台
-  v1.3.1
+  v1.3.2
 
 [就绪] 浏览器可以打开了: http://127.0.0.1:8010
        每 60 秒报一次状态；Ctrl+C 停止
@@ -258,8 +258,8 @@ assets.
 
 | Asset | What it ships |
 | --- | --- |
-| `SpiritScout-1.3.1-windows-x64.zip` | native Windows desktop client with embedded JRE and Python |
-| `SpiritScout-1.3.1-source.zip` | **cross-platform full source**: git-tracked files from this commit, the freshly generated experience digest, and the source and packaging scripts for all platforms (the Windows binary is in the ZIP above) |
+| `SpiritScout-1.3.2-windows-x64.zip` | native Windows desktop client with embedded JRE and Python |
+| `SpiritScout-1.3.2-source.zip` | **cross-platform full source**: git-tracked files from this commit, the freshly generated experience digest, and the source and packaging scripts for all platforms (the Windows binary is in the ZIP above) |
 | `SHA256SUMS.txt` | SHA-256 checksums of both the Windows ZIP and the source ZIP |
 
 **How the package is produced**: push a `v*` tag, or open
@@ -288,7 +288,7 @@ targets are not part of CI or releases for now.
 ```
   SPIRITSCOUT
   灵枢 · 多智能体安全测试控制台
-  v1.3.1
+  v1.3.2
 
   启动  读取配置…
   启动  装配控制台…
@@ -413,7 +413,7 @@ Use `python deploy.py migrate` for Docker. Manually: stop the service, copy `.sp
 
 ## Docs and contributing
 
-Current code version: **v1.3.1**. The single source of the version, the bump rules, and the history: see [version management (中文)](.github/CONTRIBUTING.md#版本管理).
+Current code version: **v1.3.2**. The single source of the version, the bump rules, and the history: see [version management (中文)](.github/CONTRIBUTING.md#版本管理).
 
 | I want to | Read |
 | --- | --- |
