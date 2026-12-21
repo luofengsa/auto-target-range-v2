@@ -11,7 +11,7 @@
 
 **简体中文 · [English](README_EN.md)**
 
-[![Version](https://img.shields.io/badge/version-v1.3.1-2563eb?style=flat-square)](CHANGELOG.md) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
+[![Version](https://img.shields.io/badge/version-v1.3.2-2563eb?style=flat-square)](CHANGELOG.md) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
 
 [快速开始](#快速开始) · [三种模式](#三种模式) · [界面](#界面) · [工作原理](#工作原理) · [配置参考](#配置参考) · [常见问题](#常见问题) · [部署指南](docs/部署与配置.md)
 
@@ -264,7 +264,7 @@ launch.cmd --auth password
 ```
   SPIRITSCOUT
   灵枢 · 多智能体安全测试控制台
-  v1.3.1
+  v1.3.2
 
   启动  读取配置…
   启动  装配控制台…
@@ -326,8 +326,8 @@ GitHub 自动生成的 Source code 压缩包是平台提供的源码下载，不
 
 | 附件 | 带什么 |
 | --- | --- |
-| `SpiritScout-1.3.1-windows-x64.zip` | **Windows 原生桌面完整版**：SaltUI/Compose Desktop，内嵌 JRE 与 Python 运行时 |
-| `SpiritScout-1.3.1-source.zip` | **跨平台整仓源码**：当前提交的 git 跟踪文件、现算经验摘要、各平台源码与打包脚本（不代替下面附的 Windows 二进制） |
+| `SpiritScout-1.3.2-windows-x64.zip` | **Windows 原生桌面完整版**：SaltUI/Compose Desktop，内嵌 JRE 与 Python 运行时 |
+| `SpiritScout-1.3.2-source.zip` | **跨平台整仓源码**：当前提交的 git 跟踪文件、现算经验摘要、各平台源码与打包脚本（不代替下面附的 Windows 二进制） |
 | `SHA256SUMS.txt` | Windows ZIP 与源码 ZIP 的 SHA-256 校验和，装前先对一遍 |
 
 **怎么出的包**：推一个 `v*` tag，或到 Actions 页面选「发布 Windows 原生桌面版」→
@@ -554,7 +554,7 @@ Docker 用 `python deploy.py migrate`；手工迁移时停服 → 拷 `.spiritsc
 
 ## 文档与贡献
 
-当前代码版本 **v1.3.1**。版本唯一来源、递增规则与历史说明见 [版本管理](.github/CONTRIBUTING.md#版本管理)。
+当前代码版本 **v1.3.2**。版本唯一来源、递增规则与历史说明见 [版本管理](.github/CONTRIBUTING.md#版本管理)。
 
 | 我想了解 | 阅读入口 |
 | --- | --- |
