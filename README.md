@@ -11,7 +11,7 @@ GPUI Kit 原生桌面端 + 内嵌 Axum 后端 + 单一 `resources/knowledge.db`�
 
 **简体中文 · [English](README_EN.md)**
 
-[![Version](https://img.shields.io/badge/version-v2.0.0-2563eb?style=flat-square)](CHANGELOG.md) [![Rust](https://img.shields.io/badge/Rust-edition%202024-orange?style=flat-square)](Cargo.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
+[![Version](https://img.shields.io/badge/version-v2.0.1-2563eb?style=flat-square)](CHANGELOG.md) [![Rust](https://img.shields.io/badge/Rust-edition%202024-orange?style=flat-square)](Cargo.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
 
 [快速开始](#快速开始) · [项目结构](#项目结构) · [三种模式](#三种模式) · [核心能力](#核心能力) · [文档导航](docs/README.md) · [更新日志](CHANGELOG.md)
 
@@ -34,7 +34,7 @@ GPUI Kit 原生桌面端 + 内嵌 Axum 后端 + 单一 `resources/knowledge.db`�
 
 ```text
 D:\Projects\spiritscout\
-├── Cargo.toml / Cargo.lock      工作区根目录（唯一版本来源 2.0.0）
+├── Cargo.toml / Cargo.lock      工作区根目录（唯一版本来源 2.0.1）
 ├── crates\
 │   ├── spiritscout-api\         类型化同步客户端与 SSE 解析器
 │   ├── spiritscout-desktop\     GPUI Kit 原生桌面端（16 页 + Workspace，含图标）
@@ -59,7 +59,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 
-# 构建 Windows 单体便携包（输出 dist\windows\desktop-rust\SpiritScout-2.0.0-windows-x64-rust.zip）
+# 构建 Windows 单体便携包（输出 dist\windows\desktop-rust\SpiritScout-2.0.1-windows-x64-rust.zip）
 .\packaging\build-windows.ps1
 
 # 真窗冒烟测试（验证 16 个核心原生端点与零 Python 子进程）

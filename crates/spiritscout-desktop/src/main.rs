@@ -11,6 +11,7 @@
 mod app;
 mod embedded_server;
 mod log;
+mod metrics;
 mod nav;
 mod pages;
 mod paths;
@@ -118,4 +119,33 @@ fn main() {
             })
             .detach_and_log_err(cx);
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::AssetSource;
+
+    use crate::CombinedAssets;
+    use crate::nav::Section;
+
+    #[test]
+    fn combined_assets_embed_every_navigation_icon() {
+        for section in Section::NAVIGABLE {
+            let path = section.icon().path();
+            let bytes = CombinedAssets
+                .load(path.as_ref())
+                .unwrap_or_else(|error| panic!("加载图标 {path} 失败：{error}"))
+                .unwrap_or_else(|| panic!("{} 的导航图标 {path} 未嵌入", section.title()));
+            assert!(!bytes.is_empty());
+        }
+    }
+
+    #[test]
+    fn combined_assets_keep_component_fallback_icons() {
+        let path = gpui_kit::assets::IconName::Search.path();
+        assert!(
+            CombinedAssets.load(path.as_ref()).unwrap().is_some(),
+            "GPUI Kit 组件默认图标不应被应用图标集遮蔽"
+        );
+    }
 }

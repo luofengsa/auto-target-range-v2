@@ -15,6 +15,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::app::AppView;
+use crate::metrics::localize_metric;
 use crate::nav::Section;
 use crate::pages::Row;
 use crate::shell;
@@ -284,6 +285,7 @@ impl AppView {
         }
         let mut grid = card(cx);
         for (key, value) in &self.metrics {
+            let (label, shown) = localize_metric(key, value);
             grid = grid.child(
                 h_flex()
                     .px(px(16.))
@@ -297,9 +299,9 @@ impl AppView {
                             .flex_shrink_0()
                             .text_color(theme.muted_foreground)
                             .truncate()
-                            .child(key.clone()),
+                            .child(label),
                     )
-                    .child(div().flex_1().min_w_0().truncate().child(value.clone())),
+                    .child(div().flex_1().min_w_0().truncate().child(shown)),
             );
         }
         grid

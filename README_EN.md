@@ -11,7 +11,7 @@ Zero Python, zero Go, zero Web frontend — ready out of the box.
 
 **[简体中文](README.md) · English**
 
-[![Version](https://img.shields.io/badge/version-v2.0.0-2563eb?style=flat-square)](CHANGELOG.md) [![Rust](https://img.shields.io/badge/Rust-edition%202024-orange?style=flat-square)](Cargo.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
+[![Version](https://img.shields.io/badge/version-v2.0.1-2563eb?style=flat-square)](CHANGELOG.md) [![Rust](https://img.shields.io/badge/Rust-edition%202024-orange?style=flat-square)](Cargo.toml) [![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE) [![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
 
 [Quick Start](#quick-start) · [Structure](#repository-structure) · [Modes](#modes) · [Capabilities](#capabilities) · [Docs](docs/README.md) · [Changelog](CHANGELOG.md)
 
@@ -34,7 +34,7 @@ Starting from `v2.0.0`, the legacy Python backend, Go traffic proxy, Kotlin Comp
 
 ```text
 .
-├── Cargo.toml / Cargo.lock      Workspace root (single version source: 2.0.0)
+├── Cargo.toml / Cargo.lock      Workspace root (single version source: 2.0.1)
 ├── crates/
 │   ├── spiritscout-api/         Typed sync HTTP client & SSE parser
 │   ├── spiritscout-desktop/     GPUI Kit native desktop (16 pages + Workspace + icon)
@@ -59,7 +59,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 
-# Build Windows portable zip (dist\windows\desktop-rust\SpiritScout-2.0.0-windows-x64-rust.zip)
+# Build Windows portable zip (dist\windows\desktop-rust\SpiritScout-2.0.1-windows-x64-rust.zip)
 .\packaging\build-windows.ps1
 
 # Real-window smoke test (16 core endpoints, zero Python child processes)
