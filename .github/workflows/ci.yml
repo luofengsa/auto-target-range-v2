@@ -22,6 +22,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   rust:
@@ -30,20 +32,22 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - name: 格式检查（缓存前快速失败）
+        run: cargo fmt --all --check
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
           shared-key: windows-rust
           cache-on-failure: true
-      - name: 格式检查
-        run: cargo fmt --all --check
       - name: 静态检查（clippy -D warnings）
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: 单元测试
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
 
   package:
     name: Windows 构建 / 单体便携包
@@ -53,6 +57,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
