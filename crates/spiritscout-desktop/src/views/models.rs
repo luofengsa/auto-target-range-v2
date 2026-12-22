@@ -72,6 +72,7 @@ impl AppView {
                                 .child(
                                     v_flex()
                                         .flex_1()
+                                        .min_w_0()
                                         .gap(px(2.))
                                         .child(
                                             div()
@@ -84,6 +85,7 @@ impl AppView {
                                                 div()
                                                     .text_size(px(theme::FONT_SIZE_SUB))
                                                     .text_color(cx.theme().muted_foreground)
+                                                    .truncate()
                                                     .child(row.subtitle.clone()),
                                             )
                                         }),
@@ -233,6 +235,7 @@ impl AppView {
                                         .child(
                                             div()
                                                 .flex_1()
+                                                .min_w_0()
                                                 .truncate()
                                                 .font_weight(FontWeight::MEDIUM)
                                                 .child(model_label),
@@ -333,6 +336,7 @@ impl AppView {
                                         .child(
                                             v_flex()
                                                 .flex_1()
+                                                .min_w_0()
                                                 .gap(px(2.))
                                                 .child(
                                                     div()
@@ -345,6 +349,7 @@ impl AppView {
                                                         div()
                                                             .text_size(px(theme::FONT_SIZE_SUB))
                                                             .text_color(cx.theme().muted_foreground)
+                                                            .truncate()
                                                             .child(row.subtitle.clone()),
                                                     )
                                                 }),

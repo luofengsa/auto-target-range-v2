@@ -12,6 +12,8 @@ fn main() {
     {
         println!("cargo:rerun-if-changed=spiritscout.rc");
         println!("cargo:rerun-if-changed=assets/icon.ico");
-        let _ = embed_resource::compile("spiritscout.rc", embed_resource::NONE);
+        embed_resource::compile("spiritscout.rc", embed_resource::NONE)
+            .manifest_required()
+            .expect("嵌入 Windows 图标资源 spiritscout.rc 失败");
     }
 }

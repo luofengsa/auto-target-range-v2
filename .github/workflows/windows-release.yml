@@ -22,6 +22,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   release:
@@ -30,7 +32,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: 取代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -78,19 +80,21 @@ jobs:
         with:
           components: clippy, rustfmt
 
+      - name: 格式检查（缓存前快速失败）
+        run: cargo fmt --all --check
+
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
           shared-key: windows-rust-release
           cache-on-failure: true
 
-      - name: 发布前门禁（格式 / clippy / 单元测试）
+      - name: 发布前门禁（clippy / 单元测试）
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test --workspace --locked
+          cargo test --workspace --locked --no-fail-fast
 
       - name: 构建 Windows 纯 Rust 便携包
         shell: pwsh

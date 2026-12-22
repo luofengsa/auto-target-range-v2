@@ -14,3 +14,15 @@
 # 冒烟
 .\packaging\smoke.ps1 -ExePath .\target\release\spiritscout-desktop.exe
 ```
+
+## 常见问题：Windows 安全中心拦截提示
+
+从 GitHub Release 下载的 ZIP 包未附带付费代码签名证书，Windows 会附加 Mark-of-the-Web 标记并在打开时提示「打开这些文件可能会对你的计算机有害」。解压前或解压后执行一次解除锁定即可：
+
+```powershell
+# 对 ZIP 包解除锁定后再解压
+Unblock-File .\SpiritScout-2.0.0-windows-x64-rust.zip
+
+# 若已解压，对目录内文件解除锁定
+Get-ChildItem .\SpiritScout -Recurse | Unblock-File
+```

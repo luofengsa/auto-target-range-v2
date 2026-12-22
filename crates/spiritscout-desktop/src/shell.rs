@@ -203,6 +203,7 @@ pub fn sidebar<V: 'static>(
     let mut list = v_flex()
         .id("sidebar-nav")
         .flex_1()
+        .min_h_0()
         .overflow_y_scroll()
         .gap(px(4.));
     for group in NavGroup::ALL {
@@ -223,8 +224,10 @@ pub fn sidebar<V: 'static>(
         }
     }
     v_flex()
+        .flex_shrink_0()
         .w(px(SIDEBAR_WIDTH))
         .h_full()
+        .overflow_hidden()
         .p(px(SIDEBAR_PADDING))
         .bg(rgba_hex(palette.sidebar))
         .child(brand(status.online, cx))
@@ -237,6 +240,7 @@ pub fn sidebar<V: 'static>(
 pub fn page_header(section: Section, actions: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
     h_flex()
+        .flex_shrink_0()
         .w_full()
         .px(px(PAGE_PADDING_X))
         .py(px(18.))
@@ -246,20 +250,23 @@ pub fn page_header(section: Section, actions: impl IntoElement, cx: &App) -> Div
         .child(
             v_flex()
                 .flex_1()
+                .min_w_0()
                 .child(
                     div()
                         .text_size(px(24.))
                         .font_weight(FontWeight::SEMIBOLD)
+                        .truncate()
                         .child(section.title()),
                 )
                 .child(
                     div()
                         .text_size(px(theme::FONT_SIZE))
                         .text_color(theme.muted_foreground)
+                        .truncate()
                         .child(section.subtitle()),
                 ),
         )
-        .child(actions)
+        .child(div().flex_shrink_0().child(actions))
 }
 
 /// `#RRGGBB[AA]` → GPUI 颜色。

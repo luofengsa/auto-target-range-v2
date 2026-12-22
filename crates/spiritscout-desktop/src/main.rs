@@ -19,7 +19,69 @@ mod stream;
 mod theme;
 mod views;
 
+use std::borrow::Cow;
+
+use gpui_kit::component::TitleBar;
 use gpui_kit::*;
+
+gpui_kit::assets::icon_assets!(
+    AppIcons,
+    [
+        ArrowLeftRight,
+        BookOpen,
+        Bot,
+        CalendarClock,
+        CircleCheck,
+        Close,
+        CloudOff,
+        FolderKanban,
+        GitBranch,
+        Globe,
+        LayoutDashboard,
+        Lightbulb,
+        ListTodo,
+        Moon,
+        Network,
+        Plus,
+        Radar,
+        RefreshCw,
+        Route,
+        Send,
+        Settings,
+        SquareTerminal,
+        Sun,
+        UserCog,
+        Users,
+        WindowClose,
+        WindowMaximize,
+        WindowMinimize,
+        WindowRestore,
+    ]
+);
+
+/// 优先加载应用使用的 Lucide 图标，其余回落到 GPUI Kit 默认组件图标集。
+struct CombinedAssets;
+
+impl AssetSource for CombinedAssets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Ok(Some(bytes)) = AppIcons.load(path) {
+            return Ok(Some(bytes));
+        }
+        gpui_kit::assets::Assets.load(path)
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        let mut items = AppIcons.list(path).unwrap_or_default();
+        if let Ok(base) = gpui_kit::assets::Assets.list(path) {
+            for item in base {
+                if !items.contains(&item) {
+                    items.push(item);
+                }
+            }
+        }
+        Ok(items)
+    }
+}
 
 actions!(spiritscout, [Quit]);
 
@@ -28,7 +90,7 @@ pub const VERSION: &str = env!("SPIRITSCOUT_VERSION");
 fn main() {
     let dark = std::env::args().any(|arg| arg == "--dark");
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(CombinedAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
 
@@ -44,7 +106,8 @@ fn main() {
 
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(820.)), cx)),
-                ..Default::default()
+                window_min_size: Some(size(px(960.), px(640.))),
+                ..TitleBar::window_options()
             };
             gpui_kit::open_window(options, cx, move |window, cx| {
                 window.activate_window();
