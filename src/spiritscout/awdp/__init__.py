@@ -1,8 +1,0 @@
-# SPDX-FileCopyrightText: 2026 FLIAZ and Contributors
-# SPDX-FileCopyrightText: 2026 luofengsa and contributors
-# SPDX-License-Identifier: Apache-2.0
-
-"""AWDP 脚本与归档：校验提交件结构及原始路径，发布可下载产物。
-
-不执行附件代码、不解包到宿主文件系统；结构校验不等于漏洞修复验证。
-"""

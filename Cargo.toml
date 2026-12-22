@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# SpiritScout Rust 工作区：纯 Rust 原生桌面端（GPUI Kit）与内嵌后端（Axum）。
+# 版本唯一来源为下方 `[workspace.package]` 中的 `version`。
+
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.88"
+publish = false
+
+[workspace.dependencies]
+spiritscout-api = { path = "crates/spiritscout-api" }
+spiritscout-server = { path = "crates/spiritscout-server" }
+# GPUI Kit 迭代很快：锁定精确版本，升级单独提交并重跑原型验证。
+gpui-kit = { version = "=1.1.0" }
+# 使用 native-tls（Windows 走 Schannel，无需 CMake/NASM）同时支持本机 HTTP 与远程 HTTPS。
+ureq = { version = "3.6", default-features = false, features = ["json", "cookies", "gzip", "native-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.140"
+thiserror = "2"
+urlencoding = "2.1"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

@@ -1,0 +1,448 @@
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! MCP 服务、Skill 知识库编辑器与本机工具页面。
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{
+    ActiveTheme,
+    button::{Button, ButtonVariants},
+    h_flex,
+    input::{Input, Textarea},
+    v_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::app::AppView;
+use crate::nav::Section;
+use crate::shell;
+use crate::theme;
+
+use super::common::{card, empty_hint, tag};
+
+impl AppView {
+    pub(crate) fn render_mcp_editor_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = cx.theme();
+        let (orig_name, version) = self.editing_mcp.clone().unwrap_or_default();
+        let title = if orig_name.is_empty() {
+            "新建 MCP 服务".to_owned()
+        } else {
+            format!("编辑 MCP：{orig_name} (v{version})")
+        };
+        div()
+            .id("mcp-editor-backdrop")
+            .occlude()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(shell::rgba_hex("#00000055"))
+            .child(
+                v_flex()
+                    .w(px(700.))
+                    .h(px(520.))
+                    .p(px(24.))
+                    .gap(px(12.))
+                    .rounded(px(theme::RADIUS_LARGE))
+                    .bg(theme.popover)
+                    .border_1()
+                    .border_color(theme.border)
+                    .text_color(theme.foreground)
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_size(px(18.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(title),
+                            )
+                            .child(
+                                Button::new("close-mcp-editor-top")
+                                    .icon(IconName::Close)
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.close_mcp_editor(cx)),
+                                    ),
+                            ),
+                    )
+                    .child(Input::new(&self.mcp_name_input))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(Textarea::new(&self.mcp_editor)),
+                    )
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap(px(8.))
+                            .child(
+                                Button::new("close-mcp-editor").label("关闭").on_click(
+                                    cx.listener(|view, _, _, cx| view.close_mcp_editor(cx)),
+                                ),
+                            )
+                            .child(
+                                Button::new("save-mcp-editor")
+                                    .primary()
+                                    .label("保存")
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.save_mcp_editor(cx)),
+                                    ),
+                            ),
+                    ),
+            )
+    }
+
+    pub(crate) fn render_mcp_page(&self, cx: &mut Context<Self>) -> Div {
+        let top_bar = card(cx).p(px(12.)).child(
+            h_flex()
+                .justify_between()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .text_size(px(theme::FONT_SIZE_SUB))
+                        .text_color(cx.theme().muted_foreground)
+                        .child("新启动会话生效；不会热替换正在执行的 MCP 连接"),
+                )
+                .child(
+                    Button::new("new-mcp")
+                        .primary()
+                        .icon(IconName::Plus)
+                        .label("新建 MCP")
+                        .on_click(
+                            cx.listener(|view, _, window, cx| view.open_mcp_creator(window, cx)),
+                        ),
+                ),
+        );
+        let body = match self.pages.get(&Section::Mcp) {
+            None => card(cx).child(empty_hint("正在加载…", cx)),
+            Some(page) if page.loading && page.rows.is_empty() => {
+                card(cx).child(empty_hint("正在加载…", cx))
+            }
+            Some(page) if page.error.is_some() => {
+                let err = page.error.clone().unwrap_or_default();
+                card(cx).child(empty_hint(&format!("加载失败：{err}"), cx))
+            }
+            Some(page) if page.rows.is_empty() => {
+                card(cx).child(empty_hint("暂无已配置的 MCP 服务", cx))
+            }
+            Some(page) => {
+                let mut list = v_flex()
+                    .id("mcp-list")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .gap(px(8.));
+                for (index, row) in page.rows.iter().enumerate() {
+                    let name_edit = row.id.clone();
+                    let name_toggle = row.id.clone();
+                    let name_del = row.id.clone();
+                    let ver = row.version.unwrap_or(0);
+                    let enabled = row.enabled.unwrap_or(true);
+                    let mut tags = h_flex().gap(px(6.));
+                    for text in &row.tags {
+                        tags = tags.child(tag(text.clone(), cx));
+                    }
+                    list =
+                        list.child(
+                            card(cx)
+                                .id(SharedString::from(format!("mcp-{index}")))
+                                .px(px(16.))
+                                .py(px(12.))
+                                .gap(px(6.))
+                                .child(
+                                    h_flex()
+                                        .gap(px(8.))
+                                        .child(
+                                            v_flex()
+                                                .flex_1()
+                                                .gap(px(2.))
+                                                .child(
+                                                    div()
+                                                        .truncate()
+                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .child(row.title.clone()),
+                                                )
+                                                .when(!row.subtitle.is_empty(), |el| {
+                                                    el.child(
+                                                        div()
+                                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                                            .text_color(cx.theme().muted_foreground)
+                                                            .child(row.subtitle.clone()),
+                                                    )
+                                                }),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "edit-mcp-{index}"
+                                            )))
+                                            .label("编辑")
+                                            .on_click(cx.listener(move |view, _, window, cx| {
+                                                view.open_mcp_editor(name_edit.clone(), window, cx)
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "toggle-mcp-{index}"
+                                            )))
+                                            .label(if enabled { "停用" } else { "启用" })
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.toggle_mcp(
+                                                    name_toggle.clone(),
+                                                    ver,
+                                                    !enabled,
+                                                    cx,
+                                                )
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "del-mcp-{index}"
+                                            )))
+                                            .danger()
+                                            .label("删除")
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.delete_mcp(name_del.clone(), ver, cx)
+                                            })),
+                                        ),
+                                )
+                                .when(!row.tags.is_empty(), |el| el.child(tags)),
+                        );
+                }
+                div().flex_1().min_h_0().child(list)
+            }
+        };
+        v_flex().size_full().gap(px(12.)).child(top_bar).child(body)
+    }
+
+    pub(crate) fn render_skill_editor_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = cx.theme();
+        let (skill_id, version, path) = self.editing_skill.clone().unwrap_or_default();
+        div()
+            .id("skill-editor-backdrop")
+            .occlude()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(shell::rgba_hex("#00000055"))
+            .child(
+                v_flex()
+                    .w(px(760.))
+                    .h(px(560.))
+                    .p(px(24.))
+                    .gap(px(12.))
+                    .rounded(px(theme::RADIUS_LARGE))
+                    .bg(theme.popover)
+                    .border_1()
+                    .border_color(theme.border)
+                    .text_color(theme.foreground)
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_size(px(18.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(format!("编辑 Skill：{skill_id} ({path} · v{version})")),
+                            )
+                            .child(
+                                Button::new("close-skill-editor-top")
+                                    .icon(IconName::Close)
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.close_skill_editor(cx)),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(Textarea::new(&self.skill_editor)),
+                    )
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap(px(8.))
+                            .child(Button::new("close-skill-editor").label("关闭").on_click(
+                                cx.listener(|view, _, _, cx| view.close_skill_editor(cx)),
+                            ))
+                            .child(
+                                Button::new("save-skill-editor")
+                                    .primary()
+                                    .label("保存")
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.save_skill_editor(cx)),
+                                    ),
+                            ),
+                    ),
+            )
+    }
+
+    pub(crate) fn render_skills_page(&self, cx: &mut Context<Self>) -> Div {
+        let count = self.pages.get(&Section::Skills).map_or(0, |p| p.rows.len());
+        let search_bar = card(cx).p(px(12.)).child(
+            h_flex()
+                .gap(px(8.))
+                .child(div().flex_1().child(Input::new(&self.skill_query)))
+                .child(tag(format!("共 {count} 项"), cx))
+                .child(
+                    Button::new("search-skills")
+                        .primary()
+                        .label("查询")
+                        .on_click(cx.listener(|view, _, _, cx| view.load_skills(cx))),
+                ),
+        );
+        let body = match self.pages.get(&Section::Skills) {
+            None => card(cx).child(empty_hint("正在加载…", cx)),
+            Some(page) if page.loading && page.rows.is_empty() => {
+                card(cx).child(empty_hint("正在加载…", cx))
+            }
+            Some(page) if page.error.is_some() => {
+                let err = page.error.clone().unwrap_or_default();
+                card(cx).child(empty_hint(&format!("加载失败：{err}"), cx))
+            }
+            Some(page) if page.rows.is_empty() => {
+                card(cx).child(empty_hint("未找到匹配 Skill", cx))
+            }
+            Some(page) => {
+                let mut list = v_flex()
+                    .id("skills-list")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .gap(px(8.));
+                for (index, row) in page.rows.iter().enumerate() {
+                    let sid_edit = row.id.clone();
+                    let sid_export = row.id.clone();
+                    let sid_toggle = row.id.clone();
+                    let sid_del = row.id.clone();
+                    let ver = row.version.unwrap_or(0);
+                    let enabled = row.enabled.unwrap_or(true);
+                    let mut tags = h_flex().gap(px(6.));
+                    for text in &row.tags {
+                        tags = tags.child(tag(text.clone(), cx));
+                    }
+                    list =
+                        list.child(
+                            card(cx)
+                                .id(SharedString::from(format!("skill-{index}")))
+                                .px(px(16.))
+                                .py(px(12.))
+                                .gap(px(4.))
+                                .child(
+                                    h_flex()
+                                        .gap(px(8.))
+                                        .child(
+                                            v_flex()
+                                                .flex_1()
+                                                .gap(px(2.))
+                                                .child(
+                                                    div()
+                                                        .truncate()
+                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .child(row.title.clone()),
+                                                )
+                                                .when(!row.subtitle.is_empty(), |el| {
+                                                    el.child(
+                                                        div()
+                                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                                            .text_color(cx.theme().muted_foreground)
+                                                            .child(row.subtitle.clone()),
+                                                    )
+                                                }),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "edit-skill-{index}"
+                                            )))
+                                            .label("编辑")
+                                            .on_click(cx.listener(move |view, _, window, cx| {
+                                                view.open_skill_editor(sid_edit.clone(), window, cx)
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "export-skill-{index}"
+                                            )))
+                                            .label("导出")
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.export_skill(sid_export.clone(), cx)
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "toggle-skill-{index}"
+                                            )))
+                                            .label(if enabled { "停用" } else { "启用" })
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.toggle_skill(
+                                                    sid_toggle.clone(),
+                                                    ver,
+                                                    !enabled,
+                                                    cx,
+                                                )
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "del-skill-{index}"
+                                            )))
+                                            .danger()
+                                            .label("删除")
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.delete_skill(sid_del.clone(), ver, cx)
+                                            })),
+                                        ),
+                                )
+                                .when(!row.tags.is_empty(), |el| el.child(tags)),
+                        );
+                }
+                div().flex_1().min_h_0().child(list)
+            }
+        };
+        v_flex()
+            .size_full()
+            .gap(px(12.))
+            .child(search_bar)
+            .child(body)
+    }
+
+    pub(crate) fn render_local_tools_page(&self, cx: &mut Context<Self>) -> Div {
+        let bar = card(cx).p(px(12.)).child(
+            h_flex()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(px(theme::FONT_SIZE_SUB))
+                        .text_color(cx.theme().muted_foreground)
+                        .child("管理本机工具索引与临时暂存目录"),
+                )
+                .child(
+                    Button::new("refresh-local-tools")
+                        .primary()
+                        .label("刷新索引")
+                        .on_click(cx.listener(|view, _, _, cx| view.refresh_local_tools(cx))),
+                )
+                .child(
+                    Button::new("cleanup-local-tools")
+                        .danger()
+                        .label("清理暂存")
+                        .on_click(cx.listener(|view, _, _, cx| view.cleanup_local_tools(cx))),
+                ),
+        );
+        let body = div()
+            .flex_1()
+            .min_h_0()
+            .child(self.render_resource_page(Section::LocalTools, cx));
+        v_flex().size_full().gap(px(12.)).child(bar).child(body)
+    }
+}
