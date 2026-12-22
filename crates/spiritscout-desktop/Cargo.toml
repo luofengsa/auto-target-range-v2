@@ -1,0 +1,32 @@
+[package]
+name = "spiritscout-desktop"
+description = "灵枢 SpiritScout 原生桌面端（GPUI Kit）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "spiritscout-desktop"
+path = "src/main.rs"
+
+[features]
+default = []
+# 原型对比项：切换到 Longbridge GPUI Fast 渲染后端。
+gpui-fast = ["gpui-kit/gpui-fast"]
+
+[dependencies]
+fernet = { version = "0.2", default-features = false, features = ["rustcrypto"] }
+spiritscout-api.workspace = true
+spiritscout-server.workspace = true
+gpui-kit.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "net"] }
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3.0.12"

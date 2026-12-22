@@ -3,7 +3,14 @@ name: ci
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -13,152 +20,64 @@ permissions:
   contents: read
 
 env:
-  LITELLM_LOCAL_MODEL_COST_MAP: "True"
-  PYTHON_DOTENV_DISABLED: "1"
-  PYTHONUTF8: "1"
-  PYTHONIOENCODING: "utf-8"
-  GOTOOLCHAIN: local
-  GOPROXY: https://goproxy.cn,direct
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
 
 jobs:
-  quality:
-    name: Windows 原生测试 / 静态与前端
+  rust:
+    name: Windows 检查与测试 / Rust 工作区
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: 规范 Windows 临时目录的长路径
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+          shared-key: windows-rust
+          cache-on-failure: true
+      - name: 格式检查
+        run: cargo fmt --all --check
+      - name: 静态检查（clippy -D warnings）
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: 单元测试
+        run: cargo test --workspace --locked
+
+  package:
+    name: Windows 构建 / 单体便携包
+    needs: [rust]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+          shared-key: windows-rust-release
+          cache-on-failure: true
+      - name: 构建 Windows 纯 Rust 便携包
         shell: pwsh
-        run: |
-          Add-Type -TypeDefinition @'
-          using System;
-          using System.ComponentModel;
-          using System.Runtime.InteropServices;
-          using System.Text;
-
-          public static class SpiritscoutLongPath
-          {
-              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-              private static extern uint GetLongPathNameW(string shortPath, StringBuilder longPath, uint capacity);
-
-              public static string GetLongPath(string path)
-              {
-                  var buffer = new StringBuilder(32768);
-                  uint length = GetLongPathNameW(path, buffer, (uint)buffer.Capacity);
-                  if (length == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
-                  return buffer.ToString(0, (int)length);
-              }
-          }
-          '@
-          $longTemp = [SpiritscoutLongPath]::GetLongPath($env:TEMP)
-          Write-Host "Windows 临时目录：$($env:TEMP) -> $longTemp"
-          "TEMP=$longTemp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "TMP=$longTemp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26.3"
-          cache-dependency-path: traffic-proxy/go.sum
-      - run: uv lock --check
-      - run: uv sync --extra test
-      - run: uv run --no-sync python -m ruff check src/spiritscout tests deploy.py deploy
-      - run: uv run --no-sync python -m compileall -q src/spiritscout tests
-      - name: Build and test Windows traffic proxy
-        run: |
-          ./packaging/windows/build-traffic-proxy.ps1
-          Push-Location traffic-proxy
-          try {
-            & go.exe test ./...
-            if ($LASTEXITCODE -ne 0) { throw "Go traffic proxy tests failed" }
-          } finally {
-            Pop-Location
-          }
-      - run: uv run --no-sync python -m spiritscout --help
-      - name: Check frontend types, tests and build
-        working-directory: frontend
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run typecheck
-          npm run test:frontend
-          npm run build
-      - name: Check browser scripts
+        run: ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust
+      - name: 校验便携包结构
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Get-ChildItem src/spiritscout/web/static/js -Filter '*.js' | ForEach-Object {
-            node --check $_.FullName
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = Get-ChildItem dist\windows\desktop-rust -Filter 'SpiritScout-*-windows-x64-rust.zip' | Select-Object -First 1
+          if (-not $zip) { throw '未生成便携包 ZIP' }
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          $names = $archive.Entries.FullName -replace '\\','/'
+          $archive.Dispose()
+          foreach ($req in @('SpiritScout.exe', 'resources/knowledge.db')) {
+            if ($names -notcontains $req) { throw "便携包缺少必需文件：$req" }
           }
-          Get-ChildItem tests -Filter 'test_*.js' | ForEach-Object {
-            node $_.FullName
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-
-  backend:
-    name: Windows 原生测试 / 后端 (${{ matrix.shard }}/6)
-    runs-on: windows-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-    steps:
-      - uses: actions/checkout@v4
-      - name: 规范 Windows 临时目录的长路径
-        shell: pwsh
-        run: |
-          Add-Type -TypeDefinition @'
-          using System;
-          using System.ComponentModel;
-          using System.Runtime.InteropServices;
-          using System.Text;
-
-          public static class SpiritscoutLongPath
-          {
-              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-              private static extern uint GetLongPathNameW(string shortPath, StringBuilder longPath, uint capacity);
-
-              public static string GetLongPath(string path)
-              {
-                  var buffer = new StringBuilder(32768);
-                  uint length = GetLongPathNameW(path, buffer, (uint)buffer.Capacity);
-                  if (length == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
-                  return buffer.ToString(0, (int)length);
-              }
-          }
-          '@
-          $longTemp = [SpiritscoutLongPath]::GetLongPath($env:TEMP)
-          Write-Host "Windows 临时目录：$($env:TEMP) -> $longTemp"
-          "TEMP=$longTemp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "TMP=$longTemp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - uses: astral-sh/setup-uv@v5
+          Write-Host "校验通过：$($zip.Name)（$([math]::Round($zip.Length / 1MB, 2)) MB）"
+      - uses: actions/upload-artifact@v4
         with:
-          python-version: "3.12"
-          enable-cache: true
-      - run: uv sync --extra test
-      - name: Run backend tests on Windows - shard ${{ matrix.shard }}/6
-        run: uv run --no-sync python tests/run_ci_shard.py --shard ${{ matrix.shard }} --shards 6
-
-  windows-native:
-    name: Windows 原生测试
-    needs: [quality, backend]
-    if: always()
-    runs-on: windows-latest
-    timeout-minutes: 5
-    steps:
-      - name: Verify all Windows checks passed
-        shell: pwsh
-        env:
-          QUALITY_RESULT: ${{ needs.quality.result }}
-          BACKEND_RESULT: ${{ needs.backend.result }}
-        run: |
-          if ($env:QUALITY_RESULT -ne 'success' -or $env:BACKEND_RESULT -ne 'success') {
-            Write-Error "Windows checks failed: quality=$env:QUALITY_RESULT backend=$env:BACKEND_RESULT"
-            exit 1
-          }
-          Write-Host 'All Windows checks passed.'
+          name: SpiritScout-windows-x64-rust
+          path: dist/windows/desktop-rust/SpiritScout-*-windows-x64-rust.zip
+          retention-days: 7

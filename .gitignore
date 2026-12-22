@@ -1,104 +1,18 @@
-﻿# 临时测试产物（我会在排障时建这些目录，跑完应该删掉；
-# 偶有删不掉的残留，这里挡住，别进版本库）
+﻿# 构建产物
+/target/
+/dist/
+/build/
+
+# 运行时数据与私有配置（仅跟踪 resources/knowledge.db）
+/resources/*
+!/resources/knowledge.db
+
+# 临时文件与系统/编辑器文件
 tmp*/
-corrupt_data/
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-build/
-dist/
-.venv/
-.venv-build/
-venv/
-.tools/
-
-# 工具缓存
-.ruff_cache/
-.pytest_cache/
-.mypy_cache/
-packaging/windows/.cache/
-desktop/.kotlin/
-
-# 运行时数据：会话工作区 / 审计日志 / 报告（本地私有，不入库）
-.spiritscout/
-.spiritscout-ollama/
-.spiritscout-llama
-.spiritscout-light/
-.spiritscout-light-config/
-.spiritscout-updates/
-.playwright-mcp/
-execution.key
-.execution-locks/
-
-# 本地生成的按 Agent 模型指派表
-configs/agent_models.yaml
-
-# 本机配置的供应商与模型清单
-configs/models.yaml
-
-# 编辑器 / 系统
-.vs/
-*.user
-*.suo
+.DS_Store
 Thumbs.db
 desktop.ini
-.DS_Store
-
-# 临时截图/测试目录（截图脚本建在工作目录下；有时 exe 会被杀软锁住删不掉，
-# 用规则挡住，免得污染 git status）
-shots_usage_tmp_*/
-u1[0-9]*/
-sh[0-9]*_*/
-
-# 本地导入技能素材；可提交的技能真源是 configs/skills.yaml
-skills/
-
-# 备份文件（改脚本时留的 .bak-时间戳）
-*.bak-*
-*.bak-2026*
-
-# 根目录的构建产物 / 打包结果
-/logs/
-
-# 本地部署凭据
-.env
-.env.*
-!.env.example
-
-# 本地修复分析和一次性审计材料
-/audits/
-/COMPETITION_STRATEGY_OPTIMIZATION_2026-10-22.md
-/BROWSER_CLICK_FIX_2026-10-16.md
-/BUG_AUDIT_2026-10-15.md
-/BUG_RECHECK_2026-10-15.md
-/BUG_REVIEW_2026-10-15.md
-/IMPLEMENTATION_PLAN_2026-10-15.md
-/MCP_NAVIGATION_FIX_2026-10-16.md
-/OPTIMIZATION_PROGRESS_2026-10-15.md
-/SESSION_ARCHIVE_2026-10-16.md
-/SESSION_VISIBILITY_2026-10-16.md
-/TOOL_FAILURE_FIX_2026-10-16.md
-/TOOL_PARAMETERS_2026-10-16.md
-
-# 本地抓取的目标页面和登录快照
-/home.html
-/login_sms.yml
-/login_snapshot.yml
-/guide_snapshot.yml
-/checkpoints_all.json
-/cscene_instances_full.json
-
-# 维护者本机的独立 Docker 验证项目
-/ctfy-docker/
-/tsecbench-docker/
-
-# 前端静态类型检查的开发依赖
-/node_modules/
-frontend/node_modules/
-
-# 本地优化方案（待审批，不提交）
-/OPTIMIZATION_PLAN_2026-11-16.md
-
-# 本机实验、架构草稿与执行产物，不随原版分发
-/artifacts/
+*.swp
+*.swo
+.vscode/
+.idea/

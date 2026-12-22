@@ -1,0 +1,375 @@
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! SQLite 资源库访问层（与 Python `src/spiritscout/resources/store.py` Schema 完全兼容）。
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use axum::{
+    Json,
+    extract::{Path as AxumPath, Query, State},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use rusqlite::{Connection, params};
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::AppState;
+
+#[derive(Debug, Error)]
+pub enum DbError {
+    #[error("SQLite 错误：{0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("项目名称不能为空")]
+    EmptyName,
+    #[error("项目已存在：{0}")]
+    Conflict(String),
+    #[error("项目不存在：{0}")]
+    NotFound(String),
+}
+
+#[derive(Debug, Clone)]
+pub struct ResourceDb {
+    path: Arc<PathBuf>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectRecord {
+    pub project_id: String,
+    pub name: String,
+    pub description: String,
+    pub created_at: f64,
+    pub updated_at: f64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateProjectPayload {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PatchProjectPayload {
+    pub name: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DeleteQuery {
+    #[serde(default)]
+    pub confirm: bool,
+}
+
+/// 统一 SQLite 连接优化：WAL 日志、NORMAL 同步、5s 忙等待与外键约束。
+pub fn configure_sqlite(conn: &Connection) {
+    let _ = conn.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         PRAGMA synchronous = NORMAL;
+         PRAGMA busy_timeout = 5000;
+         PRAGMA foreign_keys = ON;",
+    );
+}
+
+/// 原子写文件（先写同目录 `.tmp` 再 rename），避免异常退出产生半截 JSON。
+pub fn write_atomic(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, content)?;
+    if std::fs::rename(&tmp, path).is_err() {
+        // Windows 下目标文件可能正在被读取，覆盖回退
+        let _ = std::fs::remove_file(path);
+        std::fs::rename(&tmp, path)?;
+    }
+    Ok(())
+}
+
+impl ResourceDb {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, DbError> {
+        let path = path.as_ref().to_path_buf();
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let conn = Connection::open(&path)?;
+        configure_sqlite(&conn);
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS projects(
+                project_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                name_key TEXT NOT NULL UNIQUE,
+                description TEXT NOT NULL DEFAULT '',
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS session_projects(
+                session_id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL,
+                created_at REAL
+            );
+            CREATE TABLE IF NOT EXISTS observations(
+                id INTEGER PRIMARY KEY,
+                asset_id TEXT,
+                source TEXT,
+                observed_at REAL,
+                digest TEXT,
+                data TEXT,
+                campaign TEXT NOT NULL DEFAULT '',
+                project_id TEXT NOT NULL DEFAULT '',
+                UNIQUE(asset_id, source)
+            );",
+        )?;
+        Ok(Self {
+            path: Arc::new(path),
+        })
+    }
+
+    fn connect(&self) -> Result<Connection, DbError> {
+        Ok(Connection::open(self.path.as_path())?)
+    }
+
+    pub fn list_projects(&self) -> Result<Vec<ProjectRecord>, DbError> {
+        let conn = self.connect()?;
+        let mut stmt = conn.prepare(
+            "SELECT project_id, name, description, created_at, updated_at
+             FROM projects ORDER BY updated_at DESC, created_at DESC",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ProjectRecord {
+                    project_id: row.get(0)?,
+                    name: row.get(1)?,
+                    description: row.get(2)?,
+                    created_at: row.get(3)?,
+                    updated_at: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn create_project(&self, name: &str, description: &str) -> Result<ProjectRecord, DbError> {
+        let clean = name.trim();
+        if clean.is_empty() {
+            return Err(DbError::EmptyName);
+        }
+        let key = clean.to_lowercase();
+        let desc = description.trim();
+        let now = now_secs();
+        let id = format!("prj_{}", (now * 1_000_000.0) as u64);
+        let conn = self.connect()?;
+        match conn.execute(
+            "INSERT INTO projects(project_id,name,name_key,description,created_at,updated_at)
+             VALUES(?1,?2,?3,?4,?5,?6)",
+            params![id, clean, key, desc, now, now],
+        ) {
+            Ok(_) => Ok(ProjectRecord {
+                project_id: id,
+                name: clean.to_owned(),
+                description: desc.to_owned(),
+                created_at: now,
+                updated_at: now,
+            }),
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                Err(DbError::Conflict(clean.to_owned()))
+            }
+            Err(err) => Err(DbError::Sqlite(err)),
+        }
+    }
+
+    pub fn update_project(
+        &self,
+        project_id: &str,
+        name: Option<&str>,
+        description: Option<&str>,
+    ) -> Result<ProjectRecord, DbError> {
+        let conn = self.connect()?;
+        let current = conn
+            .query_row(
+                "SELECT project_id, name, description, created_at, updated_at
+                 FROM projects WHERE project_id=?1",
+                params![project_id],
+                |row| {
+                    Ok(ProjectRecord {
+                        project_id: row.get(0)?,
+                        name: row.get(1)?,
+                        description: row.get(2)?,
+                        created_at: row.get(3)?,
+                        updated_at: row.get(4)?,
+                    })
+                },
+            )
+            .map_err(|err| match err {
+                rusqlite::Error::QueryReturnedNoRows => DbError::NotFound(project_id.to_owned()),
+                other => DbError::Sqlite(other),
+            })?;
+        let next_name = name.map(str::trim).unwrap_or(current.name.as_str());
+        if next_name.is_empty() {
+            return Err(DbError::EmptyName);
+        }
+        let next_key = next_name.to_lowercase();
+        let next_desc = description
+            .map(str::trim)
+            .unwrap_or(current.description.as_str());
+        let now = now_secs();
+        match conn.execute(
+            "UPDATE projects SET name=?1, name_key=?2, description=?3, updated_at=?4
+             WHERE project_id=?5",
+            params![next_name, next_key, next_desc, now, project_id],
+        ) {
+            Ok(_) => Ok(ProjectRecord {
+                project_id: current.project_id,
+                name: next_name.to_owned(),
+                description: next_desc.to_owned(),
+                created_at: current.created_at,
+                updated_at: now,
+            }),
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                Err(DbError::Conflict(next_name.to_owned()))
+            }
+            Err(err) => Err(DbError::Sqlite(err)),
+        }
+    }
+
+    pub fn delete_project(&self, project_id: &str) -> Result<bool, DbError> {
+        let conn = self.connect()?;
+        conn.execute(
+            "UPDATE observations SET project_id='' WHERE project_id=?1",
+            params![project_id],
+        )?;
+        conn.execute(
+            "UPDATE session_projects SET project_id='' WHERE project_id=?1",
+            params![project_id],
+        )?;
+        let affected = conn.execute(
+            "DELETE FROM projects WHERE project_id=?1",
+            params![project_id],
+        )?;
+        Ok(affected > 0)
+    }
+}
+
+fn now_secs() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+fn db_error_response(err: DbError) -> Response {
+    let status = match &err {
+        DbError::EmptyName => StatusCode::UNPROCESSABLE_ENTITY,
+        DbError::Conflict(_) => StatusCode::CONFLICT,
+        DbError::NotFound(_) => StatusCode::NOT_FOUND,
+        DbError::Sqlite(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    };
+    (
+        status,
+        Json(serde_json::json!({ "detail": err.to_string() })),
+    )
+        .into_response()
+}
+
+pub async fn list_projects(State(state): State<AppState>, req: axum::extract::Request) -> Response {
+    let Some(db) = state.db.clone() else {
+        return crate::proxy::forward_handler(State(state), req).await;
+    };
+    match db.list_projects() {
+        Ok(projects) => {
+            let count = projects.len();
+            Json(serde_json::json!({
+                "projects": projects,
+                "unclassified": { "project_id": "", "name": "未分类", "description": "", "read_only": true },
+                "all": { "project_id": "*", "name": "全部", "count": count },
+            }))
+            .into_response()
+        }
+        Err(err) => db_error_response(err),
+    }
+}
+
+pub async fn create_project(
+    State(state): State<AppState>,
+    Json(payload): Json<CreateProjectPayload>,
+) -> Response {
+    let Some(db) = state.db.clone() else {
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(serde_json::json!({ "detail": "未配置 resources.db，请启用 --resources-db 或上游反代" })),
+        )
+            .into_response();
+    };
+    match db.create_project(&payload.name, &payload.description) {
+        Ok(project) => (StatusCode::CREATED, Json(project)).into_response(),
+        Err(err) => db_error_response(err),
+    }
+}
+
+pub async fn update_project(
+    State(state): State<AppState>,
+    AxumPath(project_id): AxumPath<String>,
+    Json(payload): Json<PatchProjectPayload>,
+) -> Response {
+    let Some(db) = state.db.clone() else {
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(serde_json::json!({ "detail": "未配置 resources.db" })),
+        )
+            .into_response();
+    };
+    if payload.name.is_none() && payload.description.is_none() {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "detail": "未提供要修改的字段" })),
+        )
+            .into_response();
+    }
+    match db.update_project(
+        &project_id,
+        payload.name.as_deref(),
+        payload.description.as_deref(),
+    ) {
+        Ok(project) => Json(project).into_response(),
+        Err(err) => db_error_response(err),
+    }
+}
+
+pub async fn delete_project(
+    State(state): State<AppState>,
+    AxumPath(project_id): AxumPath<String>,
+    Query(query): Query<DeleteQuery>,
+) -> Response {
+    let Some(db) = state.db.clone() else {
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(serde_json::json!({ "detail": "未配置 resources.db" })),
+        )
+            .into_response();
+    };
+    if !query.confirm {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "detail": "删除项目需显式 confirm=true（资产与发现保留并转为未分类）"
+            })),
+        )
+            .into_response();
+    }
+    match db.delete_project(&project_id) {
+        Ok(true) => Json(serde_json::json!({ "deleted": project_id })).into_response(),
+        Ok(false) => db_error_response(DbError::NotFound(project_id)),
+        Err(err) => db_error_response(err),
+    }
+}

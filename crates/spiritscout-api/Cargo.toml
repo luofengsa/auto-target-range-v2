@@ -1,0 +1,18 @@
+[package]
+name = "spiritscout-api"
+description = "SpiritScout 后端 HTTP/SSE 类型化同步客户端"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ureq.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+urlencoding.workspace = true

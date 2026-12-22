@@ -1,0 +1,65 @@
+﻿#Requires -Version 5.1
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
+<#
+.SYNOPSIS
+    构建 Windows 纯 Rust 单体桌面端便携包（`SpiritScout.exe` + `bundled/`）。
+#>
+
+[CmdletBinding()]
+param(
+    [string]$OutputDir = ''
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Write-Step([string]$Text) { Write-Host "[>] $Text" -ForegroundColor Cyan }
+function Write-Ok([string]$Text) { Write-Host "[+] $Text" -ForegroundColor Green }
+
+$packagingDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Split-Path -Parent $packagingDir
+$rustDir = $repoRoot
+$versionFile = Join-Path $rustDir 'Cargo.toml'
+$version = (Select-String -Path $versionFile -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+
+if (-not $OutputDir) {
+    $OutputDir = Join-Path $repoRoot 'dist\windows\desktop-rust'
+}
+$OutputDir = [System.IO.Path]::GetFullPath($OutputDir)
+
+Write-Step "构建 SpiritScout Rust 单体桌面端 v$version (release)"
+Push-Location $rustDir
+try {
+    cargo build --release --locked -p spiritscout-desktop
+    if ($LASTEXITCODE -ne 0) { throw "cargo build 失败（退出码 $LASTEXITCODE）" }
+} finally {
+    Pop-Location
+}
+
+$exe = Join-Path $rustDir 'target\release\spiritscout-desktop.exe'
+if (-not (Test-Path -LiteralPath $exe)) {
+    throw "未找到构建产物：$exe"
+}
+
+$packageRoot = Join-Path $repoRoot 'build\windows-desktop-rust\SpiritScout'
+if (Test-Path -LiteralPath $packageRoot) {
+    Remove-Item -LiteralPath $packageRoot -Recurse -Force
+}
+New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
+Copy-Item -LiteralPath $exe -Destination (Join-Path $packageRoot 'SpiritScout.exe') -Force
+
+$resOutDir = Join-Path $packageRoot 'resources'
+New-Item -ItemType Directory -Force -Path $resOutDir | Out-Null
+$knowledgeDb = Join-Path $rustDir 'resources\knowledge.db'
+if (Test-Path -LiteralPath $knowledgeDb) {
+    Copy-Item -LiteralPath $knowledgeDb -Destination (Join-Path $resOutDir 'knowledge.db') -Force
+}
+
+New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+$zipPath = Join-Path $OutputDir "SpiritScout-$version-windows-x64-rust.zip"
+if (Test-Path -LiteralPath $zipPath) {
+    Remove-Item -LiteralPath $zipPath -Force
+}
+Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $zipPath -Force
+Write-Ok "打包完成：$zipPath"

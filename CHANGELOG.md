@@ -1,7 +1,53 @@
 # 更新日志
 
-项目采用 `主版本.次版本.修订号`。当前版本为 **1.3.2**，版本唯一来源是
-`src/spiritscout/__init__.py`；包构建、命令行、控制台及 MCP 握手共用该值。
+项目采用 `主版本.次版本.修订号`。当前版本为 **2.0.0**，版本唯一来源是
+根目录 `Cargo.toml` 的 `[workspace.package].version`；桌面端、内嵌后端与 Windows 打包脚本共用该值。
+
+## [2.0.0] - 2026-12-22
+
+**重大破坏性变更：全面迁移至纯 Rust 一体化架构（GPUI Kit 桌面端 + 内嵌 Axum 后端），彻底移除 Python 后端、Go 流量代理、Kotlin `desktop/` 与 Web 前端。**
+
+- **前后端一体化纯 Rust**：`spiritscout-desktop` 直接在进程内后台 tokio 线程启动 `spiritscout-server`（绑定 `127.0.0.1:0`，零 Python 子进程）；同步迁出 `LogSink` 并删除 `spiritscout-host` crate，形成干净的三 crate 工作区（`spiritscout-api`、`spiritscout-desktop`、`spiritscout-server`）。
+- **原生后端核心能力**：完成 SQLite `projects` CRUD、Fernet 加密 `settings` 表（MCP / Skill / 浏览器账号 / 代理池 / 定时任务）、scrypt + HMAC-SHA256 鉴权、模型网关（OpenAI 兼容多轮工具调用 + Anthropic 原生）、DAG 编排与 MCP/Skill 上下文注入、SSE 字节偏移续传、资产收集 CSV/SSE、经验库归档合并与回滚、浏览器账号 Chromium/CDP 生命周期、供应商真实余额查询与解析、OAuth 设备流、本机安全工具探测、只读 GitHub Release 更新检查（`luofengsa/auto-target-range-v2`）。
+- **Go 流量代理移植**：将 `traffic-proxy/` 移植为 `spiritscout-server/src/traffic_proxy.rs`（32 MiB 流式录制 + SHA-256、`Basic` 常量时间鉴权、hop-by-hop 过滤、`CONNECT` 隧道、`rcgen` 自签会话 CA、`traffic.db` 实时落库与 `/api/sessions/{id}/traffic-proxy/{start,stop,status}` 控制接口）。
+- **彻底清理旧栈与无用文件**：移除 `src/`、`tests/`、`desktop/`、`frontend/`、`traffic-proxy/`、`tools/`、`deploy/`、`deploy.py`、`pyproject.toml`、`uv.lock`、`MANIFEST.in`、`scripts/` 旧脚本、`packaging/windows/` 旧 Python/Kotlin/Go 脚本、Docker 配置、`.env.example` 与 `.venv` / `.tools` / `build` / 临时目录。
+- **安全边界加固**：修复 Skill 导出 Header/Zip-Slip 清洗、`skill_file_save` 相对路径校验、浏览器账号标识校验与 CSV 公式注入防护。
+- **单一知识库与存储优化**：经验（586 条）与技能（298 条去重）统一收敛为单一 SQLite DB `spiritscout-rust/resources/knowledge.db`（2.22 MB，预建 FTS5 全文索引与自动同步触发器），移除 `bundled/` 及多种格式并存；全后端启用 SQLite `WAL` / `NORMAL` / `busy_timeout=5000` / `foreign_keys=ON` 与 `session.json`、`tasks.json` 原子写入；桌面端经验页新增 FTS5 实时检索栏，DAG 自动按任务匹配 Top-5 经验与 Skill 描述。
+- **打包与发布**：`packaging/windows/build-desktop-rust.ps1` 仅构建单体 `SpiritScout.exe` + `resources/knowledge.db`（不再打包独立 `spiritscout-server.exe`），已移除旧 `-RuntimeDir` / `-TrafficProxy` 参数。
+- **CI 与发布流水线**：`.github/workflows/ci.yml` 与 `.github/workflows/windows-release.yml` 均切换为纯 Rust 工作流，统一调用 `packaging/windows/build-desktop-rust.ps1`。
+- **验证状态**：`cargo clippy --workspace --all-targets --offline -- -D warnings` 零告警；`cargo test --workspace --offline` 51/51 通过；Release 便携包与真窗冒烟 16/16 端点全部通过（`python_children=0`）。
+
+## [1.4.0] - 2026-12-21
+
+**新增 Rust 重构工作区原型（第零阶段）与后端健康检查接口。**
+
+- **`spiritscout-rust/`**：与现有代码完全分离的 Cargo 工作区，用 Rust + GPUI Kit
+  重写原生桌面端。包含 `spiritscout-api`（类型化 HTTP/SSE 客户端）、`spiritscout-host`
+  （后端进程托管、Windows Job Object、日志）、`spiritscout-desktop`（GPUI 原型界面 +
+  无界面 `probe` 探针）。原型只验证“拉起后端 → 就绪 → 会话列表 → 事件流 →
+  中文输入”最小链路；28 个单元测试、clippy、带窗口的冒烟都已通过。
+  运行时文件只写 `spiritscout-rust/resources/`（独立配置、工作区、日志），
+  已被 git 忽略，不触碰仓库的 `.spiritscout`。
+- **`GET /api/health`**：免登录、不依赖 HTML 页面的探活接口，返回状态与版本。
+  Kotlin 桌面端和 `smoke-desktop.ps1` 的就绪探测从 `/login` 页面改用它，
+  为将来删除 Web 控制台做准备；新增回归测试覆盖无认证 / 有认证两种模式。
+- **CI**：新增 Windows `rust` 任务（fmt / clippy / test），并纳入 `windows-native` 汇总。
+
+## [1.3.2] - 2026-12-21
+
+**文档修订：仓库转为独立开发，清理上游与过时技术栈描述。**
+
+- **不再跟踪原始项目**：本地移除 `upstream`（FLIAZ/SpiritScout）远程；README / README_EN
+  的维护状态改为独立开发说明，删除原始项目的停更声明；`docs/workspace/README.md` 改写
+  仓库定位与许可说明。原始版权、SPDX 头与 `NOTICE` 归属保持不变。
+- **AGENTS.md 合并重写**：删除过时的 `docs/AGENTS-upstream.md`，根目录 `AGENTS.md` 按当前
+  技术栈（uv / FastAPI / 自研 DAG 编排、Kotlin Compose + SaltUI 桌面端、React + Vite 会话
+  阅读器、Go 流量代理）与 CI 命令重写，`docs/部署与配置.md` 链接随之更新。
+- **移除 LangGraph 残留描述**：`docs/02`、`docs/03`、`docs/06` 改为自研分段执行
+  （`_run_segment` / `_run_investigation`）的真实实现，核心依赖清单与 `pyproject.toml` 对齐。
+- **启动入口与配置说明对齐**：`docs/workspace/README.md` 中已不存在的 `start-local.ps1`、
+  `启动服务.cmd` 改为 `scripts/windows/start-web.ps1` 与 `Start-SpiritScout.cmd`，删除已废弃的
+  `executor.sandbox_backend` 说明；移植矩阵目标分支改为 `main`。
 
 ## [1.3.2] - 2026-12-21
 

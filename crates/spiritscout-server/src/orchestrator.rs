@@ -1,0 +1,565 @@
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Phase 4 主 Agent DAG 编排执行循环：
+//! 连接 `dag::TaskGraph`、`gateway::chat_with_tools`、`executor::run_command` 与 `audit.jsonl`。
+
+use std::io::Write;
+use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::dag::{DagError, NodeStatus, TaskGraph};
+use crate::executor;
+use crate::gateway::{self, ChatMessage};
+use crate::mcp_client;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RunStepReport {
+    pub node_id: String,
+    pub status: NodeStatus,
+    pub output_preview: String,
+}
+
+/// 默认暴露给模型的 OpenAI function-calling 工具定义。
+pub fn default_tools_schema() -> Value {
+    serde_json::json!([
+        {
+            "type": "function",
+            "function": {
+                "name": "run_command",
+                "description": "在当前会话工作目录执行受控本地命令并返回 stdout/stderr 与退出码。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "program": { "type": "string", "description": "可执行文件名称或路径" },
+                        "args": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "命令参数列表"
+                        },
+                        "timeout_secs": { "type": "integer", "description": "单次命令超时秒数，默认 60" }
+                    },
+                    "required": ["program"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "mcp_http",
+                "description": "通过 HTTP JSON-RPC 2.0 调用外部 MCP 服务工具。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "url": { "type": "string", "description": "MCP HTTP 端点 URL" },
+                        "method": { "type": "string", "description": "JSON-RPC 方法名，例如 tools/call" },
+                        "params": { "type": "object", "description": "JSON-RPC params" },
+                        "timeout_secs": { "type": "integer", "description": "超时秒数，默认 60" }
+                    },
+                    "required": ["url", "method"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "mcp_stdio",
+                "description": "通过一次性 stdio 子进程发送单个 MCP JSON-RPC 2.0 请求。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "command": { "type": "string", "description": "MCP 服务可执行文件" },
+                        "args": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "启动参数"
+                        },
+                        "method": { "type": "string", "description": "JSON-RPC 方法名" },
+                        "params": { "type": "object", "description": "JSON-RPC params" },
+                        "timeout_secs": { "type": "integer", "description": "超时秒数，默认 60" }
+                    },
+                    "required": ["command", "method"]
+                }
+            }
+        }
+    ])
+}
+
+/// 分发执行单个 OpenAI `tool_call`，返回可直接回填给模型的文本结果。
+async fn dispatch_tool_call(session_dir: &Path, agent: &str, call: &Value) -> String {
+    let func = call.get("function").unwrap_or(&Value::Null);
+    let name = func.get("name").and_then(Value::as_str).unwrap_or("");
+    let raw_args = func
+        .get("arguments")
+        .and_then(Value::as_str)
+        .unwrap_or("{}");
+    let args: Value = match serde_json::from_str(raw_args) {
+        Ok(v) => v,
+        Err(err) => {
+            return serde_json::json!({ "error": format!("工具参数 JSON 解析失败：{err}") })
+                .to_string();
+        }
+    };
+
+    match name {
+        "run_command" => {
+            let program = args.get("program").and_then(Value::as_str).unwrap_or("");
+            if program.trim().is_empty() {
+                return serde_json::json!({ "error": "缺少 program 参数" }).to_string();
+            }
+            let cmd_args: Vec<String> = args
+                .get("args")
+                .and_then(Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let timeout_secs = args
+                .get("timeout_secs")
+                .and_then(Value::as_u64)
+                .unwrap_or(60)
+                .clamp(1, 600);
+            match run_tool_command(session_dir, agent, program, &cmd_args, timeout_secs).await {
+                Ok(res) => serde_json::to_string(&res).unwrap_or_else(|_| "{}".to_owned()),
+                Err(err) => serde_json::json!({ "error": err.to_string() }).to_string(),
+            }
+        }
+        "mcp_http" => {
+            let url = args.get("url").and_then(Value::as_str).unwrap_or("");
+            let method = args.get("method").and_then(Value::as_str).unwrap_or("");
+            let params = args
+                .get("params")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({}));
+            let timeout_secs = args
+                .get("timeout_secs")
+                .and_then(Value::as_u64)
+                .unwrap_or(60)
+                .clamp(1, 600);
+            let res =
+                mcp_client::call_http(url, method, params, Duration::from_secs(timeout_secs)).await;
+            log_event(
+                session_dir,
+                "mcp.called",
+                agent,
+                serde_json::json!({ "transport": "http", "url": url, "method": method, "ok": res.is_ok() }),
+            );
+            match res {
+                Ok(v) => v.to_string(),
+                Err(err) => serde_json::json!({ "error": err.to_string() }).to_string(),
+            }
+        }
+        "mcp_stdio" => {
+            let command = args.get("command").and_then(Value::as_str).unwrap_or("");
+            let cmd_args: Vec<String> = args
+                .get("args")
+                .and_then(Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let method = args.get("method").and_then(Value::as_str).unwrap_or("");
+            let params = args
+                .get("params")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({}));
+            let timeout_secs = args
+                .get("timeout_secs")
+                .and_then(Value::as_u64)
+                .unwrap_or(60)
+                .clamp(1, 600);
+            let res = mcp_client::call_stdio_once(
+                command,
+                &cmd_args,
+                method,
+                params,
+                Duration::from_secs(timeout_secs),
+            )
+            .await;
+            log_event(
+                session_dir,
+                "mcp.called",
+                agent,
+                serde_json::json!({ "transport": "stdio", "command": command, "method": method, "ok": res.is_ok() }),
+            );
+            match res {
+                Ok(v) => v.to_string(),
+                Err(err) => serde_json::json!({ "error": err.to_string() }).to_string(),
+            }
+        }
+        other => serde_json::json!({ "error": format!("未知工具：{other}") }).to_string(),
+    }
+}
+
+fn log_event(session_dir: &Path, event_type: &str, actor: &str, payload: Value) {
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
+    let line = serde_json::json!({
+        "ts": ts,
+        "type": event_type,
+        "agent": actor,
+        "data": payload,
+    });
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(session_dir.join("audit.jsonl"))
+    {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
+/// 检查会话是否处于暂停或已停止状态。
+fn session_paused_or_stopped(session_dir: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(session_dir.join("session.json")) else {
+        return false;
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&text) else {
+        return false;
+    };
+    let paused = val.get("paused").and_then(Value::as_bool).unwrap_or(false);
+    let status = val.get("status").and_then(Value::as_str).unwrap_or("");
+    paused || matches!(status, "stopped" | "completed" | "failed")
+}
+
+/// 编排执行上下文（可选的协议类型与注入给模型的资源摘要）。
+#[derive(Debug, Clone, Default)]
+pub struct RunContext {
+    pub provider_type: String,
+    pub extra_context: String,
+}
+
+/// 执行会话 DAG 中所有就绪节点，并在每步落盘 `tasks.json` 与 `audit.jsonl`。
+pub async fn run_dag_once(
+    session_dir: &Path,
+    dag: &mut TaskGraph,
+    base_url: &str,
+    api_key: &str,
+    model: &str,
+) -> Result<Vec<RunStepReport>, DagError> {
+    run_dag_with_context(
+        session_dir,
+        dag,
+        base_url,
+        api_key,
+        model,
+        &RunContext::default(),
+    )
+    .await
+}
+
+/// 带协议类型与资源上下文的 DAG 编排执行。
+pub async fn run_dag_with_context(
+    session_dir: &Path,
+    dag: &mut TaskGraph,
+    base_url: &str,
+    api_key: &str,
+    model: &str,
+    ctx: &RunContext,
+) -> Result<Vec<RunStepReport>, DagError> {
+    let mut reports = Vec::new();
+    let is_anthropic = ctx.provider_type.to_lowercase().contains("anthropic")
+        || base_url.to_lowercase().contains("anthropic.com");
+    while !session_paused_or_stopped(session_dir) {
+        let ready = dag.ready_nodes();
+        if ready.is_empty() {
+            break;
+        }
+        for node_id in ready {
+            if session_paused_or_stopped(session_dir) {
+                break;
+            }
+            let (title, agent) = dag
+                .nodes
+                .iter()
+                .find(|n| n.id == node_id)
+                .map(|n| (n.title.clone(), n.agent.clone()))
+                .unwrap_or_default();
+            dag.set_status(&node_id, NodeStatus::Running, None);
+            dag.save_to_session(session_dir)?;
+            log_event(
+                session_dir,
+                "task.started",
+                &agent,
+                serde_json::json!({ "node_id": node_id, "title": title }),
+            );
+
+            let system_prompt = if ctx.extra_context.trim().is_empty() {
+                format!("你是灵枢子智能体（{agent}）。可调用工具完成任务，完成后简洁输出执行结论。")
+            } else {
+                format!(
+                    "你是灵枢子智能体（{agent}）。可调用工具完成任务，完成后简洁输出执行结论。\n\n{}",
+                    ctx.extra_context.trim()
+                )
+            };
+
+            let mut total_prompt_tokens = 0u64;
+            let mut total_completion_tokens = 0u64;
+            let mut node_result: Result<String, String> = Ok(String::new());
+            let mut paused_mid_node = false;
+
+            if is_anthropic {
+                match gateway::chat_anthropic(
+                    base_url,
+                    api_key,
+                    model,
+                    &system_prompt,
+                    &title,
+                    2048,
+                )
+                .await
+                {
+                    Ok(resp) => {
+                        total_prompt_tokens = resp.prompt_tokens;
+                        total_completion_tokens = resp.completion_tokens;
+                        node_result = Ok(resp.content.unwrap_or_default());
+                    }
+                    Err(err) => node_result = Err(err),
+                }
+            } else {
+                let mut messages = vec![
+                    ChatMessage {
+                        role: "system".to_owned(),
+                        content: Some(system_prompt),
+                        tool_calls: None,
+                        tool_call_id: None,
+                    },
+                    ChatMessage {
+                        role: "user".to_owned(),
+                        content: Some(title.clone()),
+                        tool_calls: None,
+                        tool_call_id: None,
+                    },
+                ];
+                let tools = default_tools_schema();
+
+                loop {
+                    if session_paused_or_stopped(session_dir) {
+                        paused_mid_node = true;
+                        break;
+                    }
+                    match gateway::chat_with_tools(
+                        base_url,
+                        api_key,
+                        model,
+                        &messages,
+                        Some(&tools),
+                    )
+                    .await
+                    {
+                        Ok(resp) => {
+                            total_prompt_tokens += resp.prompt_tokens;
+                            total_completion_tokens += resp.completion_tokens;
+                            if resp.tool_calls.is_empty() {
+                                node_result = Ok(resp.content.unwrap_or_default());
+                                break;
+                            }
+                            messages.push(ChatMessage {
+                                role: "assistant".to_owned(),
+                                content: resp.content,
+                                tool_calls: Some(Value::Array(resp.tool_calls.clone())),
+                                tool_call_id: None,
+                            });
+                            for call in &resp.tool_calls {
+                                if session_paused_or_stopped(session_dir) {
+                                    paused_mid_node = true;
+                                    break;
+                                }
+                                let call_id = call
+                                    .get("id")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("call_0")
+                                    .to_owned();
+                                let tool_name = call
+                                    .get("function")
+                                    .and_then(|f| f.get("name"))
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("");
+                                log_event(
+                                    session_dir,
+                                    "tool.requested",
+                                    &agent,
+                                    serde_json::json!({ "node_id": node_id, "call_id": call_id, "tool": tool_name }),
+                                );
+                                let output = dispatch_tool_call(session_dir, &agent, call).await;
+                                messages.push(ChatMessage {
+                                    role: "tool".to_owned(),
+                                    content: Some(output),
+                                    tool_calls: None,
+                                    tool_call_id: Some(call_id),
+                                });
+                            }
+                            if paused_mid_node {
+                                break;
+                            }
+                        }
+                        Err(err) => {
+                            node_result = Err(err);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if paused_mid_node {
+                dag.set_status(&node_id, NodeStatus::Pending, None);
+                dag.save_to_session(session_dir)?;
+                log_event(
+                    session_dir,
+                    "task.paused",
+                    &agent,
+                    serde_json::json!({ "node_id": node_id }),
+                );
+                break;
+            }
+
+            match node_result {
+                Ok(text) => {
+                    let preview: String = text.chars().take(300).collect();
+                    dag.set_status(&node_id, NodeStatus::Completed, Some(text));
+                    dag.save_to_session(session_dir)?;
+                    log_event(
+                        session_dir,
+                        "task.completed",
+                        &agent,
+                        serde_json::json!({
+                            "node_id": node_id,
+                            "prompt_tokens": total_prompt_tokens,
+                            "completion_tokens": total_completion_tokens,
+                            "preview": preview,
+                        }),
+                    );
+                    reports.push(RunStepReport {
+                        node_id,
+                        status: NodeStatus::Completed,
+                        output_preview: preview,
+                    });
+                }
+                Err(err) => {
+                    dag.set_status(&node_id, NodeStatus::Failed, Some(err.clone()));
+                    dag.save_to_session(session_dir)?;
+                    log_event(
+                        session_dir,
+                        "task.failed",
+                        &agent,
+                        serde_json::json!({ "node_id": node_id, "error": err }),
+                    );
+                    reports.push(RunStepReport {
+                        node_id,
+                        status: NodeStatus::Failed,
+                        output_preview: err,
+                    });
+                }
+            }
+        }
+    }
+    Ok(reports)
+}
+
+/// 辅助：直接执行本地受控命令并记录审计日志（供后续 tool-call 分发器复用）。
+pub async fn run_tool_command(
+    session_dir: &Path,
+    agent: &str,
+    program: &str,
+    args: &[String],
+    timeout_secs: u64,
+) -> Result<executor::ExecResult, std::io::Error> {
+    let result = executor::run_command(
+        program,
+        args,
+        Some(session_dir),
+        Duration::from_secs(timeout_secs),
+        20_000,
+    )
+    .await?;
+    log_event(
+        session_dir,
+        "tool.executed",
+        agent,
+        serde_json::json!({
+            "program": program,
+            "exit_code": result.exit_code,
+            "timed_out": result.timed_out,
+            "duration_ms": result.duration_ms,
+        }),
+    );
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dag::DagNode;
+    use axum::{Json, Router, routing::post};
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn executes_dag_end_to_end_against_mock_llm() {
+        let mock = Router::new().route(
+            "/v1/chat/completions",
+            post(|| async {
+                Json(serde_json::json!({
+                    "choices": [{ "message": { "content": "done" } }],
+                    "usage": { "prompt_tokens": 10, "completion_tokens": 5 }
+                }))
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, mock).await;
+        });
+
+        let dir =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources/test-orch");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("session.json"),
+            r#"{"status":"running","paused":false}"#,
+        )
+        .unwrap();
+
+        let mut dag = TaskGraph::new(vec![
+            DagNode {
+                id: "n1".to_owned(),
+                title: "step 1".to_owned(),
+                agent: "web".to_owned(),
+                deps: vec![],
+                status: NodeStatus::Pending,
+                output: String::new(),
+            },
+            DagNode {
+                id: "n2".to_owned(),
+                title: "step 2".to_owned(),
+                agent: "report".to_owned(),
+                deps: vec!["n1".to_owned()],
+                status: NodeStatus::Pending,
+                output: String::new(),
+            },
+        ])
+        .unwrap();
+
+        let reports = run_dag_once(&dir, &mut dag, &format!("http://{addr}/v1"), "sk-x", "m")
+            .await
+            .unwrap();
+        assert_eq!(reports.len(), 2);
+        assert_eq!(reports[0].node_id, "n1");
+        assert_eq!(reports[1].node_id, "n2");
+        assert!(dir.join("tasks.json").is_file());
+        assert!(dir.join("audit.jsonl").is_file());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
