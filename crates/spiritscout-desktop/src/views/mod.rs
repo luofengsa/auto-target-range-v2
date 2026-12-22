@@ -15,7 +15,7 @@ mod workspace;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    ActiveTheme,
+    ActiveTheme, TitleBar,
     button::{Button, ButtonVariants},
     h_flex,
     input::Input,
@@ -32,6 +32,36 @@ use crate::theme;
 use common::{card, center_message};
 
 impl AppView {
+    /// 统一融合的原生自定义标题栏：左侧品牌标识 + 右侧原生窗口控制按钮。
+    fn render_title_bar(&self, cx: &App) -> impl IntoElement {
+        let theme = cx.theme();
+        TitleBar::new().child(
+            h_flex()
+                .items_center()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .size(px(18.))
+                        .rounded(px(5.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(theme.accent)
+                        .text_color(theme.primary)
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .child("灵"),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(theme.foreground)
+                        .child(format!("灵枢 · SpiritScout v{}", crate::VERSION)),
+                ),
+        )
+    }
+
     /// 远程后端连接表单（用于登录页与启动失败页）。
     pub(crate) fn render_remote_connector(&self, cx: &mut Context<Self>) -> Div {
         card(cx)
@@ -158,6 +188,7 @@ impl AppView {
             .flex_1()
             .h_full()
             .min_w_0()
+            .overflow_hidden()
             .bg(theme.background)
             .text_color(theme.foreground)
             .when(self.section != Section::Workspace, |el| {
@@ -168,6 +199,8 @@ impl AppView {
                 div()
                     .flex_1()
                     .min_h_0()
+                    .min_w_0()
+                    .overflow_hidden()
                     .px(px(PAGE_PADDING_X))
                     .py(px(16.))
                     .child(self.render_page(cx)),
@@ -204,6 +237,7 @@ impl AppView {
         h_flex()
             .relative()
             .size_full()
+            .overflow_hidden()
             .child(sidebar)
             .child(main)
             .when(self.show_new_task, |el| {
@@ -220,11 +254,17 @@ impl AppView {
 
 impl Render for AppView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        match &self.phase {
+        let content = match &self.phase {
             Phase::Booting(message) => center_message("正在启动", message.clone(), cx),
             Phase::Failed(error) => self.render_failed(error.clone(), cx),
             Phase::Login => self.render_login(cx),
             Phase::Ready => self.render_ready(cx),
-        }
+        };
+        v_flex()
+            .size_full()
+            .overflow_hidden()
+            .bg(cx.theme().background)
+            .child(self.render_title_bar(cx))
+            .child(div().flex_1().min_h_0().overflow_hidden().child(content))
     }
 }

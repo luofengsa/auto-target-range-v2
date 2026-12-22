@@ -186,20 +186,25 @@ impl AppView {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(session.display_title().to_owned()),
                         )
-                        .child(tag(session.status.clone(), cx))
-                        .when(session.paused, |el| el.child(tag("已暂停".into(), cx)))
+                        .child(div().flex_shrink_0().child(tag(session.status.clone(), cx)))
+                        .when(session.paused, |el| {
+                            el.child(div().flex_shrink_0().child(tag("已暂停".into(), cx)))
+                        })
                         .child(
-                            Button::new(SharedString::from(format!("del-session-{index}")))
-                                .danger()
-                                .label("删除")
-                                .on_click(cx.listener(move |view, _, _, cx| {
-                                    cx.stop_propagation();
-                                    view.delete_session(del_id.clone(), cx);
-                                })),
+                            div().flex_shrink_0().child(
+                                Button::new(SharedString::from(format!("del-session-{index}")))
+                                    .danger()
+                                    .label("删除")
+                                    .on_click(cx.listener(move |view, _, _, cx| {
+                                        cx.stop_propagation();
+                                        view.delete_session(del_id.clone(), cx);
+                                    })),
+                            ),
                         ),
                 )
                 .child(
@@ -272,38 +277,41 @@ impl AppView {
             .child(self.render_rows(&page.rows, &format!("{section:?}"), cx))
     }
 
-    pub(crate) fn render_metrics(&self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn render_metrics_card(&self, cx: &App) -> Div {
         let theme = cx.theme();
         if self.metrics.is_empty() {
-            return div().child(empty_hint("正在加载…", cx));
+            return card(cx).child(empty_hint("正在加载…", cx));
         }
+        let mut grid = card(cx);
+        for (key, value) in &self.metrics {
+            grid = grid.child(
+                h_flex()
+                    .px(px(16.))
+                    .py(px(8.))
+                    .gap(px(16.))
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .child(
+                        div()
+                            .w(px(320.))
+                            .flex_shrink_0()
+                            .text_color(theme.muted_foreground)
+                            .truncate()
+                            .child(key.clone()),
+                    )
+                    .child(div().flex_1().min_w_0().truncate().child(value.clone())),
+            );
+        }
+        grid
+    }
+
+    pub(crate) fn render_metrics(&self, cx: &mut Context<Self>) -> Div {
         let body = v_flex()
             .id("metrics")
             .size_full()
             .overflow_y_scroll()
             .gap(px(8.))
-            .child({
-                let mut grid = card(cx);
-                for (key, value) in &self.metrics {
-                    grid = grid.child(
-                        h_flex()
-                            .px(px(16.))
-                            .py(px(8.))
-                            .gap(px(16.))
-                            .border_b_1()
-                            .border_color(theme.border)
-                            .child(
-                                div()
-                                    .w(px(320.))
-                                    .text_color(theme.muted_foreground)
-                                    .truncate()
-                                    .child(key.clone()),
-                            )
-                            .child(div().flex_1().truncate().child(value.clone())),
-                    );
-                }
-                grid
-            });
+            .child(self.render_metrics_card(cx));
         div().size_full().child(body)
     }
 }

@@ -129,6 +129,7 @@ impl AppView {
                                         .child(
                                             v_flex()
                                                 .flex_1()
+                                                .min_w_0()
                                                 .gap(px(2.))
                                                 .child(
                                                     div()
@@ -141,6 +142,7 @@ impl AppView {
                                                         div()
                                                             .text_size(px(theme::FONT_SIZE_SUB))
                                                             .text_color(cx.theme().muted_foreground)
+                                                            .truncate()
                                                             .child(row.subtitle.clone()),
                                                     )
                                                 }),

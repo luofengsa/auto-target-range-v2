@@ -147,71 +147,83 @@ impl AppView {
                     for text in &row.tags {
                         tags = tags.child(tag(text.clone(), cx));
                     }
-                    list =
-                        list.child(
-                            card(cx)
-                                .id(SharedString::from(format!("mcp-{index}")))
-                                .px(px(16.))
-                                .py(px(12.))
-                                .gap(px(6.))
-                                .child(
-                                    h_flex()
-                                        .gap(px(8.))
-                                        .child(
-                                            v_flex()
-                                                .flex_1()
-                                                .gap(px(2.))
-                                                .child(
+                    list = list.child(
+                        card(cx)
+                            .id(SharedString::from(format!("mcp-{index}")))
+                            .px(px(16.))
+                            .py(px(12.))
+                            .gap(px(6.))
+                            .child(
+                                h_flex()
+                                    .gap(px(8.))
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap(px(2.))
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(row.title.clone()),
+                                            )
+                                            .when(!row.subtitle.is_empty(), |el| {
+                                                el.child(
                                                     div()
+                                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                                        .text_color(cx.theme().muted_foreground)
                                                         .truncate()
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .child(row.title.clone()),
+                                                        .child(row.subtitle.clone()),
                                                 )
-                                                .when(!row.subtitle.is_empty(), |el| {
-                                                    el.child(
-                                                        div()
-                                                            .text_size(px(theme::FONT_SIZE_SUB))
-                                                            .text_color(cx.theme().muted_foreground)
-                                                            .child(row.subtitle.clone()),
+                                            }),
+                                    )
+                                    .child(
+                                        h_flex()
+                                            .flex_shrink_0()
+                                            .gap(px(6.))
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "edit-mcp-{index}"
+                                                )))
+                                                .label("编辑")
+                                                .on_click(cx.listener(
+                                                    move |view, _, window, cx| {
+                                                        view.open_mcp_editor(
+                                                            name_edit.clone(),
+                                                            window,
+                                                            cx,
+                                                        )
+                                                    },
+                                                )),
+                                            )
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "toggle-mcp-{index}"
+                                                )))
+                                                .label(if enabled { "停用" } else { "启用" })
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    view.toggle_mcp(
+                                                        name_toggle.clone(),
+                                                        ver,
+                                                        !enabled,
+                                                        cx,
                                                     )
-                                                }),
-                                        )
-                                        .child(
-                                            Button::new(SharedString::from(format!(
-                                                "edit-mcp-{index}"
-                                            )))
-                                            .label("编辑")
-                                            .on_click(cx.listener(move |view, _, window, cx| {
-                                                view.open_mcp_editor(name_edit.clone(), window, cx)
-                                            })),
-                                        )
-                                        .child(
-                                            Button::new(SharedString::from(format!(
-                                                "toggle-mcp-{index}"
-                                            )))
-                                            .label(if enabled { "停用" } else { "启用" })
-                                            .on_click(cx.listener(move |view, _, _, cx| {
-                                                view.toggle_mcp(
-                                                    name_toggle.clone(),
-                                                    ver,
-                                                    !enabled,
-                                                    cx,
-                                                )
-                                            })),
-                                        )
-                                        .child(
-                                            Button::new(SharedString::from(format!(
-                                                "del-mcp-{index}"
-                                            )))
-                                            .danger()
-                                            .label("删除")
-                                            .on_click(cx.listener(move |view, _, _, cx| {
-                                                view.delete_mcp(name_del.clone(), ver, cx)
-                                            })),
-                                        ),
-                                )
-                                .when(!row.tags.is_empty(), |el| el.child(tags)),
-                        );
+                                                })),
+                                            )
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "del-mcp-{index}"
+                                                )))
+                                                .danger()
+                                                .label("删除")
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    view.delete_mcp(name_del.clone(), ver, cx)
+                                                })),
+                                            ),
+                                    ),
+                            )
+                            .when(!row.tags.is_empty(), |el| el.child(tags)),
+                    );
                 }
                 div().flex_1().min_h_0().child(list)
             }
@@ -330,80 +342,92 @@ impl AppView {
                     for text in &row.tags {
                         tags = tags.child(tag(text.clone(), cx));
                     }
-                    list =
-                        list.child(
-                            card(cx)
-                                .id(SharedString::from(format!("skill-{index}")))
-                                .px(px(16.))
-                                .py(px(12.))
-                                .gap(px(4.))
-                                .child(
-                                    h_flex()
-                                        .gap(px(8.))
-                                        .child(
-                                            v_flex()
-                                                .flex_1()
-                                                .gap(px(2.))
-                                                .child(
+                    list = list.child(
+                        card(cx)
+                            .id(SharedString::from(format!("skill-{index}")))
+                            .px(px(16.))
+                            .py(px(12.))
+                            .gap(px(4.))
+                            .child(
+                                h_flex()
+                                    .gap(px(8.))
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap(px(2.))
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(row.title.clone()),
+                                            )
+                                            .when(!row.subtitle.is_empty(), |el| {
+                                                el.child(
                                                     div()
+                                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                                        .text_color(cx.theme().muted_foreground)
                                                         .truncate()
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .child(row.title.clone()),
+                                                        .child(row.subtitle.clone()),
                                                 )
-                                                .when(!row.subtitle.is_empty(), |el| {
-                                                    el.child(
-                                                        div()
-                                                            .text_size(px(theme::FONT_SIZE_SUB))
-                                                            .text_color(cx.theme().muted_foreground)
-                                                            .child(row.subtitle.clone()),
+                                            }),
+                                    )
+                                    .child(
+                                        h_flex()
+                                            .flex_shrink_0()
+                                            .gap(px(6.))
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "edit-skill-{index}"
+                                                )))
+                                                .label("编辑")
+                                                .on_click(cx.listener(
+                                                    move |view, _, window, cx| {
+                                                        view.open_skill_editor(
+                                                            sid_edit.clone(),
+                                                            window,
+                                                            cx,
+                                                        )
+                                                    },
+                                                )),
+                                            )
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "export-skill-{index}"
+                                                )))
+                                                .label("导出")
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    view.export_skill(sid_export.clone(), cx)
+                                                })),
+                                            )
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "toggle-skill-{index}"
+                                                )))
+                                                .label(if enabled { "停用" } else { "启用" })
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    view.toggle_skill(
+                                                        sid_toggle.clone(),
+                                                        ver,
+                                                        !enabled,
+                                                        cx,
                                                     )
-                                                }),
-                                        )
-                                        .child(
-                                            Button::new(SharedString::from(format!(
-                                                "edit-skill-{index}"
-                                            )))
-                                            .label("编辑")
-                                            .on_click(cx.listener(move |view, _, window, cx| {
-                                                view.open_skill_editor(sid_edit.clone(), window, cx)
-                                            })),
-                                        )
-                                        .child(
-                                            Button::new(SharedString::from(format!(
-                                                "export-skill-{index}"
-                                            )))
-                                            .label("导出")
-                                            .on_click(cx.listener(move |view, _, _, cx| {
-                                                view.export_skill(sid_export.clone(), cx)
-                                            })),
-                                        )
-                                        .child(
-                                            Button::new(SharedString::from(format!(
-                                                "toggle-skill-{index}"
-                                            )))
-                                            .label(if enabled { "停用" } else { "启用" })
-                                            .on_click(cx.listener(move |view, _, _, cx| {
-                                                view.toggle_skill(
-                                                    sid_toggle.clone(),
-                                                    ver,
-                                                    !enabled,
-                                                    cx,
-                                                )
-                                            })),
-                                        )
-                                        .child(
-                                            Button::new(SharedString::from(format!(
-                                                "del-skill-{index}"
-                                            )))
-                                            .danger()
-                                            .label("删除")
-                                            .on_click(cx.listener(move |view, _, _, cx| {
-                                                view.delete_skill(sid_del.clone(), ver, cx)
-                                            })),
-                                        ),
-                                )
-                                .when(!row.tags.is_empty(), |el| el.child(tags)),
-                        );
+                                                })),
+                                            )
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "del-skill-{index}"
+                                                )))
+                                                .danger()
+                                                .label("删除")
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    view.delete_skill(sid_del.clone(), ver, cx)
+                                                })),
+                                            ),
+                                    ),
+                            )
+                            .when(!row.tags.is_empty(), |el| el.child(tags)),
+                    );
                 }
                 div().flex_1().min_h_0().child(list)
             }
@@ -422,6 +446,8 @@ impl AppView {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
+                        .truncate()
                         .text_size(px(theme::FONT_SIZE_SUB))
                         .text_color(cx.theme().muted_foreground)
                         .child("管理本机工具索引与临时暂存目录"),

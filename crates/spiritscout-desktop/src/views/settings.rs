@@ -55,35 +55,37 @@ impl AppView {
                     .gap(px(8.));
                 for (index, row) in page.rows.iter().enumerate() {
                     let pid = row.id.clone();
-                    list =
-                        list.child(
-                            card(cx)
-                                .id(SharedString::from(format!("proj-{index}")))
-                                .px(px(16.))
-                                .py(px(12.))
-                                .child(
-                                    h_flex()
-                                        .gap(px(8.))
-                                        .child(
-                                            v_flex()
-                                                .flex_1()
-                                                .gap(px(2.))
-                                                .child(
+                    list = list.child(
+                        card(cx)
+                            .id(SharedString::from(format!("proj-{index}")))
+                            .px(px(16.))
+                            .py(px(12.))
+                            .child(
+                                h_flex()
+                                    .gap(px(8.))
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap(px(2.))
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(row.title.clone()),
+                                            )
+                                            .when(!row.subtitle.is_empty(), |el| {
+                                                el.child(
                                                     div()
+                                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                                        .text_color(cx.theme().muted_foreground)
                                                         .truncate()
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .child(row.title.clone()),
+                                                        .child(row.subtitle.clone()),
                                                 )
-                                                .when(!row.subtitle.is_empty(), |el| {
-                                                    el.child(
-                                                        div()
-                                                            .text_size(px(theme::FONT_SIZE_SUB))
-                                                            .text_color(cx.theme().muted_foreground)
-                                                            .child(row.subtitle.clone()),
-                                                    )
-                                                }),
-                                        )
-                                        .child(
+                                            }),
+                                    )
+                                    .child(
+                                        div().flex_shrink_0().child(
                                             Button::new(SharedString::from(format!(
                                                 "del-proj-{index}"
                                             )))
@@ -93,8 +95,9 @@ impl AppView {
                                                 view.delete_project(pid.clone(), cx)
                                             })),
                                         ),
-                                ),
-                        );
+                                    ),
+                            ),
+                    );
                 }
                 div().flex_1().min_h_0().child(list)
             }
@@ -132,52 +135,68 @@ impl AppView {
             for text in &row.tags {
                 tags = tags.child(tag(text.clone(), cx));
             }
-            list = list.child(
-                card(cx)
-                    .id(SharedString::from(format!("sched-{index}")))
-                    .px(px(16.))
-                    .py(px(12.))
-                    .gap(px(4.))
-                    .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .child(
-                                v_flex()
-                                    .flex_1()
-                                    .gap(px(2.))
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .child(row.title.clone()),
-                                    )
-                                    .when(!row.subtitle.is_empty(), |el| {
-                                        el.child(
+            list =
+                list.child(
+                    card(cx)
+                        .id(SharedString::from(format!("sched-{index}")))
+                        .px(px(16.))
+                        .py(px(12.))
+                        .gap(px(4.))
+                        .child(
+                            h_flex()
+                                .gap(px(8.))
+                                .child(
+                                    v_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .gap(px(2.))
+                                        .child(
                                             div()
-                                                .text_size(px(theme::FONT_SIZE_SUB))
-                                                .text_color(cx.theme().muted_foreground)
-                                                .child(row.subtitle.clone()),
+                                                .truncate()
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .child(row.title.clone()),
                                         )
-                                    }),
-                            )
-                            .child(
-                                Button::new(SharedString::from(format!("toggle-sched-{index}")))
-                                    .label(if enabled { "停用" } else { "启用" })
-                                    .on_click(cx.listener(move |view, _, _, cx| {
-                                        view.toggle_schedule(sid_toggle.clone(), !enabled, cx)
-                                    })),
-                            )
-                            .child(
-                                Button::new(SharedString::from(format!("del-sched-{index}")))
-                                    .danger()
-                                    .label("删除")
-                                    .on_click(cx.listener(move |view, _, _, cx| {
-                                        view.delete_schedule(sid_del.clone(), cx)
-                                    })),
-                            ),
-                    )
-                    .when(!row.tags.is_empty(), |el| el.child(tags)),
-            );
+                                        .when(!row.subtitle.is_empty(), |el| {
+                                            el.child(
+                                                div()
+                                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                                    .text_color(cx.theme().muted_foreground)
+                                                    .truncate()
+                                                    .child(row.subtitle.clone()),
+                                            )
+                                        }),
+                                )
+                                .child(
+                                    h_flex()
+                                        .flex_shrink_0()
+                                        .gap(px(6.))
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "toggle-sched-{index}"
+                                            )))
+                                            .label(if enabled { "停用" } else { "启用" })
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.toggle_schedule(
+                                                    sid_toggle.clone(),
+                                                    !enabled,
+                                                    cx,
+                                                )
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "del-sched-{index}"
+                                            )))
+                                            .danger()
+                                            .label("删除")
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.delete_schedule(sid_del.clone(), cx)
+                                            })),
+                                        ),
+                                ),
+                        )
+                        .when(!row.tags.is_empty(), |el| el.child(tags)),
+                );
         }
         div().size_full().child(list)
     }
@@ -292,6 +311,7 @@ impl AppView {
                                     .child(
                                         v_flex()
                                             .flex_1()
+                                            .min_w_0()
                                             .gap(px(2.))
                                             .child(
                                                 div()
@@ -303,17 +323,22 @@ impl AppView {
                                                     div()
                                                         .text_size(px(theme::FONT_SIZE_SUB))
                                                         .text_color(cx.theme().muted_foreground)
+                                                        .truncate()
                                                         .child(row.subtitle.clone()),
                                                 )
                                             }),
                                     )
                                     .child(
-                                        Button::new(SharedString::from(format!("del-exp-{index}")))
+                                        div().flex_shrink_0().child(
+                                            Button::new(SharedString::from(format!(
+                                                "del-exp-{index}"
+                                            )))
                                             .danger()
                                             .label("删除")
                                             .on_click(cx.listener(move |view, _, _, cx| {
                                                 view.delete_experience(id.clone(), cx)
                                             })),
+                                        ),
                                     ),
                             ),
                     );
@@ -489,6 +514,6 @@ impl AppView {
             .child(backend_card)
             .child(storage_card)
             .child(api_console_card)
-            .child(div().flex_1().min_h_0().child(self.render_metrics(cx)))
+            .child(self.render_metrics_card(cx))
     }
 }
