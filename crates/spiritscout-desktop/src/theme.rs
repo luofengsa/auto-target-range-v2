@@ -197,6 +197,15 @@ mod tests {
     }
 
     #[test]
+    fn dark_title_bar_shares_the_dark_page_surface() {
+        let config = config_json(true);
+        assert_eq!(config["mode"], "dark");
+        assert_eq!(config["colors"]["background"], DARK.background);
+        assert_eq!(config["colors"]["title_bar.background"], DARK.background);
+        assert_eq!(config["colors"]["title_bar.border"], DARK.stroke);
+    }
+
+    #[test]
     fn alpha_appends_two_hex_digits() {
         assert_eq!(alpha("#0470E6", 0.13), "#0470E621");
         assert_eq!(alpha("#0470E6", 1.0), "#0470E6FF");

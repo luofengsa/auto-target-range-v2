@@ -1,6 +1,6 @@
 # 灵枢（SpiritScout）项目文档
 
-> 当前版本：**`2.0.0`**（纯 Rust 一体化架构：GPUI Kit 原生桌面端 + 内嵌 Axum 后端 + 单一 `resources/knowledge.db`）。
+> 当前版本：**`2.0.1`**（纯 Rust 一体化架构：GPUI Kit 原生桌面端 + 内嵌 Axum 后端 + 单一 `resources/knowledge.db`）。
 > 版本唯一来源为根目录 [Cargo.toml](../Cargo.toml)；更新记录见 [CHANGELOG.md](../CHANGELOG.md)。
 
 ## 快速入口
