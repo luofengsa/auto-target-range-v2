@@ -10,6 +10,7 @@ on:
     paths-ignore:
       - "**.md"
       - "docs/**"
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -20,12 +21,13 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   rust:
     name: Windows 检查与测试 / Rust 工作区
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -34,21 +36,29 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+          shared-key: windows-rust
+          cache-on-failure: true
+      - name: 格式检查
+        run: cargo fmt --all --check
+      - name: 静态检查（clippy -D warnings）
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: 单元测试
+        run: cargo test --workspace --locked
 
   package:
     name: Windows 构建 / 单体便携包
     needs: [rust]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
+          shared-key: windows-rust-release
+          cache-on-failure: true
       - name: 构建 Windows 纯 Rust 便携包
         shell: pwsh
         run: ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust

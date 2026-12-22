@@ -15,6 +15,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   release:
@@ -60,6 +61,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
+          shared-key: windows-rust-release
+          cache-on-failure: true
 
       - name: 发布前门禁（格式 / clippy / 单元测试）
         shell: pwsh
