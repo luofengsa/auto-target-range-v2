@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: 标记为预发布版（Prerelease）
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -28,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 校验发布来源、tag 与版本
+      - name: 校验发布来源、tag 与版本并提取更新日志
         id: ver
         shell: pwsh
         run: |
@@ -49,9 +55,23 @@ jobs:
             throw "tag $tag 与源码版本 v$version 不一致，先升版本号或改用正确的 tag。"
           }
 
-          Write-Host "发布 v$version ($tag)"
+          # 自动从 CHANGELOG.md 提取当前版本章节作为 Release 正文
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-$version.md"
+          $changelog = Get-Content -Raw -LiteralPath 'CHANGELOG.md' -Encoding UTF8
+          $pattern = "(?ms)^## \[$([regex]::Escape($version))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+          $notesMatch = [regex]::Match($changelog, $pattern)
+          if ($notesMatch.Success) {
+            $notesMatch.Groups[1].Value.Trim() | Set-Content -LiteralPath $notesFile -Encoding UTF8
+          } else {
+            "SpiritScout $tag — 纯 Rust Windows 单体桌面版" | Set-Content -LiteralPath $notesFile -Encoding UTF8
+          }
+
+          $isPre = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and '${{ inputs.prerelease }}' -eq 'true') { 'true' } else { 'false' }
+          Write-Host "发布 $tag（prerelease=$isPre）"
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
+          "prerelease=$isPre" >> $env:GITHUB_OUTPUT
+          "notes=$notesFile" >> $env:GITHUB_OUTPUT
 
       - name: 安装 Rust 工具链
         uses: dtolnay/rust-toolchain@stable
@@ -76,7 +96,7 @@ jobs:
         shell: pwsh
         run: ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust
 
-      - name: 校验产物并生成 SHA256
+      - name: 校验产物完整性并生成 SHA256
         id: artifact
         shell: pwsh
         run: |
@@ -84,13 +104,22 @@ jobs:
           $version = '${{ steps.ver.outputs.version }}'
           $zip = Get-ChildItem dist/windows/desktop-rust -Filter "SpiritScout-$version-windows-x64-rust.zip" | Select-Object -First 1
           if (-not $zip) { throw '没有生成 Windows Rust 桌面 ZIP' }
+
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
-          $names = $archive.Entries.FullName -replace '\\','/'
-          $archive.Dispose()
-          foreach ($req in @('SpiritScout.exe', 'resources/knowledge.db')) {
-            if ($names -notcontains $req) { throw "发布包缺少必需文件：$req" }
+          $entries = @{}
+          foreach ($e in $archive.Entries) {
+            $entries[($e.FullName -replace '\\','/')] = $e.Length
           }
+          $archive.Dispose()
+
+          if (-not $entries.ContainsKey('SpiritScout.exe') -or $entries['SpiritScout.exe'] -lt 5MB) {
+            throw '便携包缺少有效的 SpiritScout.exe'
+          }
+          if (-not $entries.ContainsKey('resources/knowledge.db') -or $entries['resources/knowledge.db'] -lt 100KB) {
+            throw '便携包缺少有效的 resources/knowledge.db'
+          }
+
           $hash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           $sums = 'dist/windows/desktop-rust/SHA256SUMS.txt'
           "$hash  $($zip.Name)" | Set-Content -LiteralPath $sums -Encoding ascii
@@ -103,10 +132,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
+          name: SpiritScout ${{ steps.ver.outputs.tag }}
+          body_path: ${{ steps.ver.outputs.notes }}
           files: |
             ${{ steps.artifact.outputs.zip }}
             ${{ steps.artifact.outputs.sums }}
           fail_on_unmatched_files: true
           overwrite_files: true
           draft: false
-          prerelease: false
+          prerelease: ${{ steps.ver.outputs.prerelease }}
