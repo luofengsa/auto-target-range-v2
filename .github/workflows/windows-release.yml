@@ -32,7 +32,7 @@ jobs:
       - name: 取代码
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: 校验发布来源、tag 与版本并提取更新日志
         id: ver
