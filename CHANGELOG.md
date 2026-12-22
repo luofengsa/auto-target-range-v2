@@ -1,7 +1,7 @@
 # 更新日志
 
 项目采用 `主版本.次版本.修订号`。当前版本为 **2.0.0**，版本唯一来源是
-`spiritscout-rust/Cargo.toml` 的 `[workspace.package].version`；桌面端、内嵌后端与 Windows 打包脚本共用该值。
+根目录 `Cargo.toml` 的 `[workspace.package].version`；桌面端、内嵌后端与 Windows 打包脚本共用该值。
 
 ## [2.0.0] - 2026-12-22
 
