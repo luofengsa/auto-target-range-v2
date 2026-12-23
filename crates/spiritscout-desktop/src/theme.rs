@@ -38,33 +38,33 @@ pub struct Palette {
 }
 
 pub const LIGHT: Palette = Palette {
-    highlight: "#0470E6",
-    text: "#1E1715",
-    sub_text: "#8C8C8C",
-    background: "#F3F3F3",
-    sub_background: "#F9F9F9",
+    highlight: "#3655D9",
+    text: "#181C24",
+    sub_text: "#64748B",
+    background: "#F4F6FA",
+    sub_background: "#FFFFFF",
     popup: "#FFFFFF",
-    stroke: "#8C8C8C26",
+    stroke: "#1E293B1A",
     on_highlight: "#FFFFFF",
     success: "#0E8A00",
     warning: "#9D5D00",
     error: "#C42B1C",
-    sidebar: "#F7F8FA",
+    sidebar: "#EEF2F9",
 };
 
 pub const DARK: Palette = Palette {
-    highlight: "#0088FF",
-    text: "#EBEEF1",
-    sub_text: "#E1E6EBBF",
-    background: "#202020",
-    sub_background: "#272727",
+    highlight: "#5B8CFF",
+    text: "#E8ECF4",
+    sub_text: "#CBD5E1BF",
+    background: "#161A22",
+    sub_background: "#1E2430",
     popup: "#303030",
-    stroke: "#E1E6EB1A",
+    stroke: "#CBD5E11F",
     on_highlight: "#FFFFFF",
     success: "#B8F2A9",
     warning: "#FCE100",
     error: "#FF99A4",
-    sidebar: "#121920",
+    sidebar: "#0F131A",
 };
 
 /// SaltUI 桌面端尺寸（`SaltShapesDefaults`、`DefaultTextStyle`、`SaltDimens`）。

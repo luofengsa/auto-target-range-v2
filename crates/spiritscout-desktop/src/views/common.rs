@@ -14,7 +14,7 @@ pub(crate) fn card(cx: &App) -> Div {
     v_flex()
         .w_full()
         .rounded(px(theme::RADIUS_LARGE))
-        .bg(theme.muted.opacity(0.88))
+        .bg(theme.muted)
         .border_1()
         .border_color(theme.border)
 }

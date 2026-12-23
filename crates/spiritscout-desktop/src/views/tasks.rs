@@ -316,12 +316,15 @@ impl AppView {
     }
 
     pub(crate) fn render_rows(&self, rows: &[Row], id_prefix: &str, cx: &App) -> Stateful<Div> {
+        const MAX_RENDERED_ROWS: usize = 80;
+        let total = rows.len();
+        let shown = total.min(MAX_RENDERED_ROWS);
         let mut list = v_flex()
             .id(SharedString::from(format!("rows-{id_prefix}")))
             .size_full()
             .overflow_y_scroll()
             .gap(px(8.));
-        for (index, row) in rows.iter().enumerate() {
+        for (index, row) in rows[..shown].iter().enumerate() {
             let mut tags = h_flex().gap(px(6.));
             for text in &row.tags {
                 tags = tags.child(tag(text.clone(), cx));
@@ -334,6 +337,7 @@ impl AppView {
                     .gap(px(4.))
                     .child(
                         div()
+                            .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
                             .child(row.title.clone()),
@@ -341,12 +345,26 @@ impl AppView {
                     .when(!row.subtitle.is_empty(), |el| {
                         el.child(
                             div()
+                                .min_w_0()
+                                .truncate()
                                 .text_size(px(theme::FONT_SIZE_SUB))
                                 .text_color(cx.theme().muted_foreground)
                                 .child(row.subtitle.clone()),
                         )
                     })
                     .when(!row.tags.is_empty(), |el| el.child(tags)),
+            );
+        }
+        if shown < total {
+            list = list.child(
+                div()
+                    .w_full()
+                    .py(px(10.))
+                    .flex()
+                    .justify_center()
+                    .text_size(px(theme::FONT_SIZE_SUB))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(format!("已显示前 {shown} / {total} 项（防卡顿保护）")),
             );
         }
         list
