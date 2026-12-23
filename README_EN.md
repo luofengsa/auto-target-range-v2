@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="docs/images/logo.png" alt="SpiritScout Logo" width="112" height="112" />
+
 # SpiritScout
 
 **Pure-Rust, all-in-one multi-agent security testing workbench**

@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="docs/images/logo.png" alt="SpiritScout Logo" width="112" height="112" />
+
 # 灵枢 · SpiritScout
 
 **纯 Rust 一体化多智能体安全测试工作台**
