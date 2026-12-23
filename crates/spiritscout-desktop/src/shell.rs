@@ -279,13 +279,15 @@ pub fn sidebar<V: 'static>(
         }
     }
     let mut sidebar_bg = rgba_hex(palette.sidebar);
-    sidebar_bg.a = if dark { 0.78 } else { 0.76 };
+    sidebar_bg.a = if dark { 0.45 } else { 0.35 };
     v_flex()
         .flex_shrink_0()
         .w(px(SIDEBAR_WIDTH))
         .h_full()
         .overflow_hidden()
-        .p(px(SIDEBAR_PADDING))
+        .px(px(SIDEBAR_PADDING))
+        .pt(px(SIDEBAR_PADDING + 14.))
+        .pb(px(SIDEBAR_PADDING))
         .bg(sidebar_bg)
         .border_r_1()
         .border_color(cx.theme().border)
@@ -302,7 +304,8 @@ pub fn page_header(section: Section, actions: impl IntoElement, cx: &App) -> Div
         .flex_shrink_0()
         .w_full()
         .px(px(PAGE_PADDING_X))
-        .py(px(18.))
+        .pt(px(30.))
+        .pb(px(16.))
         .gap(px(12.))
         .border_b_1()
         .border_color(theme.border)

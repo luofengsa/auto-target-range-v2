@@ -125,8 +125,8 @@ pub fn config_json(dark: bool) -> serde_json::Value {
             "list.head.background": p.sub_background,
             "tab.active.background": p.background,
             "tab_bar.background": p.background,
-            "title_bar.background": p.background,
-            "title_bar.border": p.stroke,
+            "title_bar.background": "#00000000",
+            "title_bar.border": "#00000000",
             "scrollbar.background": "#00000000",
             "scrollbar.thumb.background": alpha(text, 0.30),
             "base.red": p.error,
@@ -197,12 +197,12 @@ mod tests {
     }
 
     #[test]
-    fn dark_title_bar_shares_the_dark_page_surface() {
+    fn title_bar_is_transparent_over_mica_surface() {
         let config = config_json(true);
         assert_eq!(config["mode"], "dark");
         assert_eq!(config["colors"]["background"], DARK.background);
-        assert_eq!(config["colors"]["title_bar.background"], DARK.background);
-        assert_eq!(config["colors"]["title_bar.border"], DARK.stroke);
+        assert_eq!(config["colors"]["title_bar.background"], "#00000000");
+        assert_eq!(config["colors"]["title_bar.border"], "#00000000");
     }
 
     #[test]

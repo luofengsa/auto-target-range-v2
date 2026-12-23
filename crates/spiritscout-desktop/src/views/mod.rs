@@ -32,15 +32,21 @@ use crate::theme;
 use common::{card, center_message};
 
 impl AppView {
-    /// 统一融合的原生自定义标题栏：通透云母材质 + 简洁品牌文字 + 右侧原生窗口控制按钮。
+    /// 透明悬浮的原生自定义标题栏：无分割线、零底色，直接融合在云母侧栏与主区之上。
     fn render_title_bar(&self, cx: &App) -> impl IntoElement {
         let theme = cx.theme();
-        TitleBar::new().bg(theme.background.opacity(0.65)).child(
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(theme.muted_foreground)
-                .child(format!("灵枢 · SpiritScout v{}", crate::VERSION)),
+        div().absolute().top_0().left_0().right_0().child(
+            TitleBar::new()
+                .bg(gpui_kit::transparent_black())
+                .border_b_0()
+                .child(
+                    div()
+                        .pl(px(6.))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(theme.muted_foreground)
+                        .child(format!("灵枢 · SpiritScout v{}", crate::VERSION)),
+                ),
         )
     }
 
@@ -206,7 +212,9 @@ impl AppView {
             .h_full()
             .min_w_0()
             .overflow_hidden()
-            .bg(theme.background.opacity(0.84))
+            .bg(theme
+                .background
+                .opacity(if self.dark { 0.68 } else { 0.55 }))
             .text_color(theme.foreground)
             .when(self.section != Section::Workspace, |el| {
                 let actions = self.header_actions(cx);
@@ -273,7 +281,7 @@ impl Render for AppView {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(cx.theme().background.opacity(0.72))
+            .bg(gpui_kit::transparent_black())
             .on_action(cx.listener(|view, _: &crate::CloseModal, _, cx| {
                 view.close_active_modal(cx);
             }))
@@ -282,8 +290,8 @@ impl Render for AppView {
                     view.refresh(cx);
                 }
             }))
-            .child(self.render_title_bar(cx))
             .child(div().flex_1().min_h_0().overflow_hidden().child(content))
+            .child(self.render_title_bar(cx))
             .when(is_ready && self.show_new_task, |el| {
                 el.child(self.render_new_task_modal(cx))
             })
