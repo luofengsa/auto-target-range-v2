@@ -335,6 +335,7 @@ impl AppView {
             .pages
             .get(&Section::Experience)
             .map_or(0, |p| p.rows.len());
+        let is_exp_grid = self.experience_grid_mode;
         let candidate_count = self.merge_candidates_ids.len();
         let has_preview = self.merge_preview_token.is_some();
         let stats_row = h_flex()
@@ -421,7 +422,28 @@ impl AppView {
                     )
                     .child(
                         h_flex()
+                            .flex_shrink_0()
                             .gap(px(6.))
+                            .child(
+                                if is_exp_grid {
+                                    Button::new("exp-view-grid").primary().label("卡片")
+                                } else {
+                                    Button::new("exp-view-grid").label("卡片")
+                                }
+                                .on_click(cx.listener(
+                                    |view, _, _, cx| view.set_experience_grid_mode(true, cx),
+                                )),
+                            )
+                            .child(
+                                if !is_exp_grid {
+                                    Button::new("exp-view-list").primary().label("列表")
+                                } else {
+                                    Button::new("exp-view-list").label("列表")
+                                }
+                                .on_click(cx.listener(
+                                    |view, _, _, cx| view.set_experience_grid_mode(false, cx),
+                                )),
+                            )
                             .child(
                                 Button::new("exp-merge-candidates")
                                     .label("检测相似候选")
@@ -496,6 +518,88 @@ impl AppView {
                 card(cx).child(empty_hint(&format!("加载失败：{error}"), cx))
             }
             Some(page) if page.rows.is_empty() => card(cx).child(empty_hint("暂无经验记录", cx)),
+            Some(page) if is_exp_grid => {
+                let mut list = v_flex()
+                    .id("experience-list")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .gap(px(12.));
+                let cols = 3usize;
+                for (row_idx, chunk) in page.rows.chunks(cols).enumerate() {
+                    let mut grid_row = h_flex().w_full().gap(px(12.)).items_stretch();
+                    for (col_idx, row) in chunk.iter().enumerate() {
+                        let index = row_idx * cols + col_idx;
+                        let id = row.id.clone();
+                        let row_for_view = row.clone();
+                        grid_row = grid_row.child(
+                            card(cx)
+                                .id(SharedString::from(format!("exp-card-{index}")))
+                                .flex_1()
+                                .min_w_0()
+                                .p(px(16.))
+                                .gap(px(10.))
+                                .cursor_pointer()
+                                .hover(|style| style.bg(cx.theme().secondary))
+                                .on_click(cx.listener(move |view, _, _, cx| {
+                                    view.open_experience_viewer(row_for_view.clone(), cx)
+                                }))
+                                .child(
+                                    v_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .gap(px(6.))
+                                        .child(
+                                            div()
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .child(row.title.clone()),
+                                        )
+                                        .when(!row.subtitle.is_empty(), |el| {
+                                            el.child(
+                                                div()
+                                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                                    .text_color(cx.theme().muted_foreground)
+                                                    .child(row.subtitle.clone()),
+                                            )
+                                        }),
+                                )
+                                .child(
+                                    h_flex()
+                                        .flex_shrink_0()
+                                        .pt(px(8.))
+                                        .border_t_1()
+                                        .border_color(cx.theme().border)
+                                        .justify_between()
+                                        .gap(px(8.))
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .truncate()
+                                                .text_size(px(theme::FONT_SIZE_SUB))
+                                                .text_color(cx.theme().muted_foreground)
+                                                .child("点击查看全文"),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "del-exp-g-{index}"
+                                            )))
+                                            .danger()
+                                            .label("删除")
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                cx.stop_propagation();
+                                                view.delete_experience(id.clone(), cx)
+                                            })),
+                                        ),
+                                ),
+                        );
+                    }
+                    for _ in chunk.len()..cols {
+                        grid_row = grid_row.child(div().flex_1().min_w_0());
+                    }
+                    list = list.child(grid_row);
+                }
+                div().flex_1().min_h_0().child(list)
+            }
             Some(page) => {
                 let mut list = v_flex()
                     .id("experience-list")

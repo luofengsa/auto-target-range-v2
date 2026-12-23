@@ -179,7 +179,11 @@ pub struct AppView {
     pub editing_skill: Option<(String, i64, String)>,
     /// Skill 弹窗是否处于只读全文浏览模式（`false` 为编辑模式）。
     pub skill_preview_mode: bool,
+    /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
+    pub skill_grid_mode: bool,
     pub skill_editor: Entity<TextareaState>,
+    /// 经验列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
+    pub experience_grid_mode: bool,
     /// 正在全文浏览的经验条目。
     pub viewing_experience: Option<Row>,
     pub rename_input: Entity<InputState>,
@@ -438,7 +442,9 @@ impl AppView {
             skill_query,
             editing_skill: None,
             skill_preview_mode: false,
+            skill_grid_mode: true,
             skill_editor,
+            experience_grid_mode: false,
             viewing_experience: None,
             rename_input,
             session_model_input,
@@ -1629,6 +1635,16 @@ impl AppView {
 
     pub fn toggle_skill_preview_mode(&mut self, cx: &mut Context<Self>) {
         self.skill_preview_mode = !self.skill_preview_mode;
+        cx.notify();
+    }
+
+    pub fn set_skill_grid_mode(&mut self, grid: bool, cx: &mut Context<Self>) {
+        self.skill_grid_mode = grid;
+        cx.notify();
+    }
+
+    pub fn set_experience_grid_mode(&mut self, grid: bool, cx: &mut Context<Self>) {
+        self.experience_grid_mode = grid;
         cx.notify();
     }
 

@@ -13,11 +13,21 @@
 
 use std::path::PathBuf;
 
-/// 资源目录。`SPIRITSCOUT_RUST_RESOURCES` 可覆盖（测试用），默认随源码位置。
+/// 资源目录。优先 `SPIRITSCOUT_RUST_RESOURCES`；其次若可执行文件同级存在 `resources/` 则使用便携包目录；
+/// 否则回退到源码仓库根目录下的 `resources/`。
 pub fn resources_dir() -> PathBuf {
-    std::env::var_os("SPIRITSCOUT_RUST_RESOURCES")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources")))
+    if let Some(dir) = std::env::var_os("SPIRITSCOUT_RUST_RESOURCES") {
+        return PathBuf::from(dir);
+    }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(exe_dir) = exe.parent()
+    {
+        let sibling = exe_dir.join("resources");
+        if sibling.is_dir() {
+            return sibling;
+        }
+    }
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources"))
 }
 
 pub fn logs_dir() -> PathBuf {

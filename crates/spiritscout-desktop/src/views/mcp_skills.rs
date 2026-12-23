@@ -361,11 +361,28 @@ impl AppView {
 
     pub(crate) fn render_skills_page(&self, cx: &mut Context<Self>) -> Div {
         let count = self.pages.get(&Section::Skills).map_or(0, |p| p.rows.len());
+        let is_grid = self.skill_grid_mode;
         let search_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
                 .child(div().flex_1().child(Input::new(&self.skill_query)))
                 .child(tag(format!("共 {count} 项"), cx))
+                .child(
+                    if is_grid {
+                        Button::new("skill-view-grid").primary().label("卡片")
+                    } else {
+                        Button::new("skill-view-grid").label("卡片")
+                    }
+                    .on_click(cx.listener(|view, _, _, cx| view.set_skill_grid_mode(true, cx))),
+                )
+                .child(
+                    if !is_grid {
+                        Button::new("skill-view-list").primary().label("列表")
+                    } else {
+                        Button::new("skill-view-list").label("列表")
+                    }
+                    .on_click(cx.listener(|view, _, _, cx| view.set_skill_grid_mode(false, cx))),
+                )
                 .child(
                     Button::new("search-skills")
                         .primary()
@@ -384,6 +401,122 @@ impl AppView {
             }
             Some(page) if page.rows.is_empty() => {
                 card(cx).child(empty_hint("未找到匹配 Skill", cx))
+            }
+            Some(page) if !is_grid => {
+                let mut list = v_flex()
+                    .id("skills-list")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .gap(px(8.));
+                for (index, row) in page.rows.iter().enumerate() {
+                    let sid_view = row.id.clone();
+                    let sid_edit = row.id.clone();
+                    let sid_export = row.id.clone();
+                    let sid_toggle = row.id.clone();
+                    let sid_del = row.id.clone();
+                    let ver = row.version.unwrap_or(0);
+                    let enabled = row.enabled.unwrap_or(true);
+                    let mut tags = h_flex().gap(px(6.));
+                    for text in &row.tags {
+                        tags = tags.child(tag(text.clone(), cx));
+                    }
+                    list = list.child(
+                        card(cx)
+                            .id(SharedString::from(format!("skill-row-{index}")))
+                            .px(px(16.))
+                            .py(px(12.))
+                            .gap(px(4.))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(cx.theme().secondary))
+                            .on_click(cx.listener(move |view, _, window, cx| {
+                                view.open_skill_viewer(sid_view.clone(), window, cx)
+                            }))
+                            .child(
+                                h_flex()
+                                    .gap(px(8.))
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap(px(2.))
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(row.title.clone()),
+                                            )
+                                            .when(!row.subtitle.is_empty(), |el| {
+                                                el.child(
+                                                    div()
+                                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                                        .text_color(cx.theme().muted_foreground)
+                                                        .truncate()
+                                                        .child(row.subtitle.clone()),
+                                                )
+                                            }),
+                                    )
+                                    .child(
+                                        h_flex()
+                                            .flex_shrink_0()
+                                            .gap(px(6.))
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "edit-skill-r-{index}"
+                                                )))
+                                                .label("编辑")
+                                                .on_click(cx.listener(
+                                                    move |view, _, window, cx| {
+                                                        cx.stop_propagation();
+                                                        view.open_skill_editor(
+                                                            sid_edit.clone(),
+                                                            window,
+                                                            cx,
+                                                        )
+                                                    },
+                                                )),
+                                            )
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "export-skill-r-{index}"
+                                                )))
+                                                .label("导出")
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    view.export_skill(sid_export.clone(), cx)
+                                                })),
+                                            )
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "toggle-skill-r-{index}"
+                                                )))
+                                                .label(if enabled { "停用" } else { "启用" })
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    view.toggle_skill(
+                                                        sid_toggle.clone(),
+                                                        ver,
+                                                        !enabled,
+                                                        cx,
+                                                    )
+                                                })),
+                                            )
+                                            .child(
+                                                Button::new(SharedString::from(format!(
+                                                    "del-skill-r-{index}"
+                                                )))
+                                                .danger()
+                                                .label("删除")
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    view.delete_skill(sid_del.clone(), ver, cx)
+                                                })),
+                                            ),
+                                    ),
+                            )
+                            .when(!row.tags.is_empty(), |el| el.child(tags)),
+                    );
+                }
+                div().flex_1().min_h_0().child(list)
             }
             Some(page) => {
                 let mut list = v_flex()
