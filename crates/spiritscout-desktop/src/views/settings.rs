@@ -543,201 +543,178 @@ impl AppView {
             }
             Some(page) if page.rows.is_empty() => card(cx).child(empty_hint("暂无经验记录", cx)),
             Some(page) if is_exp_grid => {
-                let total = page.rows.len();
-                let visible = self.experience_visible_limit.min(total);
-                let mut list = v_flex()
-                    .id("experience-list")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .gap(px(12.));
+                let rows = page.rows.clone();
                 let cols = 3usize;
-                for (row_idx, chunk) in page.rows[..visible].chunks(cols).enumerate() {
-                    let mut grid_row = h_flex().w_full().gap(px(12.)).items_stretch();
-                    for (col_idx, row) in chunk.iter().enumerate() {
-                        let index = row_idx * cols + col_idx;
-                        let id = row.id.clone();
-                        let row_for_view = row.clone();
-                        grid_row = grid_row.child(
-                            card(cx)
-                                .id(SharedString::from(format!("exp-card-{index}")))
-                                .flex_1()
-                                .min_w_0()
-                                .p(px(16.))
-                                .gap(px(10.))
-                                .cursor_pointer()
-                                .hover(|style| style.bg(cx.theme().secondary))
-                                .on_click(cx.listener(move |view, _, _, cx| {
-                                    view.open_experience_viewer(row_for_view.clone(), cx)
-                                }))
-                                .child(
-                                    v_flex()
+                let row_count = rows.len().div_ceil(cols);
+                let list = uniform_list(
+                    "experience-grid-vlist",
+                    row_count,
+                    cx.processor(move |_view, range: std::ops::Range<usize>, _window, cx| {
+                        let mut out = Vec::with_capacity(range.len());
+                        for row_idx in range {
+                            let start = row_idx * cols;
+                            let end = (start + cols).min(rows.len());
+                            let mut grid_row = h_flex().w_full().pb(px(12.)).gap(px(12.));
+                            for (col_idx, row) in rows[start..end].iter().enumerate() {
+                                let index = start + col_idx;
+                                let id = row.id.clone();
+                                let row_for_view = row.clone();
+                                grid_row = grid_row.child(
+                                    card(cx)
+                                        .id(SharedString::from(format!("exp-card-{index}")))
                                         .flex_1()
                                         .min_w_0()
-                                        .gap(px(6.))
-                                        .child(
-                                            div()
-                                                .font_weight(FontWeight::MEDIUM)
-                                                .child(row.title.clone()),
-                                        )
-                                        .when(!row.subtitle.is_empty(), |el| {
-                                            el.child(
-                                                div()
-                                                    .text_size(px(theme::FONT_SIZE_SUB))
-                                                    .text_color(cx.theme().muted_foreground)
-                                                    .child(row.subtitle.clone()),
-                                            )
-                                        }),
-                                )
-                                .child(
-                                    h_flex()
-                                        .flex_shrink_0()
-                                        .pt(px(8.))
-                                        .border_t_1()
-                                        .border_color(cx.theme().border)
-                                        .justify_between()
+                                        .h(px(148.))
+                                        .p(px(16.))
                                         .gap(px(8.))
+                                        .overflow_hidden()
+                                        .cursor_pointer()
+                                        .hover(|style| style.bg(cx.theme().secondary))
+                                        .on_click(cx.listener(move |view, _, _, cx| {
+                                            view.open_experience_viewer(row_for_view.clone(), cx)
+                                        }))
                                         .child(
-                                            div()
+                                            v_flex()
                                                 .flex_1()
                                                 .min_w_0()
-                                                .truncate()
-                                                .text_size(px(theme::FONT_SIZE_SUB))
-                                                .text_color(cx.theme().muted_foreground)
-                                                .child("点击查看全文"),
+                                                .overflow_hidden()
+                                                .gap(px(6.))
+                                                .child(
+                                                    div()
+                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .truncate()
+                                                        .child(row.title.clone()),
+                                                )
+                                                .when(!row.subtitle.is_empty(), |el| {
+                                                    el.child(
+                                                        div()
+                                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                                            .text_color(cx.theme().muted_foreground)
+                                                            .truncate()
+                                                            .child(row.subtitle.clone()),
+                                                    )
+                                                }),
                                         )
                                         .child(
-                                            Button::new(SharedString::from(format!(
-                                                "del-exp-g-{index}"
-                                            )))
-                                            .label("删除")
-                                            .on_click(cx.listener(move |view, _, _, cx| {
-                                                cx.stop_propagation();
-                                                view.delete_experience(id.clone(), cx)
-                                            })),
+                                            h_flex()
+                                                .flex_shrink_0()
+                                                .pt(px(8.))
+                                                .border_t_1()
+                                                .border_color(cx.theme().border)
+                                                .justify_between()
+                                                .gap(px(8.))
+                                                .child(
+                                                    div()
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .truncate()
+                                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                                        .text_color(cx.theme().muted_foreground)
+                                                        .child("点击查看全文"),
+                                                )
+                                                .child(
+                                                    Button::new(SharedString::from(format!(
+                                                        "del-exp-g-{index}"
+                                                    )))
+                                                    .label("删除")
+                                                    .on_click(cx.listener(move |view, _, _, cx| {
+                                                        cx.stop_propagation();
+                                                        view.delete_experience(id.clone(), cx)
+                                                    })),
+                                                ),
                                         ),
-                                ),
-                        );
-                    }
-                    for _ in chunk.len()..cols {
-                        grid_row = grid_row.child(div().flex_1().min_w_0());
-                    }
-                    list = list.child(grid_row);
-                }
-                if visible < total {
-                    list = list.child(
-                        h_flex()
-                            .w_full()
-                            .py(px(12.))
-                            .justify_center()
-                            .gap(px(10.))
-                            .child(
-                                div()
-                                    .text_size(px(theme::FONT_SIZE_SUB))
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(format!("已显示 {visible} / {total} 条（防卡顿分页）")),
-                            )
-                            .child(
-                                Button::new("exp-load-more-g")
-                                    .label("加载更多 (+60)")
-                                    .on_click(
-                                        cx.listener(|view, _, _, cx| view.load_more_experience(cx)),
-                                    ),
-                            )
-                            .child(Button::new("exp-show-all-g").label("显示全部").on_click(
-                                cx.listener(move |view, _, _, cx| {
-                                    view.show_all_experience(total, cx)
-                                }),
-                            )),
-                    );
-                }
+                                );
+                            }
+                            for _ in (end - start)..cols {
+                                grid_row = grid_row.child(div().flex_1().min_w_0());
+                            }
+                            out.push(grid_row);
+                        }
+                        out
+                    }),
+                )
+                .size_full();
                 div().flex_1().min_h_0().child(list)
             }
             Some(page) => {
-                let total = page.rows.len();
-                let visible = self.experience_visible_limit.min(total);
-                let mut list = v_flex()
-                    .id("experience-list")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .gap(px(8.));
-                for (index, row) in page.rows[..visible].iter().enumerate() {
-                    let id = row.id.clone();
-                    let row_for_view = row.clone();
-                    list = list.child(
-                        card(cx)
-                            .id(SharedString::from(format!("exp-{index}")))
-                            .px(px(16.))
-                            .py(px(12.))
-                            .cursor_pointer()
-                            .hover(|style| style.bg(cx.theme().secondary))
-                            .on_click(cx.listener(move |view, _, _, cx| {
-                                view.open_experience_viewer(row_for_view.clone(), cx)
-                            }))
-                            .child(
-                                h_flex()
-                                    .gap(px(8.))
-                                    .child(
-                                        v_flex()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .gap(px(2.))
-                                            .child(
-                                                div()
-                                                    .font_weight(FontWeight::MEDIUM)
-                                                    .child(row.title.clone()),
-                                            )
-                                            .when(!row.subtitle.is_empty(), |el| {
-                                                el.child(
-                                                    div()
-                                                        .text_size(px(theme::FONT_SIZE_SUB))
-                                                        .text_color(cx.theme().muted_foreground)
-                                                        .truncate()
-                                                        .child(row.subtitle.clone()),
+                let rows = page.rows.clone();
+                let list = uniform_list(
+                    "experience-list-vlist",
+                    rows.len(),
+                    cx.processor(move |_view, range: std::ops::Range<usize>, _window, cx| {
+                        let mut out = Vec::with_capacity(range.len());
+                        for index in range {
+                            let row = &rows[index];
+                            let id = row.id.clone();
+                            let row_for_view = row.clone();
+                            out.push(
+                                div().w_full().pb(px(8.)).child(
+                                    card(cx)
+                                        .id(SharedString::from(format!("exp-{index}")))
+                                        .px(px(16.))
+                                        .py(px(12.))
+                                        .h(px(68.))
+                                        .overflow_hidden()
+                                        .cursor_pointer()
+                                        .hover(|style| style.bg(cx.theme().secondary))
+                                        .on_click(cx.listener(move |view, _, _, cx| {
+                                            view.open_experience_viewer(row_for_view.clone(), cx)
+                                        }))
+                                        .child(
+                                            h_flex()
+                                                .h_full()
+                                                .items_center()
+                                                .gap(px(12.))
+                                                .child(
+                                                    v_flex()
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .gap(px(2.))
+                                                        .child(
+                                                            div()
+                                                                .truncate()
+                                                                .font_weight(FontWeight::MEDIUM)
+                                                                .child(row.title.clone()),
+                                                        )
+                                                        .when(!row.subtitle.is_empty(), |el| {
+                                                            el.child(
+                                                                div()
+                                                                    .text_size(px(
+                                                                        theme::FONT_SIZE_SUB,
+                                                                    ))
+                                                                    .text_color(
+                                                                        cx.theme().muted_foreground,
+                                                                    )
+                                                                    .truncate()
+                                                                    .child(row.subtitle.clone()),
+                                                            )
+                                                        }),
                                                 )
-                                            }),
-                                    )
-                                    .child(
-                                        div().flex_shrink_0().child(
-                                            Button::new(SharedString::from(format!(
-                                                "del-exp-{index}"
-                                            )))
-                                            .label("删除")
-                                            .on_click(cx.listener(move |view, _, _, cx| {
-                                                cx.stop_propagation();
-                                                view.delete_experience(id.clone(), cx)
-                                            })),
+                                                .child(
+                                                    div().flex_shrink_0().child(
+                                                        Button::new(SharedString::from(format!(
+                                                            "del-exp-{index}"
+                                                        )))
+                                                        .label("删除")
+                                                        .on_click(cx.listener(
+                                                            move |view, _, _, cx| {
+                                                                cx.stop_propagation();
+                                                                view.delete_experience(
+                                                                    id.clone(),
+                                                                    cx,
+                                                                )
+                                                            },
+                                                        )),
+                                                    ),
+                                                ),
                                         ),
-                                    ),
-                            ),
-                    );
-                }
-                if visible < total {
-                    list = list.child(
-                        h_flex()
-                            .w_full()
-                            .py(px(12.))
-                            .justify_center()
-                            .gap(px(10.))
-                            .child(
-                                div()
-                                    .text_size(px(theme::FONT_SIZE_SUB))
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(format!("已显示 {visible} / {total} 条（防卡顿分页）")),
-                            )
-                            .child(
-                                Button::new("exp-load-more-l")
-                                    .label("加载更多 (+60)")
-                                    .on_click(
-                                        cx.listener(|view, _, _, cx| view.load_more_experience(cx)),
-                                    ),
-                            )
-                            .child(Button::new("exp-show-all-l").label("显示全部").on_click(
-                                cx.listener(move |view, _, _, cx| {
-                                    view.show_all_experience(total, cx)
-                                }),
-                            )),
-                    );
-                }
+                                ),
+                            );
+                        }
+                        out
+                    }),
+                )
+                .size_full();
                 div().flex_1().min_h_0().child(list)
             }
         };

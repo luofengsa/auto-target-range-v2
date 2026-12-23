@@ -315,59 +315,56 @@ impl AppView {
         list
     }
 
-    pub(crate) fn render_rows(&self, rows: &[Row], id_prefix: &str, cx: &App) -> Stateful<Div> {
-        const MAX_RENDERED_ROWS: usize = 80;
-        let total = rows.len();
-        let shown = total.min(MAX_RENDERED_ROWS);
-        let mut list = v_flex()
-            .id(SharedString::from(format!("rows-{id_prefix}")))
-            .size_full()
-            .overflow_y_scroll()
-            .gap(px(8.));
-        for (index, row) in rows[..shown].iter().enumerate() {
-            let mut tags = h_flex().gap(px(6.));
-            for text in &row.tags {
-                tags = tags.child(tag(text.clone(), cx));
-            }
-            list = list.child(
-                card(cx)
-                    .id(SharedString::from(format!("{id_prefix}-{index}")))
-                    .px(px(16.))
-                    .py(px(12.))
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(row.title.clone()),
-                    )
-                    .when(!row.subtitle.is_empty(), |el| {
-                        el.child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .text_size(px(theme::FONT_SIZE_SUB))
-                                .text_color(cx.theme().muted_foreground)
-                                .child(row.subtitle.clone()),
-                        )
-                    })
-                    .when(!row.tags.is_empty(), |el| el.child(tags)),
-            );
-        }
-        if shown < total {
-            list = list.child(
-                div()
-                    .w_full()
-                    .py(px(10.))
-                    .flex()
-                    .justify_center()
-                    .text_size(px(theme::FONT_SIZE_SUB))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(format!("已显示前 {shown} / {total} 项（防卡顿保护）")),
-            );
-        }
-        list
+    pub(crate) fn render_rows(&self, rows: &[Row], id_prefix: &str, _cx: &App) -> Stateful<Div> {
+        let rows_owned = rows.to_vec();
+        let prefix = id_prefix.to_owned();
+        let id = SharedString::from(format!("rows-{id_prefix}"));
+        let vlist = uniform_list(
+            SharedString::from(format!("vlist-{id_prefix}")),
+            rows_owned.len(),
+            move |range: std::ops::Range<usize>, _window, cx| {
+                let mut out = Vec::with_capacity(range.len());
+                for index in range {
+                    let row = &rows_owned[index];
+                    let mut tags = h_flex().gap(px(6.));
+                    for text in row.tags.iter().take(4) {
+                        tags = tags.child(tag(text.clone(), cx));
+                    }
+                    out.push(
+                        div().w_full().pb(px(8.)).child(
+                            card(cx)
+                                .id(SharedString::from(format!("{prefix}-{index}")))
+                                .px(px(16.))
+                                .py(px(12.))
+                                .h(px(76.))
+                                .overflow_hidden()
+                                .gap(px(4.))
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child(row.title.clone()),
+                                )
+                                .when(!row.subtitle.is_empty(), |el| {
+                                    el.child(
+                                        div()
+                                            .min_w_0()
+                                            .truncate()
+                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(row.subtitle.clone()),
+                                    )
+                                })
+                                .when(!row.tags.is_empty(), |el| el.child(tags)),
+                        ),
+                    );
+                }
+                out
+            },
+        )
+        .size_full();
+        div().id(id).size_full().overflow_hidden().child(vlist)
     }
 
     pub(crate) fn render_resource_page(&self, section: Section, cx: &mut Context<Self>) -> Div {

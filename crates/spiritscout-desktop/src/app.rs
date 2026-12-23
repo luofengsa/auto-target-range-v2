@@ -181,13 +181,9 @@ pub struct AppView {
     pub skill_preview_mode: bool,
     /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
     pub skill_grid_mode: bool,
-    /// Skill 列表当前渲染条数上限（避免一次挂载 298 张卡片造成滚动卡顿）。
-    pub skill_visible_limit: usize,
     pub skill_editor: Entity<TextareaState>,
     /// 经验列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
     pub experience_grid_mode: bool,
-    /// 经验列表当前渲染条数上限（避免一次挂载 586 张卡片造成滚动卡顿）。
-    pub experience_visible_limit: usize,
     /// 正在全文浏览的经验条目。
     pub viewing_experience: Option<Row>,
     pub rename_input: Entity<InputState>,
@@ -447,10 +443,8 @@ impl AppView {
             editing_skill: None,
             skill_preview_mode: false,
             skill_grid_mode: true,
-            skill_visible_limit: 60,
             skill_editor,
             experience_grid_mode: false,
-            experience_visible_limit: 60,
             viewing_experience: None,
             rename_input,
             session_model_input,
@@ -1659,28 +1653,8 @@ impl AppView {
         cx.notify();
     }
 
-    pub fn load_more_skills(&mut self, cx: &mut Context<Self>) {
-        self.skill_visible_limit += 60;
-        cx.notify();
-    }
-
-    pub fn show_all_skills(&mut self, total: usize, cx: &mut Context<Self>) {
-        self.skill_visible_limit = total.max(60);
-        cx.notify();
-    }
-
     pub fn set_experience_grid_mode(&mut self, grid: bool, cx: &mut Context<Self>) {
         self.experience_grid_mode = grid;
-        cx.notify();
-    }
-
-    pub fn load_more_experience(&mut self, cx: &mut Context<Self>) {
-        self.experience_visible_limit += 60;
-        cx.notify();
-    }
-
-    pub fn show_all_experience(&mut self, total: usize, cx: &mut Context<Self>) {
-        self.experience_visible_limit = total.max(60);
         cx.notify();
     }
 
