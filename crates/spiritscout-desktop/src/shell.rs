@@ -273,7 +273,7 @@ pub fn sidebar<V: 'static>(
         }
     }
     let mut sidebar_bg = rgba_hex(palette.sidebar);
-    sidebar_bg.a = if dark { 0.45 } else { 0.35 };
+    sidebar_bg.a = if dark { 0.32 } else { 0.22 };
     v_flex()
         .flex_shrink_0()
         .w(px(SIDEBAR_WIDTH))

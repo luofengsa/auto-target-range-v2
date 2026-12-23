@@ -439,7 +439,17 @@ impl AppView {
                                     cx.listener(|view, _, _, cx| view.apply_experience_merge(cx)),
                                 ),
                         )
-                    }),
+                    })
+                    .when(
+                        !self.merge_candidates_ids.is_empty() || self.merge_preview_token.is_some(),
+                        |el| {
+                            el.child(Button::new("exp-merge-exit").label("退出候选").on_click(
+                                cx.listener(|view, _, _, cx| {
+                                    view.clear_experience_merge_candidates(cx)
+                                }),
+                            ))
+                        },
+                    ),
             );
         let top_bar = card(cx)
             .flex_shrink_0()
@@ -533,13 +543,15 @@ impl AppView {
             }
             Some(page) if page.rows.is_empty() => card(cx).child(empty_hint("暂无经验记录", cx)),
             Some(page) if is_exp_grid => {
+                let total = page.rows.len();
+                let visible = self.experience_visible_limit.min(total);
                 let mut list = v_flex()
                     .id("experience-list")
                     .size_full()
                     .overflow_y_scroll()
                     .gap(px(12.));
                 let cols = 3usize;
-                for (row_idx, chunk) in page.rows.chunks(cols).enumerate() {
+                for (row_idx, chunk) in page.rows[..visible].chunks(cols).enumerate() {
                     let mut grid_row = h_flex().w_full().gap(px(12.)).items_stretch();
                     for (col_idx, row) in chunk.iter().enumerate() {
                         let index = row_idx * cols + col_idx;
@@ -611,15 +623,44 @@ impl AppView {
                     }
                     list = list.child(grid_row);
                 }
+                if visible < total {
+                    list = list.child(
+                        h_flex()
+                            .w_full()
+                            .py(px(12.))
+                            .justify_center()
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(format!("已显示 {visible} / {total} 条（防卡顿分页）")),
+                            )
+                            .child(
+                                Button::new("exp-load-more-g")
+                                    .label("加载更多 (+60)")
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.load_more_experience(cx)),
+                                    ),
+                            )
+                            .child(Button::new("exp-show-all-g").label("显示全部").on_click(
+                                cx.listener(move |view, _, _, cx| {
+                                    view.show_all_experience(total, cx)
+                                }),
+                            )),
+                    );
+                }
                 div().flex_1().min_h_0().child(list)
             }
             Some(page) => {
+                let total = page.rows.len();
+                let visible = self.experience_visible_limit.min(total);
                 let mut list = v_flex()
                     .id("experience-list")
                     .size_full()
                     .overflow_y_scroll()
                     .gap(px(8.));
-                for (index, row) in page.rows.iter().enumerate() {
+                for (index, row) in page.rows[..visible].iter().enumerate() {
                     let id = row.id.clone();
                     let row_for_view = row.clone();
                     list = list.child(
@@ -668,6 +709,33 @@ impl AppView {
                                         ),
                                     ),
                             ),
+                    );
+                }
+                if visible < total {
+                    list = list.child(
+                        h_flex()
+                            .w_full()
+                            .py(px(12.))
+                            .justify_center()
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(format!("已显示 {visible} / {total} 条（防卡顿分页）")),
+                            )
+                            .child(
+                                Button::new("exp-load-more-l")
+                                    .label("加载更多 (+60)")
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.load_more_experience(cx)),
+                                    ),
+                            )
+                            .child(Button::new("exp-show-all-l").label("显示全部").on_click(
+                                cx.listener(move |view, _, _, cx| {
+                                    view.show_all_experience(total, cx)
+                                }),
+                            )),
                     );
                 }
                 div().flex_1().min_h_0().child(list)

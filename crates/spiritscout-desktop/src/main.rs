@@ -124,6 +124,7 @@ fn main() {
                 ..TitleBar::window_options()
             };
             gpui_kit::open_window(options, cx, move |window, cx| {
+                window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
                 window.activate_window();
                 window.set_window_title("灵枢 · SpiritScout");
                 // 默认浅色；`--dark` 启动为深色，与 Kotlin 端主题切换一致

@@ -403,12 +403,14 @@ impl AppView {
                 card(cx).child(empty_hint("未找到匹配 Skill", cx))
             }
             Some(page) if !is_grid => {
+                let total = page.rows.len();
+                let visible = self.skill_visible_limit.min(total);
                 let mut list = v_flex()
                     .id("skills-list")
                     .size_full()
                     .overflow_y_scroll()
                     .gap(px(8.));
-                for (index, row) in page.rows.iter().enumerate() {
+                for (index, row) in page.rows[..visible].iter().enumerate() {
                     let sid_view = row.id.clone();
                     let sid_edit = row.id.clone();
                     let sid_export = row.id.clone();
@@ -516,16 +518,43 @@ impl AppView {
                             .when(!row.tags.is_empty(), |el| el.child(tags)),
                     );
                 }
+                if visible < total {
+                    list = list.child(
+                        h_flex()
+                            .w_full()
+                            .py(px(12.))
+                            .justify_center()
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(format!("已显示 {visible} / {total} 项（防卡顿分页）")),
+                            )
+                            .child(
+                                Button::new("skill-load-more-l")
+                                    .label("加载更多 (+60)")
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.load_more_skills(cx)),
+                                    ),
+                            )
+                            .child(Button::new("skill-show-all-l").label("显示全部").on_click(
+                                cx.listener(move |view, _, _, cx| view.show_all_skills(total, cx)),
+                            )),
+                    );
+                }
                 div().flex_1().min_h_0().child(list)
             }
             Some(page) => {
+                let total = page.rows.len();
+                let visible = self.skill_visible_limit.min(total);
                 let mut list = v_flex()
                     .id("skills-list")
                     .size_full()
                     .overflow_y_scroll()
                     .gap(px(12.));
                 let cols = 3usize;
-                for (row_idx, chunk) in page.rows.chunks(cols).enumerate() {
+                for (row_idx, chunk) in page.rows[..visible].chunks(cols).enumerate() {
                     let mut grid_row = h_flex().w_full().gap(px(12.)).items_stretch();
                     for (col_idx, row) in chunk.iter().enumerate() {
                         let index = row_idx * cols + col_idx;
@@ -646,6 +675,31 @@ impl AppView {
                         grid_row = grid_row.child(div().flex_1().min_w_0());
                     }
                     list = list.child(grid_row);
+                }
+                if visible < total {
+                    list = list.child(
+                        h_flex()
+                            .w_full()
+                            .py(px(12.))
+                            .justify_center()
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(format!("已显示 {visible} / {total} 项（防卡顿分页）")),
+                            )
+                            .child(
+                                Button::new("skill-load-more-g")
+                                    .label("加载更多 (+60)")
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.load_more_skills(cx)),
+                                    ),
+                            )
+                            .child(Button::new("skill-show-all-g").label("显示全部").on_click(
+                                cx.listener(move |view, _, _, cx| view.show_all_skills(total, cx)),
+                            )),
+                    );
                 }
                 div().flex_1().min_h_0().child(list)
             }

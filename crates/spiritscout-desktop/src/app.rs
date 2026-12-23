@@ -181,9 +181,13 @@ pub struct AppView {
     pub skill_preview_mode: bool,
     /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
     pub skill_grid_mode: bool,
+    /// Skill 列表当前渲染条数上限（避免一次挂载 298 张卡片造成滚动卡顿）。
+    pub skill_visible_limit: usize,
     pub skill_editor: Entity<TextareaState>,
     /// 经验列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
     pub experience_grid_mode: bool,
+    /// 经验列表当前渲染条数上限（避免一次挂载 586 张卡片造成滚动卡顿）。
+    pub experience_visible_limit: usize,
     /// 正在全文浏览的经验条目。
     pub viewing_experience: Option<Row>,
     pub rename_input: Entity<InputState>,
@@ -443,8 +447,10 @@ impl AppView {
             editing_skill: None,
             skill_preview_mode: false,
             skill_grid_mode: true,
+            skill_visible_limit: 60,
             skill_editor,
             experience_grid_mode: false,
+            experience_visible_limit: 60,
             viewing_experience: None,
             rename_input,
             session_model_input,
@@ -654,19 +660,27 @@ impl AppView {
                     .await;
                 let alive = this
                     .update(cx, |view, cx| {
+                        let mut changed = view.status.online != online;
                         view.status.online = online;
                         if let Some(value) = resources.as_ref() {
-                            view.status.cpu_percent = number(value, &["system", "cpu_percent"]);
-                            view.status.memory_percent =
-                                number(value, &["system", "memory_percent"]);
+                            let next_cpu = number(value, &["system", "cpu_percent"]);
+                            let next_mem = number(value, &["system", "memory_percent"]);
+                            if (view.status.cpu_percent - next_cpu).abs() >= 0.5
+                                || (view.status.memory_percent - next_mem).abs() >= 0.5
+                            {
+                                changed = true;
+                            }
+                            view.status.cpu_percent = next_cpu;
+                            view.status.memory_percent = next_mem;
                         }
                         match view.section {
                             Section::Settings => {
                                 if let Some(value) = resources.as_ref() {
                                     let mut out = Vec::new();
                                     pages::flatten(value, "", &mut out);
-                                    if !out.is_empty() {
+                                    if !out.is_empty() && view.metrics != out {
                                         view.metrics = out;
+                                        changed = true;
                                     }
                                 }
                             }
@@ -678,7 +692,9 @@ impl AppView {
                             }
                             _ => {}
                         }
-                        cx.notify();
+                        if changed {
+                            cx.notify();
+                        }
                     })
                     .is_ok();
                 if !alive {
@@ -1643,8 +1659,36 @@ impl AppView {
         cx.notify();
     }
 
+    pub fn load_more_skills(&mut self, cx: &mut Context<Self>) {
+        self.skill_visible_limit += 60;
+        cx.notify();
+    }
+
+    pub fn show_all_skills(&mut self, total: usize, cx: &mut Context<Self>) {
+        self.skill_visible_limit = total.max(60);
+        cx.notify();
+    }
+
     pub fn set_experience_grid_mode(&mut self, grid: bool, cx: &mut Context<Self>) {
         self.experience_grid_mode = grid;
+        cx.notify();
+    }
+
+    pub fn load_more_experience(&mut self, cx: &mut Context<Self>) {
+        self.experience_visible_limit += 60;
+        cx.notify();
+    }
+
+    pub fn show_all_experience(&mut self, total: usize, cx: &mut Context<Self>) {
+        self.experience_visible_limit = total.max(60);
+        cx.notify();
+    }
+
+    pub fn clear_experience_merge_candidates(&mut self, cx: &mut Context<Self>) {
+        self.merge_candidates_ids.clear();
+        self.merge_preview_token = None;
+        self.merge_preview_text = None;
+        self.set_toast("已退出相似候选模式", cx);
         cx.notify();
     }
 
@@ -2749,14 +2793,30 @@ impl AppView {
                             .get("token")
                             .and_then(Value::as_str)
                             .map(str::to_owned);
-                        view.merge_preview_text = Some(
-                            serde_json::to_string_pretty(&value)
-                                .unwrap_or_else(|_| value.to_string())
-                                .chars()
-                                .take(800)
-                                .collect::<String>()
-                                .into(),
-                        );
+                        let mut lines: Vec<String> = Vec::new();
+                        if let Some(records) = value.get("records").and_then(Value::as_array) {
+                            lines.push(format!("待合并 {} 条记录：", records.len()));
+                            for (i, rec) in records.iter().enumerate() {
+                                let id =
+                                    rec.get("insight_id").and_then(Value::as_str).unwrap_or("—");
+                                let text = rec
+                                    .get("insight")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .trim();
+                                lines.push(format!("{}. [{}] {}", i + 1, id, text));
+                            }
+                        }
+                        if let Some(merged) = value.get("merged_insight").and_then(Value::as_str) {
+                            lines.push(String::new());
+                            lines.push(format!("合并后内容：\n{}", merged.trim()));
+                        }
+                        let summary = if lines.is_empty() {
+                            "已生成合并预览，可点击「确认合并」执行。".to_owned()
+                        } else {
+                            lines.join("\n")
+                        };
+                        view.merge_preview_text = Some(summary.into());
                         view.set_toast("已生成合并预览", cx);
                     }
                     Err(err) => view.set_toast(format!("预览失败：{err}"), cx),

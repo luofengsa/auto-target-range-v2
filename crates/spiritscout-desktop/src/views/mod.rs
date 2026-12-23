@@ -192,7 +192,7 @@ impl AppView {
             .overflow_hidden()
             .bg(theme
                 .background
-                .opacity(if self.dark { 0.68 } else { 0.55 }))
+                .opacity(if self.dark { 0.50 } else { 0.42 }))
             .text_color(theme.foreground)
             .when(self.section != Section::Workspace, |el| {
                 let actions = self.header_actions(cx);
