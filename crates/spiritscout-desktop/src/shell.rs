@@ -33,7 +33,8 @@ pub struct SidebarStatus {
     pub memory_percent: f32,
 }
 
-/// 状态卡里的文案，与 Kotlin 版一致。
+/// 状态卡里的文案，与 Kotlin 版一致（仅单测校验历史文案）。
+#[cfg(test)]
 pub fn status_line(status: &SidebarStatus) -> String {
     format!(
         "CPU {:.0}% · 内存 {:.0}%",
@@ -74,6 +75,12 @@ fn nav_row(section: Section, active: bool, badge: Option<String>, cx: &App) -> S
         .py(px(9.))
         .rounded(px(NAV_RADIUS))
         .bg(bg)
+        .border_1()
+        .border_color(if active {
+            theme.border
+        } else {
+            theme.transparent
+        })
         .text_color(fg)
         .cursor_pointer()
         .when(!active, |el| el.hover(|style| style.bg(theme.secondary)))
@@ -81,6 +88,7 @@ fn nav_row(section: Section, active: bool, badge: Option<String>, cx: &App) -> S
         .child(
             div()
                 .flex_1()
+                .min_w_0()
                 .truncate()
                 .when(active, |el| el.font_weight(FontWeight::SEMIBOLD))
                 .child(section.title()),
@@ -88,6 +96,7 @@ fn nav_row(section: Section, active: bool, badge: Option<String>, cx: &App) -> S
         .when_some(badge, |el, text| {
             el.child(
                 div()
+                    .flex_shrink_0()
                     .px(px(7.))
                     .py(px(2.))
                     .rounded_full()
@@ -149,6 +158,42 @@ fn brand(online: bool, cx: &App) -> Div {
         }))
 }
 
+fn status_meter(label: &'static str, percent: f32, fill: gpui_kit::Hsla, cx: &App) -> Div {
+    let theme = cx.theme();
+    let clamped = percent.clamp(0.0, 100.0);
+    let ratio = clamped / 100.0;
+    v_flex()
+        .w_full()
+        .gap(px(4.))
+        .child(
+            h_flex()
+                .justify_between()
+                .text_size(px(theme::FONT_SIZE_SUB))
+                .child(div().text_color(theme.muted_foreground).child(label))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(theme.foreground)
+                        .child(format!("{clamped:.1}%")),
+                ),
+        )
+        .child(
+            div()
+                .w_full()
+                .h(px(4.))
+                .rounded_full()
+                .overflow_hidden()
+                .bg(theme.secondary)
+                .child(
+                    div()
+                        .h_full()
+                        .w(gpui_kit::relative(ratio))
+                        .rounded_full()
+                        .bg(fill),
+                ),
+        )
+}
+
 fn status_card(status: &SidebarStatus, cx: &App) -> Div {
     let theme = cx.theme();
     let tone = if status.online {
@@ -156,37 +201,48 @@ fn status_card(status: &SidebarStatus, cx: &App) -> Div {
     } else {
         theme.danger
     };
+    let mem_tone = if status.memory_percent >= 85.0 {
+        theme.danger
+    } else if status.memory_percent >= 70.0 {
+        theme.warning
+    } else {
+        theme.success
+    };
     v_flex()
+        .flex_shrink_0()
         .w_full()
         .mt(px(10.))
         .p(px(12.))
-        .gap(px(7.))
-        .rounded(px(theme::RADIUS_MEDIUM))
+        .gap(px(8.))
+        .rounded(px(theme::RADIUS_LARGE))
         .bg(theme.muted)
         .border_1()
         .border_color(theme.border)
         .child(
             h_flex()
+                .justify_between()
                 .gap(px(8.))
                 .text_size(px(theme::FONT_SIZE_SUB))
-                .text_color(theme.muted_foreground)
                 .child(
-                    Icon::new(if status.online {
-                        IconName::CircleCheck
-                    } else {
-                        IconName::CloudOff
-                    })
-                    .size(px(16.))
-                    .text_color(tone),
+                    h_flex()
+                        .gap(px(6.))
+                        .text_color(theme.foreground)
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(
+                            Icon::new(if status.online {
+                                IconName::CircleCheck
+                            } else {
+                                IconName::CloudOff
+                            })
+                            .size(px(15.))
+                            .text_color(tone),
+                        )
+                        .child(online_label(status.online)),
                 )
-                .child(online_label(status.online)),
+                .child(div().size(px(7.)).rounded_full().bg(tone)),
         )
-        .child(
-            div()
-                .text_size(px(theme::FONT_SIZE_SUB))
-                .text_color(theme.muted_foreground)
-                .child(status_line(status)),
-        )
+        .child(status_meter("CPU", status.cpu_percent, theme.primary, cx))
+        .child(status_meter("内存", status.memory_percent, mem_tone, cx))
 }
 
 /// 渲染侧栏。`on_select` 在点击导航行时调用。
@@ -250,6 +306,7 @@ pub fn page_header(section: Section, actions: impl IntoElement, cx: &App) -> Div
             v_flex()
                 .flex_1()
                 .min_w_0()
+                .gap(px(4.))
                 .child(
                     div()
                         .text_size(px(24.))
@@ -257,6 +314,7 @@ pub fn page_header(section: Section, actions: impl IntoElement, cx: &App) -> Div
                         .truncate()
                         .child(section.title()),
                 )
+                .child(div().w(px(24.)).h(px(2.)).rounded_full().bg(theme.primary))
                 .child(
                     div()
                         .text_size(px(theme::FONT_SIZE))

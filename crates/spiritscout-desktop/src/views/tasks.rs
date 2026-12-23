@@ -413,12 +413,13 @@ impl AppView {
         let theme = cx.theme();
         let active_tasks = self.sessions.iter().filter(|s| !s.is_terminal()).count();
         let total_tasks = self.sessions.len();
-        let kpi = |label: &'static str, value: String, tone: Hsla, hint: String| {
+        let kpi = |label: &'static str, value: String, tone: Hsla, accent: Hsla, hint: String| {
             card(cx)
                 .flex_1()
                 .min_w_0()
                 .p(px(16.))
-                .gap(px(6.))
+                .gap(px(8.))
+                .child(div().w(px(24.)).h(px(3.)).rounded_full().bg(accent))
                 .child(
                     div()
                         .text_size(px(theme::FONT_SIZE_SUB))
@@ -428,7 +429,7 @@ impl AppView {
                 )
                 .child(
                     div()
-                        .text_size(px(24.))
+                        .text_size(px(26.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(tone)
                         .truncate()
@@ -452,6 +453,13 @@ impl AppView {
         } else {
             theme.danger
         };
+        let mem_accent = if self.status.memory_percent >= 85.0 {
+            theme.danger
+        } else if self.status.memory_percent >= 70.0 {
+            theme.warning
+        } else {
+            theme.success
+        };
         let kpi_row = h_flex()
             .flex_shrink_0()
             .w_full()
@@ -460,23 +468,27 @@ impl AppView {
                 "控制台状态",
                 online_text.to_owned(),
                 online_tone,
+                online_tone,
                 "内嵌后端实时探活".to_owned(),
             ))
             .child(kpi(
                 "系统 CPU 使用率",
                 format!("{:.1}%", self.status.cpu_percent),
                 theme.foreground,
+                theme.primary,
                 "周期自动采样".to_owned(),
             ))
             .child(kpi(
                 "系统内存使用率",
                 format!("{:.1}%", self.status.memory_percent),
                 theme.foreground,
+                mem_accent,
                 "周期自动采样".to_owned(),
             ))
             .child(kpi(
                 "任务概览",
                 format!("{active_tasks} / {total_tasks}"),
+                theme.foreground,
                 theme.primary,
                 "运行中 / 总任务数".to_owned(),
             ));
