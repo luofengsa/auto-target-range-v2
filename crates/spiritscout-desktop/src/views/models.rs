@@ -17,7 +17,7 @@ use crate::app::AppView;
 use crate::nav::Section;
 use crate::theme;
 
-use super::common::{card, empty_hint, tag};
+use super::common::{card, empty_hint, section_title, tag};
 
 impl AppView {
     pub(crate) fn render_models_page(&self, cx: &mut Context<Self>) -> Div {
@@ -272,9 +272,12 @@ impl AppView {
                 .size_full()
                 .overflow_y_scroll()
                 .gap(px(12.))
+                .child(section_title("供应商配置", cx))
                 .child(provider_bar)
                 .when(!self.providers.is_empty(), |el| el.child(providers_section))
+                .child(section_title("会话命名链", cx))
                 .child(naming_bar)
+                .child(section_title("已注册模型", cx))
                 .child(model_bar)
                 .child(models_list),
         )

@@ -8,15 +8,25 @@ use gpui_kit::*;
 
 use crate::theme;
 
-/// SaltUI `Card`：subBackground + hairline 描边 + medium 圆角。
+/// SaltUI `Card`：subBackground + hairline 描边 + large 圆角，全站统一容器风格。
 pub(crate) fn card(cx: &App) -> Div {
     let theme = cx.theme();
     v_flex()
         .w_full()
-        .rounded(px(theme::RADIUS_MEDIUM))
+        .rounded(px(theme::RADIUS_LARGE))
         .bg(theme.muted)
         .border_1()
         .border_color(theme.border)
+}
+
+pub(crate) fn section_title(text: &'static str, cx: &App) -> Div {
+    div()
+        .px(px(2.))
+        .pt(px(4.))
+        .text_size(px(theme::FONT_SIZE_SUB))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.theme().muted_foreground)
+        .child(text)
 }
 
 pub(crate) fn center_message(title: &str, detail: SharedString, cx: &App) -> Div {
@@ -43,7 +53,13 @@ pub(crate) fn center_message(title: &str, detail: SharedString, cx: &App) -> Div
 
 pub(crate) fn empty_hint(text: &str, cx: &App) -> Div {
     div()
-        .p(px(24.))
+        .w_full()
+        .px(px(24.))
+        .py(px(36.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(theme::FONT_SIZE))
         .text_color(cx.theme().muted_foreground)
         .child(text.to_owned())
 }
@@ -51,10 +67,12 @@ pub(crate) fn empty_hint(text: &str, cx: &App) -> Div {
 pub(crate) fn tag(text: String, cx: &App) -> Div {
     let theme = cx.theme();
     div()
-        .px(px(7.))
+        .flex_shrink_0()
+        .px(px(8.))
         .py(px(2.))
         .rounded_full()
         .text_size(px(theme::FONT_SIZE_SUB))
+        .font_weight(FontWeight::MEDIUM)
         .bg(theme.accent)
         .text_color(theme.primary)
         .child(text)

@@ -84,7 +84,7 @@ impl AssetSource for CombinedAssets {
     }
 }
 
-actions!(spiritscout, [Quit]);
+actions!(spiritscout, [Quit, CloseModal, RefreshPage]);
 
 pub const VERSION: &str = env!("SPIRITSCOUT_VERSION");
 
@@ -95,7 +95,12 @@ fn main() {
         .run(move |cx| {
             gpui_kit::init(cx);
 
-            cx.bind_keys([KeyBinding::new("alt-f4", Quit, None)]);
+            cx.bind_keys([
+                KeyBinding::new("alt-f4", Quit, None),
+                KeyBinding::new("escape", CloseModal, None),
+                KeyBinding::new("f5", RefreshPage, None),
+                KeyBinding::new("ctrl-r", RefreshPage, None),
+            ]);
             cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
             // 关闭最后一个窗口即退出；进程退出时 Job Object 回收后端进程树。
             cx.on_window_closed(|cx, _window_id| {

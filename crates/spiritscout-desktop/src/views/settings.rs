@@ -19,7 +19,7 @@ use crate::nav::Section;
 use crate::shell;
 use crate::theme;
 
-use super::common::{card, empty_hint, tag};
+use super::common::{card, empty_hint, section_title, tag};
 
 impl AppView {
     pub(crate) fn render_projects_page(&self, cx: &mut Context<Self>) -> Div {
@@ -226,6 +226,7 @@ impl AppView {
             .items_center()
             .justify_center()
             .bg(shell::rgba_hex("#00000055"))
+            .on_click(cx.listener(|view, _, _, cx| view.close_experience_viewer(cx)))
             .child(
                 v_flex()
                     .w(relative(0.86))
@@ -239,6 +240,7 @@ impl AppView {
                     .border_1()
                     .border_color(theme.border)
                     .text_color(theme.foreground)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         h_flex()
                             .flex_shrink_0()
@@ -643,11 +645,14 @@ impl AppView {
             .size_full()
             .overflow_y_scroll()
             .gap(px(12.))
+            .child(section_title("外观与版本", cx))
             .child(appearance_card)
             .child(version_card)
+            .child(section_title("连接与运维", cx))
             .child(backend_card)
             .child(storage_card)
             .child(api_console_card)
+            .child(section_title("系统资源监控", cx))
             .child(self.render_metrics_card(cx))
     }
 }

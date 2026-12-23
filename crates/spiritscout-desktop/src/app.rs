@@ -358,6 +358,36 @@ impl AppView {
                 this.load_skills(cx);
             }
         });
+        let password_submit = cx.subscribe_in(&password, window, |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) && matches!(this.phase, Phase::Login)
+            {
+                this.login(cx);
+            }
+        });
+        let exp_submit =
+            cx.subscribe_in(&experience_search_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.search_experience(cx);
+                }
+            });
+        let traffic_q_submit =
+            cx.subscribe_in(&traffic_query_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_session_traffic(cx);
+                }
+            });
+        let traffic_s_submit =
+            cx.subscribe_in(&traffic_session_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_session_traffic(cx);
+                }
+            });
+        let asset_p_submit =
+            cx.subscribe_in(&asset_project_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_asset_campaigns(cx);
+                }
+            });
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -459,7 +489,15 @@ impl AppView {
             username,
             password,
             login_error: None,
-            _subscriptions: vec![submit, skill_submit],
+            _subscriptions: vec![
+                submit,
+                skill_submit,
+                password_submit,
+                exp_submit,
+                traffic_q_submit,
+                traffic_s_submit,
+                asset_p_submit,
+            ],
         };
         view.dark = std::env::args().any(|arg| arg == "--dark");
         let external = std::env::var("SPIRITSCOUT_BACKEND_URL")
@@ -1663,6 +1701,17 @@ impl AppView {
     pub fn close_experience_viewer(&mut self, cx: &mut Context<Self>) {
         self.viewing_experience = None;
         cx.notify();
+    }
+
+    pub fn close_active_modal(&mut self, cx: &mut Context<Self>) {
+        if self.viewing_experience.take().is_some()
+            || self.editing_skill.take().is_some()
+            || self.editing_mcp.take().is_some()
+            || std::mem::take(&mut self.show_new_task)
+        {
+            self.new_task_error = None;
+            cx.notify();
+        }
     }
 
     pub fn save_skill_editor(&mut self, cx: &mut Context<Self>) {

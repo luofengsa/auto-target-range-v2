@@ -42,6 +42,7 @@ impl AppView {
             .items_center()
             .justify_center()
             .bg(shell::rgba_hex("#00000055"))
+            .on_click(cx.listener(|view, _, _, cx| view.close_mcp_editor(cx)))
             .child(
                 v_flex()
                     .w(relative(0.88))
@@ -55,6 +56,7 @@ impl AppView {
                     .border_1()
                     .border_color(theme.border)
                     .text_color(theme.foreground)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         h_flex()
                             .flex_shrink_0()
@@ -279,6 +281,7 @@ impl AppView {
             .items_center()
             .justify_center()
             .bg(shell::rgba_hex("#00000055"))
+            .on_click(cx.listener(|view, _, _, cx| view.close_skill_editor(cx)))
             .child(
                 v_flex()
                     .w(relative(0.9))
@@ -292,6 +295,7 @@ impl AppView {
                     .border_1()
                     .border_color(theme.border)
                     .text_color(theme.foreground)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         h_flex()
                             .flex_shrink_0()

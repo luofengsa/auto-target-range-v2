@@ -63,6 +63,7 @@ impl AppView {
             .items_center()
             .justify_center()
             .bg(shell::rgba_hex("#00000055"))
+            .on_click(cx.listener(|view, _, _, cx| view.close_new_task(cx)))
             .child(
                 v_flex()
                     .w(px(620.))
@@ -73,6 +74,7 @@ impl AppView {
                     .border_1()
                     .border_color(theme.border)
                     .text_color(theme.foreground)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         h_flex()
                             .items_start()
@@ -405,6 +407,84 @@ impl AppView {
             );
         }
         grid
+    }
+
+    pub(crate) fn render_dashboard_page(&self, cx: &mut Context<Self>) -> Div {
+        let theme = cx.theme();
+        let active_tasks = self.sessions.iter().filter(|s| !s.is_terminal()).count();
+        let total_tasks = self.sessions.len();
+        let kpi = |label: &'static str, value: String, tone: Hsla, hint: String| {
+            card(cx)
+                .flex_1()
+                .min_w_0()
+                .p(px(16.))
+                .gap(px(6.))
+                .child(
+                    div()
+                        .text_size(px(theme::FONT_SIZE_SUB))
+                        .text_color(theme.muted_foreground)
+                        .truncate()
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .text_size(px(24.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tone)
+                        .truncate()
+                        .child(value),
+                )
+                .child(
+                    div()
+                        .text_size(px(theme::FONT_SIZE_SUB))
+                        .text_color(theme.muted_foreground)
+                        .truncate()
+                        .child(hint),
+                )
+        };
+        let online_text = if self.status.online {
+            "在线"
+        } else {
+            "离线"
+        };
+        let online_tone = if self.status.online {
+            theme.success
+        } else {
+            theme.danger
+        };
+        let kpi_row = h_flex()
+            .flex_shrink_0()
+            .w_full()
+            .gap(px(12.))
+            .child(kpi(
+                "控制台状态",
+                online_text.to_owned(),
+                online_tone,
+                "内嵌后端实时探活".to_owned(),
+            ))
+            .child(kpi(
+                "系统 CPU 使用率",
+                format!("{:.1}%", self.status.cpu_percent),
+                theme.foreground,
+                "周期自动采样".to_owned(),
+            ))
+            .child(kpi(
+                "系统内存使用率",
+                format!("{:.1}%", self.status.memory_percent),
+                theme.foreground,
+                "周期自动采样".to_owned(),
+            ))
+            .child(kpi(
+                "任务概览",
+                format!("{active_tasks} / {total_tasks}"),
+                theme.primary,
+                "运行中 / 总任务数".to_owned(),
+            ));
+        v_flex()
+            .size_full()
+            .gap(px(12.))
+            .child(kpi_row)
+            .child(div().flex_1().min_h_0().child(self.render_metrics(cx)))
     }
 
     pub(crate) fn render_metrics(&self, cx: &mut Context<Self>) -> Div {

@@ -80,28 +80,63 @@ impl AppView {
 
     pub fn render_login(&self, cx: &mut Context<Self>) -> Div {
         let connector = self.render_remote_connector(cx);
+        let theme = cx.theme();
         v_flex()
             .size_full()
             .items_center()
             .justify_center()
             .gap(px(16.))
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
+            .bg(theme.background)
+            .text_color(theme.foreground)
             .child(
                 card(cx)
-                    .w(px(420.))
-                    .p(px(24.))
-                    .gap(px(12.))
+                    .w(px(440.))
+                    .p(px(28.))
+                    .gap(px(14.))
                     .child(
-                        div()
-                            .text_size(px(24.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("需要管理员登录"),
+                        h_flex()
+                            .items_center()
+                            .gap(px(12.))
+                            .child(
+                                div()
+                                    .size(px(40.))
+                                    .rounded(px(10.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .bg(theme.primary)
+                                    .text_color(theme.primary_foreground)
+                                    .child(
+                                        gpui_kit::component::Icon::new(IconName::Radar)
+                                            .size(px(22.)),
+                                    ),
+                            )
+                            .child(
+                                v_flex()
+                                    .gap(px(2.))
+                                    .child(
+                                        div()
+                                            .text_size(px(20.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child("灵枢 · SpiritScout"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                            .text_color(theme.muted_foreground)
+                                            .child("请输入管理员凭据以登录工作台"),
+                                    ),
+                            ),
                     )
                     .child(Input::new(&self.username))
                     .child(Input::new(&self.password))
                     .when_some(self.login_error.clone(), |el, err| {
-                        el.child(div().text_color(cx.theme().danger).child(err))
+                        el.child(
+                            div()
+                                .text_size(px(theme::FONT_SIZE_SUB))
+                                .text_color(cx.theme().danger)
+                                .child(err),
+                        )
                     })
                     .child(
                         Button::new("login")
@@ -159,7 +194,7 @@ impl AppView {
             Section::BrowserAccounts => self.render_browser_accounts_page(cx),
             Section::Traffic => self.render_traffic_page(cx),
             Section::Workspace => self.render_workspace(cx),
-            Section::Dashboard => self.render_metrics(cx),
+            Section::Dashboard => self.render_dashboard_page(cx),
             Section::Settings => div().size_full().child(self.render_settings_page(cx)),
         }
     }
@@ -239,6 +274,14 @@ impl Render for AppView {
             .size_full()
             .overflow_hidden()
             .bg(cx.theme().background)
+            .on_action(cx.listener(|view, _: &crate::CloseModal, _, cx| {
+                view.close_active_modal(cx);
+            }))
+            .on_action(cx.listener(|view, _: &crate::RefreshPage, _, cx| {
+                if matches!(view.phase, Phase::Ready) {
+                    view.refresh(cx);
+                }
+            }))
             .child(self.render_title_bar(cx))
             .child(div().flex_1().min_h_0().overflow_hidden().child(content))
             .when(is_ready && self.show_new_task, |el| {
