@@ -32,10 +32,10 @@ use crate::theme;
 use common::{card, center_message};
 
 impl AppView {
-    /// 统一融合的原生自定义标题栏：左侧简洁品牌文字 + 右侧原生窗口控制按钮。
+    /// 统一融合的原生自定义标题栏：通透云母材质 + 简洁品牌文字 + 右侧原生窗口控制按钮。
     fn render_title_bar(&self, cx: &App) -> impl IntoElement {
         let theme = cx.theme();
-        TitleBar::new().bg(theme.background).child(
+        TitleBar::new().bg(theme.background.opacity(0.65)).child(
             div()
                 .text_size(px(12.))
                 .font_weight(FontWeight::MEDIUM)
@@ -206,7 +206,7 @@ impl AppView {
             .h_full()
             .min_w_0()
             .overflow_hidden()
-            .bg(theme.background)
+            .bg(theme.background.opacity(0.84))
             .text_color(theme.foreground)
             .when(self.section != Section::Workspace, |el| {
                 let actions = self.header_actions(cx);
@@ -273,7 +273,7 @@ impl Render for AppView {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(cx.theme().background)
+            .bg(cx.theme().background.opacity(0.72))
             .on_action(cx.listener(|view, _: &crate::CloseModal, _, cx| {
                 view.close_active_modal(cx);
             }))

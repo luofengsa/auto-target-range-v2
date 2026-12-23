@@ -390,114 +390,129 @@ impl AppView {
                     .id("skills-list")
                     .size_full()
                     .overflow_y_scroll()
-                    .gap(px(8.));
-                for (index, row) in page.rows.iter().enumerate() {
-                    let sid_view = row.id.clone();
-                    let sid_edit = row.id.clone();
-                    let sid_export = row.id.clone();
-                    let sid_toggle = row.id.clone();
-                    let sid_del = row.id.clone();
-                    let ver = row.version.unwrap_or(0);
-                    let enabled = row.enabled.unwrap_or(true);
-                    let mut tags = h_flex().gap(px(6.));
-                    for text in &row.tags {
-                        tags = tags.child(tag(text.clone(), cx));
-                    }
-                    list = list.child(
-                        card(cx)
-                            .id(SharedString::from(format!("skill-{index}")))
-                            .px(px(16.))
-                            .py(px(12.))
-                            .gap(px(4.))
-                            .cursor_pointer()
-                            .hover(|style| style.bg(cx.theme().secondary))
-                            .on_click(cx.listener(move |view, _, window, cx| {
-                                view.open_skill_viewer(sid_view.clone(), window, cx)
-                            }))
-                            .child(
-                                h_flex()
-                                    .gap(px(8.))
-                                    .child(
-                                        v_flex()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .gap(px(2.))
-                                            .child(
+                    .gap(px(12.));
+                let cols = 3usize;
+                for (row_idx, chunk) in page.rows.chunks(cols).enumerate() {
+                    let mut grid_row = h_flex().w_full().gap(px(12.)).items_stretch();
+                    for (col_idx, row) in chunk.iter().enumerate() {
+                        let index = row_idx * cols + col_idx;
+                        let sid_view = row.id.clone();
+                        let sid_edit = row.id.clone();
+                        let sid_export = row.id.clone();
+                        let sid_toggle = row.id.clone();
+                        let sid_del = row.id.clone();
+                        let ver = row.version.unwrap_or(0);
+                        let enabled = row.enabled.unwrap_or(true);
+                        let mut tags = h_flex().flex_wrap().gap(px(6.));
+                        for text in &row.tags {
+                            tags = tags.child(tag(text.clone(), cx));
+                        }
+                        grid_row = grid_row.child(
+                            card(cx)
+                                .id(SharedString::from(format!("skill-{index}")))
+                                .flex_1()
+                                .min_w_0()
+                                .p(px(16.))
+                                .gap(px(10.))
+                                .cursor_pointer()
+                                .hover(|style| style.bg(cx.theme().secondary))
+                                .on_click(cx.listener(move |view, _, window, cx| {
+                                    view.open_skill_viewer(sid_view.clone(), window, cx)
+                                }))
+                                .child(
+                                    v_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .gap(px(6.))
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .text_size(px(15.))
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .child(row.title.clone()),
+                                        )
+                                        .when(!row.subtitle.is_empty(), |el| {
+                                            el.child(
                                                 div()
-                                                    .truncate()
-                                                    .font_weight(FontWeight::MEDIUM)
-                                                    .child(row.title.clone()),
+                                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                                    .text_color(cx.theme().muted_foreground)
+                                                    .child(row.subtitle.clone()),
                                             )
-                                            .when(!row.subtitle.is_empty(), |el| {
-                                                el.child(
-                                                    div()
-                                                        .text_size(px(theme::FONT_SIZE_SUB))
-                                                        .text_color(cx.theme().muted_foreground)
-                                                        .truncate()
-                                                        .child(row.subtitle.clone()),
+                                        })
+                                        .when(!row.tags.is_empty(), |el| el.child(tags)),
+                                )
+                                .child(
+                                    h_flex()
+                                        .flex_shrink_0()
+                                        .pt(px(10.))
+                                        .border_t_1()
+                                        .border_color(cx.theme().border)
+                                        .justify_between()
+                                        .gap(px(6.))
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "toggle-skill-{index}"
+                                            )))
+                                            .label(if enabled { "停用" } else { "启用" })
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                cx.stop_propagation();
+                                                view.toggle_skill(
+                                                    sid_toggle.clone(),
+                                                    ver,
+                                                    !enabled,
+                                                    cx,
                                                 )
-                                            }),
-                                    )
-                                    .child(
-                                        h_flex()
-                                            .flex_shrink_0()
-                                            .gap(px(6.))
-                                            .child(
-                                                Button::new(SharedString::from(format!(
-                                                    "edit-skill-{index}"
-                                                )))
-                                                .label("编辑")
-                                                .on_click(cx.listener(
-                                                    move |view, _, window, cx| {
+                                            })),
+                                        )
+                                        .child(
+                                            h_flex()
+                                                .flex_shrink_0()
+                                                .gap(px(6.))
+                                                .child(
+                                                    Button::new(SharedString::from(format!(
+                                                        "edit-skill-{index}"
+                                                    )))
+                                                    .label("编辑")
+                                                    .on_click(cx.listener(
+                                                        move |view, _, window, cx| {
+                                                            cx.stop_propagation();
+                                                            view.open_skill_editor(
+                                                                sid_edit.clone(),
+                                                                window,
+                                                                cx,
+                                                            )
+                                                        },
+                                                    )),
+                                                )
+                                                .child(
+                                                    Button::new(SharedString::from(format!(
+                                                        "export-skill-{index}"
+                                                    )))
+                                                    .label("导出")
+                                                    .on_click(cx.listener(move |view, _, _, cx| {
                                                         cx.stop_propagation();
-                                                        view.open_skill_editor(
-                                                            sid_edit.clone(),
-                                                            window,
-                                                            cx,
-                                                        )
-                                                    },
-                                                )),
-                                            )
-                                            .child(
-                                                Button::new(SharedString::from(format!(
-                                                    "export-skill-{index}"
-                                                )))
-                                                .label("导出")
-                                                .on_click(cx.listener(move |view, _, _, cx| {
-                                                    cx.stop_propagation();
-                                                    view.export_skill(sid_export.clone(), cx)
-                                                })),
-                                            )
-                                            .child(
-                                                Button::new(SharedString::from(format!(
-                                                    "toggle-skill-{index}"
-                                                )))
-                                                .label(if enabled { "停用" } else { "启用" })
-                                                .on_click(cx.listener(move |view, _, _, cx| {
-                                                    cx.stop_propagation();
-                                                    view.toggle_skill(
-                                                        sid_toggle.clone(),
-                                                        ver,
-                                                        !enabled,
-                                                        cx,
-                                                    )
-                                                })),
-                                            )
-                                            .child(
-                                                Button::new(SharedString::from(format!(
-                                                    "del-skill-{index}"
-                                                )))
-                                                .danger()
-                                                .label("删除")
-                                                .on_click(cx.listener(move |view, _, _, cx| {
-                                                    cx.stop_propagation();
-                                                    view.delete_skill(sid_del.clone(), ver, cx)
-                                                })),
-                                            ),
-                                    ),
-                            )
-                            .when(!row.tags.is_empty(), |el| el.child(tags)),
-                    );
+                                                        view.export_skill(sid_export.clone(), cx)
+                                                    })),
+                                                )
+                                                .child(
+                                                    Button::new(SharedString::from(format!(
+                                                        "del-skill-{index}"
+                                                    )))
+                                                    .danger()
+                                                    .label("删除")
+                                                    .on_click(cx.listener(move |view, _, _, cx| {
+                                                        cx.stop_propagation();
+                                                        view.delete_skill(sid_del.clone(), ver, cx)
+                                                    })),
+                                                ),
+                                        ),
+                                ),
+                        );
+                    }
+                    for _ in chunk.len()..cols {
+                        grid_row = grid_row.child(div().flex_1().min_w_0());
+                    }
+                    list = list.child(grid_row);
                 }
                 div().flex_1().min_h_0().child(list)
             }

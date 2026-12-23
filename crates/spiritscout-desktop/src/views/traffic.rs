@@ -17,7 +17,7 @@ use crate::app::AppView;
 use crate::nav::Section;
 use crate::theme;
 
-use super::common::{card, empty_hint, tag};
+use super::common::{card, empty_hint, section_title, tag};
 
 impl AppView {
     pub(crate) fn render_traffic_page(&self, cx: &mut Context<Self>) -> Div {
@@ -141,8 +141,10 @@ impl AppView {
         v_flex()
             .size_full()
             .gap(px(12.))
+            .child(section_title("会话流量筛选", cx))
             .child(filter_bar)
             .when_some(hint, |el, h| el.child(h))
+            .child(section_title("流量记录与详情", cx))
             .child(body)
     }
 }

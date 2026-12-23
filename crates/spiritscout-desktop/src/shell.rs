@@ -278,13 +278,17 @@ pub fn sidebar<V: 'static>(
             list = list.child(row);
         }
     }
+    let mut sidebar_bg = rgba_hex(palette.sidebar);
+    sidebar_bg.a = if dark { 0.78 } else { 0.76 };
     v_flex()
         .flex_shrink_0()
         .w(px(SIDEBAR_WIDTH))
         .h_full()
         .overflow_hidden()
         .p(px(SIDEBAR_PADDING))
-        .bg(rgba_hex(palette.sidebar))
+        .bg(sidebar_bg)
+        .border_r_1()
+        .border_color(cx.theme().border)
         .child(brand(status.online, cx))
         .child(div().h(px(18.)))
         .child(list)

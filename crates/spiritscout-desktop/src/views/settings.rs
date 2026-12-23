@@ -331,6 +331,81 @@ impl AppView {
     }
 
     pub(crate) fn render_experience_page(&self, cx: &mut Context<Self>) -> Div {
+        let exp_count = self
+            .pages
+            .get(&Section::Experience)
+            .map_or(0, |p| p.rows.len());
+        let candidate_count = self.merge_candidates_ids.len();
+        let has_preview = self.merge_preview_token.is_some();
+        let stats_row = h_flex()
+            .flex_shrink_0()
+            .w_full()
+            .gap(px(12.))
+            .child(
+                card(cx)
+                    .flex_1()
+                    .min_w_0()
+                    .px(px(16.))
+                    .py(px(12.))
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(theme::FONT_SIZE_SUB))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("当前显示经验"),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(22.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("{exp_count} 条")),
+                    ),
+            )
+            .child(
+                card(cx)
+                    .flex_1()
+                    .min_w_0()
+                    .px(px(16.))
+                    .py(px(12.))
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(theme::FONT_SIZE_SUB))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("相似合并候选"),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(22.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(if candidate_count >= 2 {
+                                cx.theme().primary
+                            } else {
+                                cx.theme().foreground
+                            })
+                            .child(format!("{candidate_count} 组")),
+                    ),
+            )
+            .child(
+                card(cx)
+                    .flex_1()
+                    .min_w_0()
+                    .px(px(16.))
+                    .py(px(12.))
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(theme::FONT_SIZE_SUB))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("合并预览状态"),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(22.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(if has_preview { "待确认" } else { "空闲" }),
+                    ),
+            );
         let top_bar = card(cx)
             .p(px(12.))
             .gap(px(8.))
@@ -482,7 +557,12 @@ impl AppView {
                 div().flex_1().min_h_0().child(list)
             }
         };
-        v_flex().size_full().gap(px(12.)).child(top_bar).child(body)
+        v_flex()
+            .size_full()
+            .gap(px(12.))
+            .child(stats_row)
+            .child(top_bar)
+            .child(body)
     }
 
     pub(crate) fn render_settings_page(&self, cx: &mut Context<Self>) -> Stateful<Div> {

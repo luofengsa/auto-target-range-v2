@@ -17,7 +17,7 @@ use crate::app::AppView;
 use crate::nav::Section;
 use crate::theme;
 
-use super::common::{card, empty_hint};
+use super::common::{card, empty_hint, section_title};
 
 impl AppView {
     pub(crate) fn render_proxies_page(&self, cx: &mut Context<Self>) -> Div {
@@ -69,8 +69,11 @@ impl AppView {
         v_flex()
             .size_full()
             .gap(px(12.))
+            .child(section_title("订阅与测速", cx))
             .child(bar)
+            .child(section_title("手动导入节点", cx))
             .child(import_bar)
+            .child(section_title("代理节点列表", cx))
             .child(body)
     }
 
@@ -242,7 +245,9 @@ impl AppView {
         v_flex()
             .size_full()
             .gap(px(12.))
+            .child(section_title("新增或更新账号", cx))
             .child(create_bar)
+            .child(section_title("已绑定账号", cx))
             .child(body)
     }
 }
