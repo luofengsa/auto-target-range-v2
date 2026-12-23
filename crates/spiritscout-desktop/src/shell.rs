@@ -148,7 +148,7 @@ fn brand(online: bool, cx: &App) -> Div {
                     div()
                         .text_size(px(theme::FONT_SIZE_SUB))
                         .text_color(theme.muted_foreground)
-                        .child("SpiritScout"),
+                        .child(format!("SpiritScout · v{}", crate::VERSION)),
                 ),
         )
         .child(div().size(px(8.)).rounded_full().bg(if online {

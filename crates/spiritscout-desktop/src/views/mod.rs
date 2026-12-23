@@ -32,21 +32,12 @@ use crate::theme;
 use common::{card, center_message};
 
 impl AppView {
-    /// 透明悬浮的原生自定义标题栏：无分割线、零底色，直接融合在云母侧栏与主区之上。
-    fn render_title_bar(&self, cx: &App) -> impl IntoElement {
-        let theme = cx.theme();
+    /// 透明悬浮的原生自定义标题栏：零重复文字、无分割线、零底色，仅保留拖拽区与右上角窗口按钮。
+    fn render_title_bar(&self, _cx: &App) -> impl IntoElement {
         div().absolute().top_0().left_0().right_0().child(
             TitleBar::new()
                 .bg(gpui_kit::transparent_black())
-                .border_b_0()
-                .child(
-                    div()
-                        .pl(px(6.))
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.muted_foreground)
-                        .child(format!("灵枢 · SpiritScout v{}", crate::VERSION)),
-                ),
+                .border_b_0(),
         )
     }
 
