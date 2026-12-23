@@ -442,6 +442,7 @@ impl AppView {
                     }),
             );
         let top_bar = card(cx)
+            .flex_shrink_0()
             .px(px(14.))
             .py(px(10.))
             .gap(px(8.))
@@ -478,11 +479,47 @@ impl AppView {
                     ),
             )
             .when_some(self.merge_preview_text.clone(), |el, text| {
+                let theme = cx.theme();
                 el.child(
-                    div()
-                        .text_size(px(theme::FONT_SIZE_SUB))
-                        .text_color(cx.theme().muted_foreground)
-                        .child(text),
+                    v_flex()
+                        .w_full()
+                        .gap(px(6.))
+                        .p(px(10.))
+                        .rounded(px(theme::RADIUS_MEDIUM))
+                        .bg(theme.background)
+                        .border_1()
+                        .border_color(theme.border)
+                        .child(
+                            h_flex()
+                                .flex_shrink_0()
+                                .justify_between()
+                                .items_center()
+                                .gap(px(8.))
+                                .child(
+                                    div()
+                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(theme.foreground)
+                                        .child("合并预览（可上下滚动）"),
+                                )
+                                .child(
+                                    Button::new("exp-merge-dismiss").label("关闭预览").on_click(
+                                        cx.listener(|view, _, _, cx| {
+                                            view.dismiss_experience_merge_preview(cx)
+                                        }),
+                                    ),
+                                ),
+                        )
+                        .child(
+                            v_flex()
+                                .id("exp-merge-preview-scroll")
+                                .w_full()
+                                .max_h(px(180.))
+                                .overflow_y_scroll()
+                                .text_size(px(theme::FONT_SIZE_SUB))
+                                .text_color(theme.muted_foreground)
+                                .child(text),
+                        ),
                 )
             });
         let body = match self.pages.get(&Section::Experience) {

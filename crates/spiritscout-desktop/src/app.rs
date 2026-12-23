@@ -1719,6 +1719,12 @@ impl AppView {
         cx.notify();
     }
 
+    pub fn dismiss_experience_merge_preview(&mut self, cx: &mut Context<Self>) {
+        self.merge_preview_token = None;
+        self.merge_preview_text = None;
+        cx.notify();
+    }
+
     pub fn close_active_modal(&mut self, cx: &mut Context<Self>) {
         if self.viewing_experience.take().is_some()
             || self.editing_skill.take().is_some()
