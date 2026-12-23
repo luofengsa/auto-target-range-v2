@@ -17,7 +17,7 @@ use crate::app::AppView;
 use crate::nav::Section;
 use crate::theme;
 
-use super::common::{card, empty_hint, tag};
+use super::common::{card, empty_hint, section_title, tag};
 
 impl AppView {
     pub(crate) fn render_models_page(&self, cx: &mut Context<Self>) -> Div {
@@ -272,9 +272,12 @@ impl AppView {
                 .size_full()
                 .overflow_y_scroll()
                 .gap(px(12.))
+                .child(section_title("供应商配置", cx))
                 .child(provider_bar)
                 .when(!self.providers.is_empty(), |el| el.child(providers_section))
+                .child(section_title("会话命名链", cx))
                 .child(naming_bar)
+                .child(section_title("已注册模型", cx))
                 .child(model_bar)
                 .child(models_list),
         )
@@ -307,59 +310,99 @@ impl AppView {
                     .id("agents-list")
                     .size_full()
                     .overflow_y_scroll()
-                    .gap(px(8.));
-                for (index, row) in page.rows.iter().enumerate() {
-                    let key_assign = row.id.clone();
-                    let key_clear = row.id.clone();
-                    let assigned = self
-                        .agent_assignments
-                        .get(&row.id)
-                        .cloned()
-                        .unwrap_or_default();
-                    let mut tags = h_flex().gap(px(6.));
-                    if !assigned.is_empty() {
-                        tags = tags.child(tag(format!("已指派: {assigned}"), cx));
-                    }
-                    for text in &row.tags {
-                        tags = tags.child(tag(text.clone(), cx));
-                    }
-                    list =
-                        list.child(
+                    .gap(px(12.));
+                let cols = 3usize;
+                for (row_idx, chunk) in page.rows.chunks(cols).enumerate() {
+                    let mut grid_row = h_flex().w_full().gap(px(12.)).items_stretch();
+                    for (col_idx, row) in chunk.iter().enumerate() {
+                        let index = row_idx * cols + col_idx;
+                        let key_assign = row.id.clone();
+                        let key_clear = row.id.clone();
+                        let assigned = self
+                            .agent_assignments
+                            .get(&row.id)
+                            .cloned()
+                            .unwrap_or_default();
+                        let mut tags = h_flex().flex_wrap().gap(px(6.));
+                        if !assigned.is_empty() {
+                            tags = tags.child(tag(format!("已指派: {assigned}"), cx));
+                        }
+                        for text in &row.tags {
+                            tags = tags.child(tag(text.clone(), cx));
+                        }
+                        grid_row = grid_row.child(
                             card(cx)
                                 .id(SharedString::from(format!("agent-{index}")))
-                                .px(px(16.))
-                                .py(px(12.))
-                                .gap(px(6.))
+                                .flex_1()
+                                .min_w_0()
+                                .p(px(16.))
+                                .gap(px(10.))
                                 .child(
-                                    h_flex()
-                                        .gap(px(8.))
+                                    v_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .gap(px(6.))
                                         .child(
-                                            v_flex()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .gap(px(2.))
+                                            h_flex()
+                                                .items_center()
+                                                .justify_between()
+                                                .gap(px(8.))
                                                 .child(
                                                     div()
+                                                        .flex_1()
+                                                        .min_w_0()
                                                         .truncate()
-                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .text_size(px(15.))
+                                                        .font_weight(FontWeight::SEMIBOLD)
                                                         .child(row.title.clone()),
                                                 )
-                                                .when(!row.subtitle.is_empty(), |el| {
-                                                    el.child(
-                                                        div()
-                                                            .text_size(px(theme::FONT_SIZE_SUB))
-                                                            .text_color(cx.theme().muted_foreground)
-                                                            .truncate()
-                                                            .child(row.subtitle.clone()),
-                                                    )
-                                                }),
+                                                .child(
+                                                    div()
+                                                        .flex_shrink_0()
+                                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                                        .text_color(cx.theme().muted_foreground)
+                                                        .child(row.id.clone()),
+                                                ),
+                                        )
+                                        .when(!row.subtitle.is_empty(), |el| {
+                                            el.child(
+                                                div()
+                                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                                    .text_color(cx.theme().muted_foreground)
+                                                    .child(row.subtitle.clone()),
+                                            )
+                                        })
+                                        .when(!assigned.is_empty() || !row.tags.is_empty(), |el| {
+                                            el.child(tags)
+                                        }),
+                                )
+                                .child(
+                                    h_flex()
+                                        .flex_shrink_0()
+                                        .pt(px(10.))
+                                        .border_t_1()
+                                        .border_color(cx.theme().border)
+                                        .justify_end()
+                                        .gap(px(8.))
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "clear-agent-{index}"
+                                            )))
+                                            .label("清除")
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.assign_agent_model(
+                                                    key_clear.clone(),
+                                                    String::new(),
+                                                    cx,
+                                                );
+                                            })),
                                         )
                                         .child(
                                             Button::new(SharedString::from(format!(
                                                 "assign-agent-{index}"
                                             )))
                                             .primary()
-                                            .label("指派")
+                                            .label("指派模型")
                                             .on_click(cx.listener(move |view, _, _, cx| {
                                                 let model = view
                                                     .agent_model_input
@@ -373,25 +416,15 @@ impl AppView {
                                                     cx,
                                                 );
                                             })),
-                                        )
-                                        .child(
-                                            Button::new(SharedString::from(format!(
-                                                "clear-agent-{index}"
-                                            )))
-                                            .label("清除")
-                                            .on_click(cx.listener(move |view, _, _, cx| {
-                                                view.assign_agent_model(
-                                                    key_clear.clone(),
-                                                    String::new(),
-                                                    cx,
-                                                );
-                                            })),
                                         ),
-                                )
-                                .when(!assigned.is_empty() || !row.tags.is_empty(), |el| {
-                                    el.child(tags)
-                                }),
+                                ),
                         );
+                    }
+                    // 末尾不足 3 列时补透明占位，保持等宽网格对齐
+                    for _ in chunk.len()..cols {
+                        grid_row = grid_row.child(div().flex_1().min_w_0());
+                    }
+                    list = list.child(grid_row);
                 }
                 div().flex_1().min_h_0().child(list)
             }

@@ -17,7 +17,7 @@ use crate::app::AppView;
 use crate::nav::Section;
 use crate::theme;
 
-use super::common::{card, empty_hint, tag};
+use super::common::{card, empty_hint, section_title, tag};
 
 impl AppView {
     pub(crate) fn render_assets_page(&self, cx: &mut Context<Self>) -> Div {
@@ -160,9 +160,11 @@ impl AppView {
         v_flex()
             .size_full()
             .gap(px(12.))
+            .child(section_title("收集任务检索与创建", cx))
             .child(top_bar)
             .when(!self.asset_campaigns.is_empty(), |el| {
-                el.child(campaigns_section)
+                el.child(section_title("项目收集任务", cx))
+                    .child(campaigns_section)
             })
             .when(self.asset_campaigns.is_empty(), |el| {
                 el.child(card(cx).child(empty_hint(
@@ -178,6 +180,7 @@ impl AppView {
                         .child(detail),
                 )
             })
+            .child(section_title("资产列表", cx))
             .child(assets_body)
     }
 
@@ -204,6 +207,12 @@ impl AppView {
             .flex_1()
             .min_h_0()
             .child(self.render_resource_page(Section::Intelligence, cx));
-        v_flex().size_full().gap(px(12.)).child(bar).child(body)
+        v_flex()
+            .size_full()
+            .gap(px(12.))
+            .child(section_title("Provider 凭据配置", cx))
+            .child(bar)
+            .child(section_title("已接入 Provider", cx))
+            .child(body)
     }
 }

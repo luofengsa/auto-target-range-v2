@@ -32,33 +32,12 @@ use crate::theme;
 use common::{card, center_message};
 
 impl AppView {
-    /// 统一融合的原生自定义标题栏：左侧品牌标识 + 右侧原生窗口控制按钮。
-    fn render_title_bar(&self, cx: &App) -> impl IntoElement {
-        let theme = cx.theme();
-        TitleBar::new().child(
-            h_flex()
-                .items_center()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .size(px(18.))
-                        .rounded(px(5.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(theme.accent)
-                        .text_color(theme.primary)
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BOLD)
-                        .child("灵"),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.foreground)
-                        .child(format!("灵枢 · SpiritScout v{}", crate::VERSION)),
-                ),
+    /// 透明悬浮的原生自定义标题栏：零重复文字、无分割线、零底色，仅保留拖拽区与右上角窗口按钮。
+    fn render_title_bar(&self, _cx: &App) -> impl IntoElement {
+        div().absolute().top_0().left_0().right_0().child(
+            TitleBar::new()
+                .bg(gpui_kit::transparent_black())
+                .border_b_0(),
         )
     }
 
@@ -98,28 +77,50 @@ impl AppView {
 
     pub fn render_login(&self, cx: &mut Context<Self>) -> Div {
         let connector = self.render_remote_connector(cx);
+        let theme = cx.theme();
         v_flex()
             .size_full()
             .items_center()
             .justify_center()
             .gap(px(16.))
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
+            .bg(theme.background)
+            .text_color(theme.foreground)
             .child(
                 card(cx)
-                    .w(px(420.))
-                    .p(px(24.))
-                    .gap(px(12.))
+                    .w(px(440.))
+                    .p(px(28.))
+                    .gap(px(14.))
                     .child(
-                        div()
-                            .text_size(px(24.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("需要管理员登录"),
+                        h_flex()
+                            .items_center()
+                            .gap(px(12.))
+                            .child(img(crate::BRAND_ICON_PATH).size(px(40.)).flex_shrink_0())
+                            .child(
+                                v_flex()
+                                    .gap(px(2.))
+                                    .child(
+                                        div()
+                                            .text_size(px(20.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child("灵枢 · SpiritScout"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                            .text_color(theme.muted_foreground)
+                                            .child("请输入管理员凭据以登录工作台"),
+                                    ),
+                            ),
                     )
                     .child(Input::new(&self.username))
                     .child(Input::new(&self.password))
                     .when_some(self.login_error.clone(), |el, err| {
-                        el.child(div().text_color(cx.theme().danger).child(err))
+                        el.child(
+                            div()
+                                .text_size(px(theme::FONT_SIZE_SUB))
+                                .text_color(cx.theme().danger)
+                                .child(err),
+                        )
                     })
                     .child(
                         Button::new("login")
@@ -177,7 +178,7 @@ impl AppView {
             Section::BrowserAccounts => self.render_browser_accounts_page(cx),
             Section::Traffic => self.render_traffic_page(cx),
             Section::Workspace => self.render_workspace(cx),
-            Section::Dashboard => self.render_metrics(cx),
+            Section::Dashboard => self.render_dashboard_page(cx),
             Section::Settings => div().size_full().child(self.render_settings_page(cx)),
         }
     }
@@ -189,7 +190,9 @@ impl AppView {
             .h_full()
             .min_w_0()
             .overflow_hidden()
-            .bg(theme.background)
+            .bg(theme
+                .background
+                .opacity(if self.dark { 0.50 } else { 0.42 }))
             .text_color(theme.foreground)
             .when(self.section != Section::Workspace, |el| {
                 let actions = self.header_actions(cx);
@@ -240,15 +243,6 @@ impl AppView {
             .overflow_hidden()
             .child(sidebar)
             .child(main)
-            .when(self.show_new_task, |el| {
-                el.child(self.render_new_task_modal(cx))
-            })
-            .when(self.editing_skill.is_some(), |el| {
-                el.child(self.render_skill_editor_modal(cx))
-            })
-            .when(self.editing_mcp.is_some(), |el| {
-                el.child(self.render_mcp_editor_modal(cx))
-            })
     }
 }
 
@@ -260,11 +254,33 @@ impl Render for AppView {
             Phase::Login => self.render_login(cx),
             Phase::Ready => self.render_ready(cx),
         };
+        let is_ready = matches!(self.phase, Phase::Ready);
         v_flex()
+            .relative()
             .size_full()
             .overflow_hidden()
-            .bg(cx.theme().background)
-            .child(self.render_title_bar(cx))
+            .bg(gpui_kit::transparent_black())
+            .on_action(cx.listener(|view, _: &crate::CloseModal, _, cx| {
+                view.close_active_modal(cx);
+            }))
+            .on_action(cx.listener(|view, _: &crate::RefreshPage, _, cx| {
+                if matches!(view.phase, Phase::Ready) {
+                    view.refresh(cx);
+                }
+            }))
             .child(div().flex_1().min_h_0().overflow_hidden().child(content))
+            .child(self.render_title_bar(cx))
+            .when(is_ready && self.show_new_task, |el| {
+                el.child(self.render_new_task_modal(cx))
+            })
+            .when(is_ready && self.editing_skill.is_some(), |el| {
+                el.child(self.render_skill_editor_modal(cx))
+            })
+            .when(is_ready && self.editing_mcp.is_some(), |el| {
+                el.child(self.render_mcp_editor_modal(cx))
+            })
+            .when(is_ready && self.viewing_experience.is_some(), |el| {
+                el.child(self.render_experience_viewer_modal(cx))
+            })
     }
 }

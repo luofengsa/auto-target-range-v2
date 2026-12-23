@@ -48,7 +48,7 @@ pub enum Phase {
 pub struct PageState {
     pub loading: bool,
     pub error: Option<SharedString>,
-    pub rows: Vec<Row>,
+    pub rows: Rc<Vec<Row>>,
 }
 
 /// 任务工作区标签页（接口与 Kotlin `AppController.kt` 一一对应）。
@@ -177,7 +177,15 @@ pub struct AppView {
     pub skill_query: Entity<InputState>,
     /// 正在编辑的 Skill：`(skill_id, expected_version, file_path)`。
     pub editing_skill: Option<(String, i64, String)>,
+    /// Skill 弹窗是否处于只读全文浏览模式（`false` 为编辑模式）。
+    pub skill_preview_mode: bool,
+    /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
+    pub skill_grid_mode: bool,
     pub skill_editor: Entity<TextareaState>,
+    /// 经验列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
+    pub experience_grid_mode: bool,
+    /// 正在全文浏览的经验条目。
+    pub viewing_experience: Option<Row>,
     pub rename_input: Entity<InputState>,
     pub session_model_input: Entity<InputState>,
     pub asset_project_input: Entity<InputState>,
@@ -354,6 +362,36 @@ impl AppView {
                 this.load_skills(cx);
             }
         });
+        let password_submit = cx.subscribe_in(&password, window, |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) && matches!(this.phase, Phase::Login)
+            {
+                this.login(cx);
+            }
+        });
+        let exp_submit =
+            cx.subscribe_in(&experience_search_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.search_experience(cx);
+                }
+            });
+        let traffic_q_submit =
+            cx.subscribe_in(&traffic_query_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_session_traffic(cx);
+                }
+            });
+        let traffic_s_submit =
+            cx.subscribe_in(&traffic_session_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_session_traffic(cx);
+                }
+            });
+        let asset_p_submit =
+            cx.subscribe_in(&asset_project_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_asset_campaigns(cx);
+                }
+            });
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -403,7 +441,11 @@ impl AppView {
             agent_model_input,
             skill_query,
             editing_skill: None,
+            skill_preview_mode: false,
+            skill_grid_mode: true,
             skill_editor,
+            experience_grid_mode: false,
+            viewing_experience: None,
             rename_input,
             session_model_input,
             asset_project_input,
@@ -453,7 +495,15 @@ impl AppView {
             username,
             password,
             login_error: None,
-            _subscriptions: vec![submit, skill_submit],
+            _subscriptions: vec![
+                submit,
+                skill_submit,
+                password_submit,
+                exp_submit,
+                traffic_q_submit,
+                traffic_s_submit,
+                asset_p_submit,
+            ],
         };
         view.dark = std::env::args().any(|arg| arg == "--dark");
         let external = std::env::var("SPIRITSCOUT_BACKEND_URL")
@@ -604,16 +654,41 @@ impl AppView {
                     .await;
                 let alive = this
                     .update(cx, |view, cx| {
+                        let mut changed = view.status.online != online;
                         view.status.online = online;
-                        if let Some(value) = resources {
-                            view.status.cpu_percent = number(&value, &["system", "cpu_percent"]);
-                            view.status.memory_percent =
-                                number(&value, &["system", "memory_percent"]);
+                        if let Some(value) = resources.as_ref() {
+                            let next_cpu = number(value, &["system", "cpu_percent"]);
+                            let next_mem = number(value, &["system", "memory_percent"]);
+                            if (view.status.cpu_percent - next_cpu).abs() >= 0.5
+                                || (view.status.memory_percent - next_mem).abs() >= 0.5
+                            {
+                                changed = true;
+                            }
+                            view.status.cpu_percent = next_cpu;
+                            view.status.memory_percent = next_mem;
                         }
-                        if view.section == Section::Workspace {
-                            view.load_workspace_detail(cx);
+                        match view.section {
+                            Section::Settings => {
+                                if let Some(value) = resources.as_ref() {
+                                    let mut out = Vec::new();
+                                    pages::flatten(value, "", &mut out);
+                                    if !out.is_empty() && view.metrics != out {
+                                        view.metrics = out;
+                                        changed = true;
+                                    }
+                                }
+                            }
+                            Section::Dashboard => {
+                                view.load_metrics(&["/api/dashboard", "/api/system/resources"], cx);
+                            }
+                            Section::Workspace => {
+                                view.load_workspace_detail(cx);
+                            }
+                            _ => {}
                         }
-                        cx.notify();
+                        if changed {
+                            cx.notify();
+                        }
                     })
                     .is_ok();
                 if !alive {
@@ -697,7 +772,7 @@ impl AppView {
                 page.loading = false;
                 match result {
                     Ok(items) => {
-                        page.rows = pages::rows_from_slice(&items);
+                        page.rows = Rc::new(pages::rows_from_slice(&items));
                         page.error = None;
                     }
                     Err(ApiError::Unauthorized) => view.phase = Phase::Login,
@@ -1550,9 +1625,51 @@ impl AppView {
         .detach();
     }
 
+    pub fn open_skill_viewer(
+        &mut self,
+        skill_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_skill_modal(skill_id, true, window, cx);
+    }
+
     pub fn open_skill_editor(
         &mut self,
         skill_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_skill_modal(skill_id, false, window, cx);
+    }
+
+    pub fn toggle_skill_preview_mode(&mut self, cx: &mut Context<Self>) {
+        self.skill_preview_mode = !self.skill_preview_mode;
+        cx.notify();
+    }
+
+    pub fn set_skill_grid_mode(&mut self, grid: bool, cx: &mut Context<Self>) {
+        self.skill_grid_mode = grid;
+        cx.notify();
+    }
+
+    pub fn set_experience_grid_mode(&mut self, grid: bool, cx: &mut Context<Self>) {
+        self.experience_grid_mode = grid;
+        cx.notify();
+    }
+
+    pub fn clear_experience_merge_candidates(&mut self, cx: &mut Context<Self>) {
+        self.merge_candidates_ids.clear();
+        self.merge_preview_token = None;
+        self.merge_preview_text = None;
+        self.set_toast("已退出相似候选模式", cx);
+        cx.notify();
+    }
+
+    fn open_skill_modal(
+        &mut self,
+        skill_id: String,
+        preview_mode: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1593,6 +1710,7 @@ impl AppView {
                             });
                         view.skill_editor
                             .update(cx, |s, cx| s.set_value(content, window, cx));
+                        view.skill_preview_mode = preview_mode;
                         view.editing_skill = Some((skill_id, version, path));
                     }
                     Err(err) => view.set_toast(format!("读取 Skill 失败：{err}"), cx),
@@ -1607,6 +1725,33 @@ impl AppView {
     pub fn close_skill_editor(&mut self, cx: &mut Context<Self>) {
         self.editing_skill = None;
         cx.notify();
+    }
+
+    pub fn open_experience_viewer(&mut self, row: Row, cx: &mut Context<Self>) {
+        self.viewing_experience = Some(row);
+        cx.notify();
+    }
+
+    pub fn close_experience_viewer(&mut self, cx: &mut Context<Self>) {
+        self.viewing_experience = None;
+        cx.notify();
+    }
+
+    pub fn dismiss_experience_merge_preview(&mut self, cx: &mut Context<Self>) {
+        self.merge_preview_token = None;
+        self.merge_preview_text = None;
+        cx.notify();
+    }
+
+    pub fn close_active_modal(&mut self, cx: &mut Context<Self>) {
+        if self.viewing_experience.take().is_some()
+            || self.editing_skill.take().is_some()
+            || self.editing_mcp.take().is_some()
+            || std::mem::take(&mut self.show_new_task)
+        {
+            self.new_task_error = None;
+            cx.notify();
+        }
     }
 
     pub fn save_skill_editor(&mut self, cx: &mut Context<Self>) {
@@ -1915,7 +2060,7 @@ impl AppView {
                     page.loading = false;
                     match result {
                         Ok(value) => {
-                            page.rows = pages::rows_from(&value);
+                            page.rows = Rc::new(pages::rows_from(&value));
                             page.error = None;
                             format!("检索完成，共 {} 条", page.rows.len())
                         }
@@ -2347,7 +2492,7 @@ impl AppView {
                                 .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
                                 .collect();
                         }
-                        page.rows = pages::rows_from(&value);
+                        page.rows = Rc::new(pages::rows_from(&value));
                         page.error = None;
                     }
                     Err(ApiError::Unauthorized) => view.phase = Phase::Login,
@@ -2622,14 +2767,30 @@ impl AppView {
                             .get("token")
                             .and_then(Value::as_str)
                             .map(str::to_owned);
-                        view.merge_preview_text = Some(
-                            serde_json::to_string_pretty(&value)
-                                .unwrap_or_else(|_| value.to_string())
-                                .chars()
-                                .take(800)
-                                .collect::<String>()
-                                .into(),
-                        );
+                        let mut lines: Vec<String> = Vec::new();
+                        if let Some(records) = value.get("records").and_then(Value::as_array) {
+                            lines.push(format!("待合并 {} 条记录：", records.len()));
+                            for (i, rec) in records.iter().enumerate() {
+                                let id =
+                                    rec.get("insight_id").and_then(Value::as_str).unwrap_or("—");
+                                let text = rec
+                                    .get("insight")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .trim();
+                                lines.push(format!("{}. [{}] {}", i + 1, id, text));
+                            }
+                        }
+                        if let Some(merged) = value.get("merged_insight").and_then(Value::as_str) {
+                            lines.push(String::new());
+                            lines.push(format!("合并后内容：\n{}", merged.trim()));
+                        }
+                        let summary = if lines.is_empty() {
+                            "已生成合并预览，可点击「确认合并」执行。".to_owned()
+                        } else {
+                            lines.join("\n")
+                        };
+                        view.merge_preview_text = Some(summary.into());
                         view.set_toast("已生成合并预览", cx);
                     }
                     Err(err) => view.set_toast(format!("预览失败：{err}"), cx),
@@ -2983,15 +3144,17 @@ impl AppView {
                 match result {
                     Ok(value) => {
                         if tab == WorkspaceTab::Flags {
-                            state.rows = value
-                                .get("flags")
-                                .map(pages::rows_from)
-                                .unwrap_or_else(|| pages::rows_from(&value));
+                            state.rows = Rc::new(
+                                value
+                                    .get("flags")
+                                    .map(pages::rows_from)
+                                    .unwrap_or_else(|| pages::rows_from(&value)),
+                            );
                         } else if tab == WorkspaceTab::Report {
                             view.workspace_report = Some(extract_report_text(&value).into());
-                            state.rows.clear();
+                            state.rows = Rc::default();
                         } else {
-                            state.rows = pages::rows_from(&value);
+                            state.rows = Rc::new(pages::rows_from(&value));
                         }
                         state.error = None;
                     }

@@ -70,8 +70,10 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
 }
 
 /// 记住计算方式：资源页用 `flatten` 展平，它已把 JSON 布尔值变成「是 / 否」。
+/// 同时兼容 `/api/dashboard` 内嵌的 `resources.*` 前缀。
 pub(crate) fn localize_metric(key: &str, raw: &str) -> (String, String) {
-    let label = match key {
+    let normalized = key.strip_prefix("resources.").unwrap_or(key);
+    let label = match normalized {
         "available" => "资源监控可用",
         "sampled_at" => "采样时间（UTC）",
         "system.cpu_percent" => "系统 CPU 使用率",
@@ -85,7 +87,7 @@ pub(crate) fn localize_metric(key: &str, raw: &str) -> (String, String) {
         "application.partial" => "灵枢资源统计完整",
         _ => return (key.to_owned(), raw.to_owned()),
     };
-    let value = match key {
+    let value = match normalized {
         "available" => localized_bool(raw, "可用", "不可用"),
         "sampled_at" => utc_timestamp(raw).unwrap_or_else(|| raw.to_owned()),
         "system.cpu_percent" | "system.memory_percent" | "application.cpu_percent" => {

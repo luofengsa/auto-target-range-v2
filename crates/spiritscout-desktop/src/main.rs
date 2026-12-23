@@ -60,11 +60,18 @@ gpui_kit::assets::icon_assets!(
     ]
 );
 
-/// 优先加载应用使用的 Lucide 图标，其余回落到 GPUI Kit 默认组件图标集。
+/// 内嵌品牌图标路径（供侧栏与登录页使用）。
+pub const BRAND_ICON_PATH: &str = "spiritscout/icon.png";
+const BRAND_ICON_BYTES: &[u8] = include_bytes!("../assets/icon.png");
+
+/// 优先加载品牌图标与 `AppIcons` 中的 Lucide 图标，其余回落到 GPUI Kit 默认组件图标集。
 struct CombinedAssets;
 
 impl AssetSource for CombinedAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path == BRAND_ICON_PATH {
+            return Ok(Some(Cow::Borrowed(BRAND_ICON_BYTES)));
+        }
         if let Ok(Some(bytes)) = AppIcons.load(path) {
             return Ok(Some(bytes));
         }
@@ -84,7 +91,7 @@ impl AssetSource for CombinedAssets {
     }
 }
 
-actions!(spiritscout, [Quit]);
+actions!(spiritscout, [Quit, CloseModal, RefreshPage]);
 
 pub const VERSION: &str = env!("SPIRITSCOUT_VERSION");
 
@@ -95,7 +102,12 @@ fn main() {
         .run(move |cx| {
             gpui_kit::init(cx);
 
-            cx.bind_keys([KeyBinding::new("alt-f4", Quit, None)]);
+            cx.bind_keys([
+                KeyBinding::new("alt-f4", Quit, None),
+                KeyBinding::new("escape", CloseModal, None),
+                KeyBinding::new("f5", RefreshPage, None),
+                KeyBinding::new("ctrl-r", RefreshPage, None),
+            ]);
             cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
             // 关闭最后一个窗口即退出；进程退出时 Job Object 回收后端进程树。
             cx.on_window_closed(|cx, _window_id| {
@@ -108,9 +120,11 @@ fn main() {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(820.)), cx)),
                 window_min_size: Some(size(px(960.), px(640.))),
+                window_background: WindowBackgroundAppearance::MicaBackdrop,
                 ..TitleBar::window_options()
             };
             gpui_kit::open_window(options, cx, move |window, cx| {
+                window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
                 window.activate_window();
                 window.set_window_title("灵枢 · SpiritScout");
                 // 默认浅色；`--dark` 启动为深色，与 Kotlin 端主题切换一致

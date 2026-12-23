@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! 任务列表、新建任务弹窗、通用资源列表与指标页。
@@ -27,11 +27,11 @@ impl AppView {
     pub(crate) fn render_new_task_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme();
         let modes = [
-            ("src", "SRC"),
-            ("ctf", "CTF"),
+            ("src", "SRC 漏洞挖掘"),
+            ("ctf", "CTF 解题"),
             ("competition", "智能体竞赛"),
         ];
-        let mut mode_row = h_flex().gap(px(8.));
+        let mut mode_row = h_flex().w_full().gap(px(8.));
         for (value, label) in modes {
             let active = self.new_task_mode == value;
             let button = if active {
@@ -44,6 +44,13 @@ impl AppView {
             .on_click(cx.listener(move |view, _, _, cx| view.set_new_task_mode(value, cx)));
             mode_row = mode_row.child(button);
         }
+        let field_label = |text: &'static str, cx: &App| {
+            div()
+                .text_size(px(theme::FONT_SIZE_SUB))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.theme().muted_foreground)
+                .child(text)
+        };
         div()
             .id("new-task-backdrop")
             .occlude()
@@ -56,24 +63,38 @@ impl AppView {
             .items_center()
             .justify_center()
             .bg(shell::rgba_hex("#00000055"))
+            .on_click(cx.listener(|view, _, _, cx| view.close_new_task(cx)))
             .child(
                 v_flex()
-                    .w(px(520.))
-                    .p(px(24.))
-                    .gap(px(12.))
+                    .w(px(620.))
+                    .p(px(28.))
+                    .gap(px(16.))
                     .rounded(px(theme::RADIUS_LARGE))
                     .bg(theme.popover)
                     .border_1()
                     .border_color(theme.border)
                     .text_color(theme.foreground)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         h_flex()
+                            .items_start()
                             .justify_between()
+                            .gap(px(12.))
                             .child(
-                                div()
-                                    .text_size(px(20.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("新建任务"),
+                                v_flex()
+                                    .gap(px(4.))
+                                    .child(
+                                        div()
+                                            .text_size(px(20.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child("新建任务"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                            .text_color(theme.muted_foreground)
+                                            .child("选择运行模式并填写目标信息"),
+                                    ),
                             )
                             .child(
                                 Button::new("close-new-task")
@@ -84,53 +105,124 @@ impl AppView {
                             ),
                     )
                     .child(
-                        div()
-                            .text_size(px(theme::FONT_SIZE_SUB))
-                            .text_color(theme.muted_foreground)
-                            .child("运行模式"),
-                    )
-                    .child(mode_row)
-                    .child(Input::new(&self.new_task_title))
-                    .child(Input::new(&self.new_task_target))
-                    .child(Input::new(&self.new_task_mission))
-                    .child(
-                        h_flex()
+                        v_flex()
                             .gap(px(8.))
-                            .child(div().flex_1().child(Input::new(&self.new_task_project_id)))
-                            .child(div().flex_1().child(Input::new(&self.new_task_model))),
+                            .child(field_label("运行模式", cx))
+                            .child(mode_row),
                     )
                     .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .child(div().flex_1().child(Input::new(&self.new_task_excluded)))
+                        v_flex()
+                            .gap(px(12.))
                             .child(
-                                Button::new("toggle-new-task-nollm")
-                                    .label(if self.new_task_no_llm {
-                                        "无模型：开"
-                                    } else {
-                                        "无模型：关"
-                                    })
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.toggle_new_task_no_llm(cx)
-                                    })),
+                                v_flex()
+                                    .gap(px(6.))
+                                    .child(field_label("任务标题（可选）", cx))
+                                    .child(Input::new(&self.new_task_title)),
                             )
                             .child(
-                                Button::new("toggle-new-task-wp")
-                                    .label(if self.new_task_generate_wp {
-                                        "生成 WP：开"
-                                    } else {
-                                        "生成 WP：关"
-                                    })
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.toggle_new_task_generate_wp(cx)
-                                    })),
+                                v_flex()
+                                    .gap(px(6.))
+                                    .child(field_label("目标地址", cx))
+                                    .child(Input::new(&self.new_task_target)),
+                            )
+                            .child(
+                                v_flex()
+                                    .gap(px(6.))
+                                    .child(field_label("任务目标与规则说明", cx))
+                                    .child(Input::new(&self.new_task_mission)),
+                            )
+                            .child(
+                                h_flex()
+                                    .gap(px(12.))
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap(px(6.))
+                                            .child(field_label("归属项目 ID（可选）", cx))
+                                            .child(Input::new(&self.new_task_project_id)),
+                                    )
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap(px(6.))
+                                            .child(field_label("首选模型 Key（可选）", cx))
+                                            .child(Input::new(&self.new_task_model)),
+                                    ),
+                            )
+                            .child(
+                                v_flex()
+                                    .gap(px(6.))
+                                    .child(field_label("排除资产（逗号分隔，可选）", cx))
+                                    .child(Input::new(&self.new_task_excluded)),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .px(px(14.))
+                            .py(px(10.))
+                            .rounded(px(theme::RADIUS_MEDIUM))
+                            .bg(theme.muted)
+                            .border_1()
+                            .border_color(theme.border)
+                            .justify_between()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(theme.muted_foreground)
+                                    .child("高级执行选项"),
+                            )
+                            .child(
+                                h_flex()
+                                    .flex_shrink_0()
+                                    .gap(px(8.))
+                                    .child(
+                                        if self.new_task_no_llm {
+                                            Button::new("toggle-new-task-nollm")
+                                                .primary()
+                                                .label("无模型：开")
+                                        } else {
+                                            Button::new("toggle-new-task-nollm").label("无模型：关")
+                                        }
+                                        .on_click(
+                                            cx.listener(|view, _, _, cx| {
+                                                view.toggle_new_task_no_llm(cx)
+                                            }),
+                                        ),
+                                    )
+                                    .child(
+                                        if self.new_task_generate_wp {
+                                            Button::new("toggle-new-task-wp")
+                                                .primary()
+                                                .label("自动生成 WP：开")
+                                        } else {
+                                            Button::new("toggle-new-task-wp")
+                                                .label("自动生成 WP：关")
+                                        }
+                                        .on_click(
+                                            cx.listener(|view, _, _, cx| {
+                                                view.toggle_new_task_generate_wp(cx)
+                                            }),
+                                        ),
+                                    ),
                             ),
                     )
                     .when_some(self.new_task_error.clone(), |el, err| {
-                        el.child(div().text_color(cx.theme().danger).child(err))
+                        el.child(
+                            div()
+                                .text_size(px(theme::FONT_SIZE_SUB))
+                                .text_color(cx.theme().danger)
+                                .child(err),
+                        )
                     })
                     .child(
                         h_flex()
+                            .pt(px(12.))
+                            .border_t_1()
+                            .border_color(theme.border)
                             .justify_end()
                             .gap(px(8.))
                             .child(
@@ -154,110 +246,153 @@ impl AppView {
             )
     }
 
-    pub(crate) fn render_session_list(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let mut list = v_flex()
-            .id("session-list")
-            .size_full()
-            .overflow_y_scroll()
-            .gap(px(8.));
+    pub(crate) fn render_session_list(&self, cx: &mut Context<Self>) -> Div {
         if self.sessions.is_empty() {
-            return list
+            return div()
+                .size_full()
                 .child(card(cx).child(empty_hint("暂无任务，点击右上角「新建任务」开始。", cx)));
         }
-        for (index, session) in self.sessions.iter().enumerate() {
-            let id = session.session_id.clone();
-            let del_id = id.clone();
-            let theme = cx.theme();
-            let tone = if session.is_terminal() {
-                theme.muted_foreground
-            } else {
-                theme.success
-            };
-            let row = card(cx)
-                .id(SharedString::from(format!("session-{id}")))
-                .px(px(shell::PAGE_PADDING_X / 2.))
-                .py(px(12.))
-                .gap(px(4.))
-                .cursor_pointer()
-                .hover(|style| style.bg(theme.secondary))
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .child(div().size(px(8.)).rounded_full().bg(tone))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(session.display_title().to_owned()),
-                        )
-                        .child(div().flex_shrink_0().child(tag(session.status.clone(), cx)))
-                        .when(session.paused, |el| {
-                            el.child(div().flex_shrink_0().child(tag("已暂停".into(), cx)))
-                        })
-                        .child(
-                            div().flex_shrink_0().child(
-                                Button::new(SharedString::from(format!("del-session-{index}")))
-                                    .danger()
-                                    .label("删除")
-                                    .on_click(cx.listener(move |view, _, _, cx| {
-                                        cx.stop_propagation();
-                                        view.delete_session(del_id.clone(), cx);
-                                    })),
-                            ),
+        let sessions = self.sessions.clone();
+        let vlist = uniform_list(
+            "session-list-vlist",
+            sessions.len(),
+            cx.processor(move |_view, range: std::ops::Range<usize>, _window, cx| {
+                let mut out = Vec::with_capacity(range.len());
+                for index in range {
+                    let session = &sessions[index];
+                    let id = session.session_id.clone();
+                    let del_id = id.clone();
+                    let theme = cx.theme();
+                    let tone = if session.is_terminal() {
+                        theme.muted_foreground
+                    } else {
+                        theme.success
+                    };
+                    out.push(
+                        div().w_full().pb(px(8.)).child(
+                            card(cx)
+                                .id(SharedString::from(format!("session-{id}")))
+                                .px(px(shell::PAGE_PADDING_X / 2.))
+                                .py(px(12.))
+                                .h(px(74.))
+                                .overflow_hidden()
+                                .gap(px(4.))
+                                .cursor_pointer()
+                                .hover(|style| style.bg(theme.secondary))
+                                .child(
+                                    h_flex()
+                                        .gap(px(8.))
+                                        .child(div().size(px(8.)).rounded_full().bg(tone))
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .truncate()
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .child(session.display_title().to_owned()),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_shrink_0()
+                                                .child(tag(session.status.clone(), cx)),
+                                        )
+                                        .when(session.paused, |el| {
+                                            el.child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .child(tag("已暂停".into(), cx)),
+                                            )
+                                        })
+                                        .child(
+                                            div().flex_shrink_0().child(
+                                                Button::new(SharedString::from(format!(
+                                                    "del-session-{index}"
+                                                )))
+                                                .danger()
+                                                .label("删除")
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    view.delete_session(del_id.clone(), cx);
+                                                })),
+                                            ),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                        .text_color(theme.muted_foreground)
+                                        .child(format!(
+                                            "{} · {} · 第 {} 轮 · {} tokens",
+                                            session.mode,
+                                            session.phase,
+                                            session.rounds,
+                                            session.tokens
+                                        )),
+                                )
+                                .on_click(cx.listener(move |view, _, _, cx| {
+                                    view.open_session(id.clone(), cx)
+                                })),
                         ),
-                )
-                .child(
-                    div()
-                        .text_size(px(theme::FONT_SIZE_SUB))
-                        .text_color(theme.muted_foreground)
-                        .child(format!(
-                            "{} · {} · 第 {} 轮 · {} tokens",
-                            session.mode, session.phase, session.rounds, session.tokens
-                        )),
-                )
-                .on_click(cx.listener(move |view, _, _, cx| view.open_session(id.clone(), cx)));
-            list = list.child(row);
-        }
-        list
+                    );
+                }
+                out
+            }),
+        )
+        .size_full();
+        div().size_full().overflow_hidden().child(vlist)
     }
 
-    pub(crate) fn render_rows(&self, rows: &[Row], id_prefix: &str, cx: &App) -> Stateful<Div> {
-        let mut list = v_flex()
-            .id(SharedString::from(format!("rows-{id_prefix}")))
-            .size_full()
-            .overflow_y_scroll()
-            .gap(px(8.));
-        for (index, row) in rows.iter().enumerate() {
-            let mut tags = h_flex().gap(px(6.));
-            for text in &row.tags {
-                tags = tags.child(tag(text.clone(), cx));
-            }
-            list = list.child(
-                card(cx)
-                    .id(SharedString::from(format!("{id_prefix}-{index}")))
-                    .px(px(16.))
-                    .py(px(12.))
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(row.title.clone()),
-                    )
-                    .when(!row.subtitle.is_empty(), |el| {
-                        el.child(
-                            div()
-                                .text_size(px(theme::FONT_SIZE_SUB))
-                                .text_color(cx.theme().muted_foreground)
-                                .child(row.subtitle.clone()),
-                        )
-                    })
-                    .when(!row.tags.is_empty(), |el| el.child(tags)),
-            );
-        }
-        list
+    pub(crate) fn render_rows(&self, rows: &[Row], id_prefix: &str, _cx: &App) -> Stateful<Div> {
+        let rows_owned = rows.to_vec();
+        let prefix = id_prefix.to_owned();
+        let id = SharedString::from(format!("rows-{id_prefix}"));
+        let vlist = uniform_list(
+            SharedString::from(format!("vlist-{id_prefix}")),
+            rows_owned.len(),
+            move |range: std::ops::Range<usize>, _window, cx| {
+                let mut out = Vec::with_capacity(range.len());
+                for index in range {
+                    let row = &rows_owned[index];
+                    let mut tags = h_flex().gap(px(6.));
+                    for text in row.tags.iter().take(4) {
+                        tags = tags.child(tag(text.clone(), cx));
+                    }
+                    out.push(
+                        div().w_full().pb(px(8.)).child(
+                            card(cx)
+                                .id(SharedString::from(format!("{prefix}-{index}")))
+                                .px(px(16.))
+                                .py(px(12.))
+                                .h(px(76.))
+                                .overflow_hidden()
+                                .gap(px(4.))
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child(row.title.clone()),
+                                )
+                                .when(!row.subtitle.is_empty(), |el| {
+                                    el.child(
+                                        div()
+                                            .min_w_0()
+                                            .truncate()
+                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(row.subtitle.clone()),
+                                    )
+                                })
+                                .when(!row.tags.is_empty(), |el| el.child(tags)),
+                        ),
+                    );
+                }
+                out
+            },
+        )
+        .size_full();
+        div().id(id).size_full().overflow_hidden().child(vlist)
     }
 
     pub(crate) fn render_resource_page(&self, section: Section, cx: &mut Context<Self>) -> Div {
@@ -283,9 +418,19 @@ impl AppView {
         if self.metrics.is_empty() {
             return card(cx).child(empty_hint("正在加载…", cx));
         }
-        let mut grid = card(cx);
+        // 仪表盘同时包含 `/api/dashboard` 的 `resources.*` 与 `/api/system/resources`，
+        // 按显示标签去重并保留较新的值（后者）。
+        let mut dedup: Vec<(String, String)> = Vec::with_capacity(self.metrics.len());
         for (key, value) in &self.metrics {
             let (label, shown) = localize_metric(key, value);
+            if let Some(pos) = dedup.iter().position(|(existing, _)| existing == &label) {
+                dedup[pos].1 = shown;
+            } else {
+                dedup.push((label, shown));
+            }
+        }
+        let mut grid = card(cx);
+        for (label, shown) in dedup {
             grid = grid.child(
                 h_flex()
                     .px(px(16.))
@@ -305,6 +450,96 @@ impl AppView {
             );
         }
         grid
+    }
+
+    pub(crate) fn render_dashboard_page(&self, cx: &mut Context<Self>) -> Div {
+        let theme = cx.theme();
+        let active_tasks = self.sessions.iter().filter(|s| !s.is_terminal()).count();
+        let total_tasks = self.sessions.len();
+        let kpi = |label: &'static str, value: String, tone: Hsla, accent: Hsla, hint: String| {
+            card(cx)
+                .flex_1()
+                .min_w_0()
+                .p(px(16.))
+                .gap(px(8.))
+                .child(div().w(px(24.)).h(px(3.)).rounded_full().bg(accent))
+                .child(
+                    div()
+                        .text_size(px(theme::FONT_SIZE_SUB))
+                        .text_color(theme.muted_foreground)
+                        .truncate()
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .text_size(px(26.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tone)
+                        .truncate()
+                        .child(value),
+                )
+                .child(
+                    div()
+                        .text_size(px(theme::FONT_SIZE_SUB))
+                        .text_color(theme.muted_foreground)
+                        .truncate()
+                        .child(hint),
+                )
+        };
+        let online_text = if self.status.online {
+            "在线"
+        } else {
+            "离线"
+        };
+        let online_tone = if self.status.online {
+            theme.success
+        } else {
+            theme.danger
+        };
+        let mem_accent = if self.status.memory_percent >= 85.0 {
+            theme.danger
+        } else if self.status.memory_percent >= 70.0 {
+            theme.warning
+        } else {
+            theme.success
+        };
+        let kpi_row = h_flex()
+            .flex_shrink_0()
+            .w_full()
+            .gap(px(12.))
+            .child(kpi(
+                "控制台状态",
+                online_text.to_owned(),
+                online_tone,
+                online_tone,
+                "内嵌后端实时探活".to_owned(),
+            ))
+            .child(kpi(
+                "系统 CPU 使用率",
+                format!("{:.1}%", self.status.cpu_percent),
+                theme.foreground,
+                theme.primary,
+                "周期自动采样".to_owned(),
+            ))
+            .child(kpi(
+                "系统内存使用率",
+                format!("{:.1}%", self.status.memory_percent),
+                theme.foreground,
+                mem_accent,
+                "周期自动采样".to_owned(),
+            ))
+            .child(kpi(
+                "任务概览",
+                format!("{active_tasks} / {total_tasks}"),
+                theme.foreground,
+                theme.primary,
+                "运行中 / 总任务数".to_owned(),
+            ));
+        v_flex()
+            .size_full()
+            .gap(px(12.))
+            .child(kpi_row)
+            .child(div().flex_1().min_h_0().child(self.render_metrics(cx)))
     }
 
     pub(crate) fn render_metrics(&self, cx: &mut Context<Self>) -> Div {

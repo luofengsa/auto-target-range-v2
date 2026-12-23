@@ -43,7 +43,7 @@ pub struct ExperienceQuery {
 }
 
 fn default_experience_limit() -> usize {
-    50
+    200
 }
 
 /// 为 `experience_insights` 建好 FTS5 虚表与增删改同步触发器，并自动回填历史条目。
@@ -273,7 +273,7 @@ impl WorkspaceReader {
         };
         let mut stmt = match conn.prepare(
             "SELECT insight_id, insight, context, confidence, created_at
-             FROM experience_insights ORDER BY created_at DESC LIMIT 200",
+             FROM experience_insights ORDER BY created_at DESC LIMIT 2000",
         ) {
             Ok(s) => s,
             Err(_) => return Vec::new(),
@@ -305,7 +305,7 @@ impl WorkspaceReader {
             return Vec::new();
         };
         let _ = ensure_experience_fts(&conn);
-        let max_rows = limit.clamp(1, 200) as i64;
+        let max_rows = limit.clamp(1, 2000) as i64;
         let fts_query = build_fts_query(trimmed);
         let mut results: Vec<Value> = if !fts_query.is_empty()
             && let Ok(mut stmt) = conn.prepare(

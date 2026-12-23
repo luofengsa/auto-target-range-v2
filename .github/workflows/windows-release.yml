@@ -22,14 +22,52 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "3"
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
-  release:
-    name: 测试、打包并发布 Windows 单体桌面版
+  # 门禁与 Release 构建并行运行，各自复用独立的缓存（gate 与 ci.yml 共享 windows-rust）
+  gate:
+    name: 发布前门禁（格式 / clippy / 单元测试）
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: 格式检查（缓存前快速失败）
+        run: cargo fmt --all --check
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+          shared-key: windows-rust
+          cache-on-failure: true
+
+      - name: 静态检查（clippy -D warnings）
+        shell: pwsh
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: 单元测试
+        shell: pwsh
+        run: cargo test --workspace --locked --no-fail-fast
+
+  build:
+    name: 构建并校验 Windows 单体便携包
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+      prerelease: ${{ steps.ver.outputs.prerelease }}
     steps:
       - name: 取代码
         uses: actions/checkout@v7
@@ -57,31 +95,14 @@ jobs:
             throw "tag $tag 与源码版本 v$version 不一致，先升版本号或改用正确的 tag。"
           }
 
-          # 自动从 CHANGELOG.md 提取当前版本章节作为 Release 正文
-          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-$version.md"
-          $changelog = Get-Content -Raw -LiteralPath 'CHANGELOG.md' -Encoding UTF8
-          $pattern = "(?ms)^## \[$([regex]::Escape($version))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
-          $notesMatch = [regex]::Match($changelog, $pattern)
-          if ($notesMatch.Success) {
-            $notesMatch.Groups[1].Value.Trim() | Set-Content -LiteralPath $notesFile -Encoding UTF8
-          } else {
-            "SpiritScout $tag — 纯 Rust Windows 单体桌面版" | Set-Content -LiteralPath $notesFile -Encoding UTF8
-          }
-
           $isPre = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and '${{ inputs.prerelease }}' -eq 'true') { 'true' } else { 'false' }
           Write-Host "发布 $tag（prerelease=$isPre）"
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "prerelease=$isPre" >> $env:GITHUB_OUTPUT
-          "notes=$notesFile" >> $env:GITHUB_OUTPUT
 
       - name: 安装 Rust 工具链
         uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-
-      - name: 格式检查（缓存前快速失败）
-        run: cargo fmt --all --check
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -89,19 +110,11 @@ jobs:
           shared-key: windows-rust-release
           cache-on-failure: true
 
-      - name: 发布前门禁（clippy / 单元测试）
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test --workspace --locked --no-fail-fast
-
       - name: 构建 Windows 纯 Rust 便携包
         shell: pwsh
         run: ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust
 
       - name: 校验产物完整性并生成 SHA256
-        id: artifact
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -129,19 +142,62 @@ jobs:
           "$hash  $($zip.Name)" | Set-Content -LiteralPath $sums -Encoding ascii
           Write-Host "发布文件：$($zip.Name)（$([math]::Round($zip.Length / 1MB, 2)) MB）"
           Write-Host "SHA256：$hash"
-          "zip=$($zip.FullName)" >> $env:GITHUB_OUTPUT
-          "sums=$((Resolve-Path -LiteralPath $sums).Path)" >> $env:GITHUB_OUTPUT
+
+      - name: 暂存发布附件
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-assets-${{ steps.ver.outputs.tag }}
+          path: |
+            dist/windows/desktop-rust/SpiritScout-${{ steps.ver.outputs.version }}-windows-x64-rust.zip
+            dist/windows/desktop-rust/SHA256SUMS.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: 发布到 GitHub Releases
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 取代码（提取 CHANGELOG 更新日志）
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: 下载暂存附件
+        uses: actions/download-artifact@v8
+        with:
+          name: release-assets-${{ needs.build.outputs.tag }}
+          path: release-assets
+
+      - name: 生成发布说明
+        id: notes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ needs.build.outputs.version }}'
+          $tag = '${{ needs.build.outputs.tag }}'
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-$version.md"
+          $changelog = Get-Content -Raw -LiteralPath 'CHANGELOG.md' -Encoding UTF8
+          $pattern = "(?ms)^## \[$([regex]::Escape($version))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+          $notesMatch = [regex]::Match($changelog, $pattern)
+          if ($notesMatch.Success) {
+            $notesMatch.Groups[1].Value.Trim() | Set-Content -LiteralPath $notesFile -Encoding UTF8
+          } else {
+            "SpiritScout $tag — 纯 Rust Windows 单体桌面版" | Set-Content -LiteralPath $notesFile -Encoding UTF8
+          }
+          "path=$notesFile" >> $env:GITHUB_OUTPUT
 
       - name: 上传 Release 附件
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.ver.outputs.tag }}
-          name: SpiritScout ${{ steps.ver.outputs.tag }}
-          body_path: ${{ steps.ver.outputs.notes }}
+          tag_name: ${{ needs.build.outputs.tag }}
+          name: SpiritScout ${{ needs.build.outputs.tag }}
+          body_path: ${{ steps.notes.outputs.path }}
           files: |
-            ${{ steps.artifact.outputs.zip }}
-            ${{ steps.artifact.outputs.sums }}
+            release-assets/SpiritScout-${{ needs.build.outputs.version }}-windows-x64-rust.zip
+            release-assets/SHA256SUMS.txt
           fail_on_unmatched_files: true
           overwrite_files: true
           draft: false
-          prerelease: ${{ steps.ver.outputs.prerelease }}
+          prerelease: ${{ needs.build.outputs.prerelease }}
