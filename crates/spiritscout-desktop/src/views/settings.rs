@@ -341,151 +341,117 @@ impl AppView {
         let stats_row = h_flex()
             .flex_shrink_0()
             .w_full()
-            .gap(px(12.))
-            .child(
-                card(cx)
-                    .flex_1()
-                    .min_w_0()
-                    .px(px(16.))
-                    .py(px(12.))
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .text_size(px(theme::FONT_SIZE_SUB))
-                            .text_color(cx.theme().muted_foreground)
-                            .child("当前显示经验"),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(22.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(format!("{exp_count} 条")),
-                    ),
-            )
-            .child(
-                card(cx)
-                    .flex_1()
-                    .min_w_0()
-                    .px(px(16.))
-                    .py(px(12.))
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .text_size(px(theme::FONT_SIZE_SUB))
-                            .text_color(cx.theme().muted_foreground)
-                            .child("相似合并候选"),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(22.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(if candidate_count >= 2 {
-                                cx.theme().primary
-                            } else {
-                                cx.theme().foreground
-                            })
-                            .child(format!("{candidate_count} 组")),
-                    ),
-            )
-            .child(
-                card(cx)
-                    .flex_1()
-                    .min_w_0()
-                    .px(px(16.))
-                    .py(px(12.))
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .text_size(px(theme::FONT_SIZE_SUB))
-                            .text_color(cx.theme().muted_foreground)
-                            .child("合并预览状态"),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(22.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(if has_preview { "待确认" } else { "空闲" }),
-                    ),
-            );
-        let top_bar = card(cx)
-            .p(px(12.))
-            .gap(px(8.))
+            .px(px(4.))
+            .py(px(2.))
+            .justify_between()
+            .gap(px(16.))
             .child(
                 h_flex()
-                    .justify_between()
-                    .gap(px(8.))
+                    .gap(px(20.))
                     .child(
-                        div()
-                            .text_size(px(theme::FONT_SIZE_SUB))
-                            .text_color(cx.theme().muted_foreground)
-                            .child("管理可复用测试经验与相似合并候选"),
+                        h_flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(div().size(px(6.)).rounded_full().bg(cx.theme().primary))
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child("经验记录"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(format!("{exp_count} 条")),
+                            ),
                     )
                     .child(
                         h_flex()
-                            .flex_shrink_0()
+                            .items_center()
                             .gap(px(6.))
                             .child(
-                                if is_exp_grid {
-                                    Button::new("exp-view-grid").primary().label("卡片")
-                                } else {
-                                    Button::new("exp-view-grid").label("卡片")
-                                }
-                                .on_click(cx.listener(
-                                    |view, _, _, cx| view.set_experience_grid_mode(true, cx),
-                                )),
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child("相似候选"),
                             )
                             .child(
-                                if !is_exp_grid {
-                                    Button::new("exp-view-list").primary().label("列表")
-                                } else {
-                                    Button::new("exp-view-list").label("列表")
-                                }
-                                .on_click(cx.listener(
-                                    |view, _, _, cx| view.set_experience_grid_mode(false, cx),
-                                )),
-                            )
-                            .child(
-                                Button::new("exp-merge-candidates")
-                                    .label("检测相似候选")
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.check_experience_merge_candidates(cx)
-                                    })),
-                            )
-                            .when(self.merge_candidates_ids.len() >= 2, |el| {
-                                el.child(
-                                    Button::new("exp-merge-preview")
-                                        .label("预览首组合并")
-                                        .on_click(cx.listener(|view, _, _, cx| {
-                                            view.preview_experience_merge(cx)
-                                        })),
-                                )
-                            })
-                            .when(self.merge_preview_token.is_some(), |el| {
-                                el.child(
-                                    Button::new("exp-merge-apply")
-                                        .primary()
-                                        .label("确认合并")
-                                        .on_click(cx.listener(|view, _, _, cx| {
-                                            view.apply_experience_merge(cx)
-                                        })),
-                                )
-                            }),
-                    ),
+                                div()
+                                    .text_size(px(theme::FONT_SIZE))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(if candidate_count >= 2 {
+                                        cx.theme().primary
+                                    } else {
+                                        cx.theme().foreground
+                                    })
+                                    .child(format!("{candidate_count} 组")),
+                            ),
+                    )
+                    .when(has_preview, |el| el.child(tag("待确认合并".to_owned(), cx))),
             )
-            .when_some(self.merge_preview_text.clone(), |el, text| {
-                el.child(
-                    div()
-                        .text_size(px(theme::FONT_SIZE_SUB))
-                        .text_color(cx.theme().muted_foreground)
-                        .child(text),
-                )
-            })
+            .child(
+                h_flex()
+                    .flex_shrink_0()
+                    .gap(px(6.))
+                    .child(
+                        if is_exp_grid {
+                            Button::new("exp-view-grid").primary().label("卡片")
+                        } else {
+                            Button::new("exp-view-grid").label("卡片")
+                        }
+                        .on_click(
+                            cx.listener(|view, _, _, cx| view.set_experience_grid_mode(true, cx)),
+                        ),
+                    )
+                    .child(
+                        if !is_exp_grid {
+                            Button::new("exp-view-list").primary().label("列表")
+                        } else {
+                            Button::new("exp-view-list").label("列表")
+                        }
+                        .on_click(
+                            cx.listener(|view, _, _, cx| view.set_experience_grid_mode(false, cx)),
+                        ),
+                    )
+                    .child(
+                        Button::new("exp-merge-candidates")
+                            .label("检测相似候选")
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                view.check_experience_merge_candidates(cx)
+                            })),
+                    )
+                    .when(self.merge_candidates_ids.len() >= 2, |el| {
+                        el.child(
+                            Button::new("exp-merge-preview")
+                                .label("预览首组合并")
+                                .on_click(
+                                    cx.listener(|view, _, _, cx| view.preview_experience_merge(cx)),
+                                ),
+                        )
+                    })
+                    .when(self.merge_preview_token.is_some(), |el| {
+                        el.child(
+                            Button::new("exp-merge-apply")
+                                .primary()
+                                .label("确认合并")
+                                .on_click(
+                                    cx.listener(|view, _, _, cx| view.apply_experience_merge(cx)),
+                                ),
+                        )
+                    }),
+            );
+        let top_bar = card(cx)
+            .px(px(14.))
+            .py(px(10.))
+            .gap(px(8.))
             .child(
                 h_flex()
                     .gap(px(8.))
                     .child(
                         div()
                             .flex_1()
+                            .min_w_0()
                             .child(Input::new(&self.experience_search_input)),
                     )
                     .child(
@@ -496,18 +462,29 @@ impl AppView {
                     )
                     .child(Button::new("exp-search-clear").label("清空").on_click(
                         cx.listener(|view, _, window, cx| view.clear_experience_search(window, cx)),
-                    )),
+                    ))
+                    .child(
+                        div()
+                            .w(px(200.))
+                            .flex_shrink_0()
+                            .child(Input::new(&self.merge_restore_input)),
+                    )
+                    .child(
+                        Button::new("exp-merge-restore")
+                            .label("撤销")
+                            .on_click(cx.listener(|view, _, window, cx| {
+                                view.restore_experience_merge(window, cx)
+                            })),
+                    ),
             )
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .child(div().flex_1().child(Input::new(&self.merge_restore_input)))
-                    .child(Button::new("exp-merge-restore").label("撤销合并").on_click(
-                        cx.listener(|view, _, window, cx| {
-                            view.restore_experience_merge(window, cx)
-                        }),
-                    )),
-            );
+            .when_some(self.merge_preview_text.clone(), |el, text| {
+                el.child(
+                    div()
+                        .text_size(px(theme::FONT_SIZE_SUB))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(text),
+                )
+            });
         let body = match self.pages.get(&Section::Experience) {
             None => card(cx).child(empty_hint("正在加载…", cx)),
             Some(page) if page.loading && page.rows.is_empty() => {
@@ -583,7 +560,6 @@ impl AppView {
                                             Button::new(SharedString::from(format!(
                                                 "del-exp-g-{index}"
                                             )))
-                                            .danger()
                                             .label("删除")
                                             .on_click(cx.listener(move |view, _, _, cx| {
                                                 cx.stop_propagation();
@@ -647,7 +623,6 @@ impl AppView {
                                             Button::new(SharedString::from(format!(
                                                 "del-exp-{index}"
                                             )))
-                                            .danger()
                                             .label("删除")
                                             .on_click(cx.listener(move |view, _, _, cx| {
                                                 cx.stop_propagation();
