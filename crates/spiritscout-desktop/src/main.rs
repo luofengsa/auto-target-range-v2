@@ -60,11 +60,18 @@ gpui_kit::assets::icon_assets!(
     ]
 );
 
-/// 优先加载应用使用的 Lucide 图标，其余回落到 GPUI Kit 默认组件图标集。
+/// 内嵌品牌图标路径（供侧栏与登录页使用）。
+pub const BRAND_ICON_PATH: &str = "spiritscout/icon.png";
+const BRAND_ICON_BYTES: &[u8] = include_bytes!("../assets/icon.png");
+
+/// 优先加载品牌图标与 `AppIcons` 中的 Lucide 图标，其余回落到 GPUI Kit 默认组件图标集。
 struct CombinedAssets;
 
 impl AssetSource for CombinedAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path == BRAND_ICON_PATH {
+            return Ok(Some(Cow::Borrowed(BRAND_ICON_BYTES)));
+        }
         if let Ok(Some(bytes)) = AppIcons.load(path) {
             return Ok(Some(bytes));
         }

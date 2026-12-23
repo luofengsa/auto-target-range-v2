@@ -125,15 +125,9 @@ fn brand(online: bool, cx: &App) -> Div {
         .px(px(6.))
         .py(px(6.))
         .child(
-            div()
+            gpui_kit::img(crate::BRAND_ICON_PATH)
                 .size(px(36.))
-                .rounded(px(10.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(theme.primary)
-                .text_color(theme.primary_foreground)
-                .child(Icon::new(IconName::Radar).size(px(20.))),
+                .flex_shrink_0(),
         )
         .child(
             v_flex()

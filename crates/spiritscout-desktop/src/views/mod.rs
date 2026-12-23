@@ -94,20 +94,7 @@ impl AppView {
                         h_flex()
                             .items_center()
                             .gap(px(12.))
-                            .child(
-                                div()
-                                    .size(px(40.))
-                                    .rounded(px(10.))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .bg(theme.primary)
-                                    .text_color(theme.primary_foreground)
-                                    .child(
-                                        gpui_kit::component::Icon::new(IconName::Radar)
-                                            .size(px(22.)),
-                                    ),
-                            )
+                            .child(img(crate::BRAND_ICON_PATH).size(px(40.)).flex_shrink_0())
                             .child(
                                 v_flex()
                                     .gap(px(2.))
