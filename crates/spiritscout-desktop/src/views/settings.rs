@@ -543,7 +543,7 @@ impl AppView {
             }
             Some(page) if page.rows.is_empty() => card(cx).child(empty_hint("暂无经验记录", cx)),
             Some(page) if is_exp_grid => {
-                let rows = page.rows.clone();
+                let rows = std::rc::Rc::clone(&page.rows);
                 let cols = 3usize;
                 let row_count = rows.len().div_ceil(cols);
                 let list = uniform_list(
@@ -637,7 +637,7 @@ impl AppView {
                 div().flex_1().min_h_0().child(list)
             }
             Some(page) => {
-                let rows = page.rows.clone();
+                let rows = std::rc::Rc::clone(&page.rows);
                 let list = uniform_list(
                     "experience-list-vlist",
                     rows.len(),

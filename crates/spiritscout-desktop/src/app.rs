@@ -48,7 +48,7 @@ pub enum Phase {
 pub struct PageState {
     pub loading: bool,
     pub error: Option<SharedString>,
-    pub rows: Vec<Row>,
+    pub rows: Rc<Vec<Row>>,
 }
 
 /// 任务工作区标签页（接口与 Kotlin `AppController.kt` 一一对应）。
@@ -772,7 +772,7 @@ impl AppView {
                 page.loading = false;
                 match result {
                     Ok(items) => {
-                        page.rows = pages::rows_from_slice(&items);
+                        page.rows = Rc::new(pages::rows_from_slice(&items));
                         page.error = None;
                     }
                     Err(ApiError::Unauthorized) => view.phase = Phase::Login,
@@ -2060,7 +2060,7 @@ impl AppView {
                     page.loading = false;
                     match result {
                         Ok(value) => {
-                            page.rows = pages::rows_from(&value);
+                            page.rows = Rc::new(pages::rows_from(&value));
                             page.error = None;
                             format!("检索完成，共 {} 条", page.rows.len())
                         }
@@ -2492,7 +2492,7 @@ impl AppView {
                                 .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
                                 .collect();
                         }
-                        page.rows = pages::rows_from(&value);
+                        page.rows = Rc::new(pages::rows_from(&value));
                         page.error = None;
                     }
                     Err(ApiError::Unauthorized) => view.phase = Phase::Login,
@@ -3144,15 +3144,17 @@ impl AppView {
                 match result {
                     Ok(value) => {
                         if tab == WorkspaceTab::Flags {
-                            state.rows = value
-                                .get("flags")
-                                .map(pages::rows_from)
-                                .unwrap_or_else(|| pages::rows_from(&value));
+                            state.rows = Rc::new(
+                                value
+                                    .get("flags")
+                                    .map(pages::rows_from)
+                                    .unwrap_or_else(|| pages::rows_from(&value)),
+                            );
                         } else if tab == WorkspaceTab::Report {
                             view.workspace_report = Some(extract_report_text(&value).into());
-                            state.rows.clear();
+                            state.rows = Rc::default();
                         } else {
-                            state.rows = pages::rows_from(&value);
+                            state.rows = Rc::new(pages::rows_from(&value));
                         }
                         state.error = None;
                     }

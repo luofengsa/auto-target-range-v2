@@ -246,73 +246,101 @@ impl AppView {
             )
     }
 
-    pub(crate) fn render_session_list(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let mut list = v_flex()
-            .id("session-list")
-            .size_full()
-            .overflow_y_scroll()
-            .gap(px(8.));
+    pub(crate) fn render_session_list(&self, cx: &mut Context<Self>) -> Div {
         if self.sessions.is_empty() {
-            return list
+            return div()
+                .size_full()
                 .child(card(cx).child(empty_hint("暂无任务，点击右上角「新建任务」开始。", cx)));
         }
-        for (index, session) in self.sessions.iter().enumerate() {
-            let id = session.session_id.clone();
-            let del_id = id.clone();
-            let theme = cx.theme();
-            let tone = if session.is_terminal() {
-                theme.muted_foreground
-            } else {
-                theme.success
-            };
-            let row = card(cx)
-                .id(SharedString::from(format!("session-{id}")))
-                .px(px(shell::PAGE_PADDING_X / 2.))
-                .py(px(12.))
-                .gap(px(4.))
-                .cursor_pointer()
-                .hover(|style| style.bg(theme.secondary))
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .child(div().size(px(8.)).rounded_full().bg(tone))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(session.display_title().to_owned()),
-                        )
-                        .child(div().flex_shrink_0().child(tag(session.status.clone(), cx)))
-                        .when(session.paused, |el| {
-                            el.child(div().flex_shrink_0().child(tag("已暂停".into(), cx)))
-                        })
-                        .child(
-                            div().flex_shrink_0().child(
-                                Button::new(SharedString::from(format!("del-session-{index}")))
-                                    .danger()
-                                    .label("删除")
-                                    .on_click(cx.listener(move |view, _, _, cx| {
-                                        cx.stop_propagation();
-                                        view.delete_session(del_id.clone(), cx);
-                                    })),
-                            ),
+        let sessions = self.sessions.clone();
+        let vlist = uniform_list(
+            "session-list-vlist",
+            sessions.len(),
+            cx.processor(move |_view, range: std::ops::Range<usize>, _window, cx| {
+                let mut out = Vec::with_capacity(range.len());
+                for index in range {
+                    let session = &sessions[index];
+                    let id = session.session_id.clone();
+                    let del_id = id.clone();
+                    let theme = cx.theme();
+                    let tone = if session.is_terminal() {
+                        theme.muted_foreground
+                    } else {
+                        theme.success
+                    };
+                    out.push(
+                        div().w_full().pb(px(8.)).child(
+                            card(cx)
+                                .id(SharedString::from(format!("session-{id}")))
+                                .px(px(shell::PAGE_PADDING_X / 2.))
+                                .py(px(12.))
+                                .h(px(74.))
+                                .overflow_hidden()
+                                .gap(px(4.))
+                                .cursor_pointer()
+                                .hover(|style| style.bg(theme.secondary))
+                                .child(
+                                    h_flex()
+                                        .gap(px(8.))
+                                        .child(div().size(px(8.)).rounded_full().bg(tone))
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .truncate()
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .child(session.display_title().to_owned()),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_shrink_0()
+                                                .child(tag(session.status.clone(), cx)),
+                                        )
+                                        .when(session.paused, |el| {
+                                            el.child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .child(tag("已暂停".into(), cx)),
+                                            )
+                                        })
+                                        .child(
+                                            div().flex_shrink_0().child(
+                                                Button::new(SharedString::from(format!(
+                                                    "del-session-{index}"
+                                                )))
+                                                .danger()
+                                                .label("删除")
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    view.delete_session(del_id.clone(), cx);
+                                                })),
+                                            ),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                        .text_color(theme.muted_foreground)
+                                        .child(format!(
+                                            "{} · {} · 第 {} 轮 · {} tokens",
+                                            session.mode,
+                                            session.phase,
+                                            session.rounds,
+                                            session.tokens
+                                        )),
+                                )
+                                .on_click(cx.listener(move |view, _, _, cx| {
+                                    view.open_session(id.clone(), cx)
+                                })),
                         ),
-                )
-                .child(
-                    div()
-                        .text_size(px(theme::FONT_SIZE_SUB))
-                        .text_color(theme.muted_foreground)
-                        .child(format!(
-                            "{} · {} · 第 {} 轮 · {} tokens",
-                            session.mode, session.phase, session.rounds, session.tokens
-                        )),
-                )
-                .on_click(cx.listener(move |view, _, _, cx| view.open_session(id.clone(), cx)));
-            list = list.child(row);
-        }
-        list
+                    );
+                }
+                out
+            }),
+        )
+        .size_full();
+        div().size_full().overflow_hidden().child(vlist)
     }
 
     pub(crate) fn render_rows(&self, rows: &[Row], id_prefix: &str, _cx: &App) -> Stateful<Div> {
