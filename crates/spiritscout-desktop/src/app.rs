@@ -177,7 +177,11 @@ pub struct AppView {
     pub skill_query: Entity<InputState>,
     /// 正在编辑的 Skill：`(skill_id, expected_version, file_path)`。
     pub editing_skill: Option<(String, i64, String)>,
+    /// Skill 弹窗是否处于只读全文浏览模式（`false` 为编辑模式）。
+    pub skill_preview_mode: bool,
     pub skill_editor: Entity<TextareaState>,
+    /// 正在全文浏览的经验条目。
+    pub viewing_experience: Option<Row>,
     pub rename_input: Entity<InputState>,
     pub session_model_input: Entity<InputState>,
     pub asset_project_input: Entity<InputState>,
@@ -403,7 +407,9 @@ impl AppView {
             agent_model_input,
             skill_query,
             editing_skill: None,
+            skill_preview_mode: false,
             skill_editor,
+            viewing_experience: None,
             rename_input,
             session_model_input,
             asset_project_input,
@@ -605,13 +611,28 @@ impl AppView {
                 let alive = this
                     .update(cx, |view, cx| {
                         view.status.online = online;
-                        if let Some(value) = resources {
-                            view.status.cpu_percent = number(&value, &["system", "cpu_percent"]);
+                        if let Some(value) = resources.as_ref() {
+                            view.status.cpu_percent = number(value, &["system", "cpu_percent"]);
                             view.status.memory_percent =
-                                number(&value, &["system", "memory_percent"]);
+                                number(value, &["system", "memory_percent"]);
                         }
-                        if view.section == Section::Workspace {
-                            view.load_workspace_detail(cx);
+                        match view.section {
+                            Section::Settings => {
+                                if let Some(value) = resources.as_ref() {
+                                    let mut out = Vec::new();
+                                    pages::flatten(value, "", &mut out);
+                                    if !out.is_empty() {
+                                        view.metrics = out;
+                                    }
+                                }
+                            }
+                            Section::Dashboard => {
+                                view.load_metrics(&["/api/dashboard", "/api/system/resources"], cx);
+                            }
+                            Section::Workspace => {
+                                view.load_workspace_detail(cx);
+                            }
+                            _ => {}
                         }
                         cx.notify();
                     })
@@ -1550,9 +1571,33 @@ impl AppView {
         .detach();
     }
 
+    pub fn open_skill_viewer(
+        &mut self,
+        skill_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_skill_modal(skill_id, true, window, cx);
+    }
+
     pub fn open_skill_editor(
         &mut self,
         skill_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_skill_modal(skill_id, false, window, cx);
+    }
+
+    pub fn toggle_skill_preview_mode(&mut self, cx: &mut Context<Self>) {
+        self.skill_preview_mode = !self.skill_preview_mode;
+        cx.notify();
+    }
+
+    fn open_skill_modal(
+        &mut self,
+        skill_id: String,
+        preview_mode: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1593,6 +1638,7 @@ impl AppView {
                             });
                         view.skill_editor
                             .update(cx, |s, cx| s.set_value(content, window, cx));
+                        view.skill_preview_mode = preview_mode;
                         view.editing_skill = Some((skill_id, version, path));
                     }
                     Err(err) => view.set_toast(format!("读取 Skill 失败：{err}"), cx),
@@ -1606,6 +1652,16 @@ impl AppView {
 
     pub fn close_skill_editor(&mut self, cx: &mut Context<Self>) {
         self.editing_skill = None;
+        cx.notify();
+    }
+
+    pub fn open_experience_viewer(&mut self, row: Row, cx: &mut Context<Self>) {
+        self.viewing_experience = Some(row);
+        cx.notify();
+    }
+
+    pub fn close_experience_viewer(&mut self, cx: &mut Context<Self>) {
+        self.viewing_experience = None;
         cx.notify();
     }
 

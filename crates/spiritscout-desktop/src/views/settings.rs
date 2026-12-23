@@ -16,6 +16,7 @@ use gpui_kit::*;
 
 use crate::app::AppView;
 use crate::nav::Section;
+use crate::shell;
 use crate::theme;
 
 use super::common::{card, empty_hint, tag};
@@ -201,6 +202,132 @@ impl AppView {
         div().size_full().child(list)
     }
 
+    pub(crate) fn render_experience_viewer_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = cx.theme();
+        let row = self.viewing_experience.clone();
+        let (id, title, subtitle, tags) = match row {
+            Some(r) => (r.id, r.title, r.subtitle, r.tags),
+            None => (String::new(), String::new(), String::new(), Vec::new()),
+        };
+        let del_id = id.clone();
+        let mut tag_row = h_flex().gap(px(6.)).flex_shrink_0();
+        for text in &tags {
+            tag_row = tag_row.child(tag(text.clone(), cx));
+        }
+        div()
+            .id("experience-viewer-backdrop")
+            .occlude()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(shell::rgba_hex("#00000055"))
+            .child(
+                v_flex()
+                    .w(relative(0.86))
+                    .max_w(px(960.))
+                    .h(relative(0.78))
+                    .max_h(px(680.))
+                    .p(px(24.))
+                    .gap(px(12.))
+                    .rounded(px(theme::RADIUS_LARGE))
+                    .bg(theme.popover)
+                    .border_1()
+                    .border_color(theme.border)
+                    .text_color(theme.foreground)
+                    .child(
+                        h_flex()
+                            .flex_shrink_0()
+                            .justify_between()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_size(px(18.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("经验详情"),
+                            )
+                            .child(
+                                Button::new("close-exp-viewer-top")
+                                    .icon(IconName::Close)
+                                    .on_click(cx.listener(|view, _, _, cx| {
+                                        view.close_experience_viewer(cx)
+                                    })),
+                            ),
+                    )
+                    .when(!id.is_empty(), |el| {
+                        el.child(
+                            div()
+                                .flex_shrink_0()
+                                .text_size(px(theme::FONT_SIZE_SUB))
+                                .text_color(theme.muted_foreground)
+                                .child(format!("ID：{id}")),
+                        )
+                    })
+                    .when(!tags.is_empty(), |el| el.child(tag_row))
+                    .child(
+                        v_flex()
+                            .id("exp-viewer-scroll")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .p(px(16.))
+                            .gap(px(12.))
+                            .rounded(px(theme::RADIUS_MEDIUM))
+                            .bg(theme.background)
+                            .border_1()
+                            .border_color(theme.border)
+                            .child(
+                                div()
+                                    .w_full()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_size(px(15.))
+                                    .child(title),
+                            )
+                            .when(!subtitle.is_empty(), |el| {
+                                el.child(
+                                    div()
+                                        .w_full()
+                                        .text_size(px(theme::FONT_SIZE))
+                                        .text_color(theme.muted_foreground)
+                                        .child(subtitle),
+                                )
+                            }),
+                    )
+                    .child(
+                        h_flex()
+                            .flex_shrink_0()
+                            .justify_end()
+                            .gap(px(8.))
+                            .when(!del_id.is_empty(), |el| {
+                                el.child(
+                                    Button::new("del-exp-from-viewer")
+                                        .danger()
+                                        .label("删除该经验")
+                                        .on_click(cx.listener(move |view, _, _, cx| {
+                                            view.close_experience_viewer(cx);
+                                            view.delete_experience(del_id.clone(), cx);
+                                        })),
+                                )
+                            })
+                            .child(
+                                Button::new("close-exp-viewer")
+                                    .primary()
+                                    .label("关闭")
+                                    .on_click(cx.listener(|view, _, _, cx| {
+                                        view.close_experience_viewer(cx)
+                                    })),
+                            ),
+                    ),
+            )
+    }
+
     pub(crate) fn render_experience_page(&self, cx: &mut Context<Self>) -> Div {
         let top_bar = card(cx)
             .p(px(12.))
@@ -300,11 +427,17 @@ impl AppView {
                     .gap(px(8.));
                 for (index, row) in page.rows.iter().enumerate() {
                     let id = row.id.clone();
+                    let row_for_view = row.clone();
                     list = list.child(
                         card(cx)
                             .id(SharedString::from(format!("exp-{index}")))
                             .px(px(16.))
                             .py(px(12.))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(cx.theme().secondary))
+                            .on_click(cx.listener(move |view, _, _, cx| {
+                                view.open_experience_viewer(row_for_view.clone(), cx)
+                            }))
                             .child(
                                 h_flex()
                                     .gap(px(8.))
@@ -336,6 +469,7 @@ impl AppView {
                                             .danger()
                                             .label("删除")
                                             .on_click(cx.listener(move |view, _, _, cx| {
+                                                cx.stop_propagation();
                                                 view.delete_experience(id.clone(), cx)
                                             })),
                                         ),

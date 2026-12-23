@@ -44,8 +44,10 @@ impl AppView {
             .bg(shell::rgba_hex("#00000055"))
             .child(
                 v_flex()
-                    .w(px(700.))
-                    .h(px(520.))
+                    .w(relative(0.88))
+                    .max_w(px(1080.))
+                    .h(relative(0.86))
+                    .max_h(px(780.))
                     .p(px(24.))
                     .gap(px(12.))
                     .rounded(px(theme::RADIUS_LARGE))
@@ -55,6 +57,7 @@ impl AppView {
                     .text_color(theme.foreground)
                     .child(
                         h_flex()
+                            .flex_shrink_0()
                             .justify_between()
                             .child(
                                 div()
@@ -70,15 +73,20 @@ impl AppView {
                                     ),
                             ),
                     )
-                    .child(Input::new(&self.mcp_name_input))
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .child(Input::new(&self.mcp_name_input)),
+                    )
                     .child(
                         div()
                             .flex_1()
                             .min_h_0()
-                            .child(Textarea::new(&self.mcp_editor)),
+                            .child(Textarea::new(&self.mcp_editor).h(relative(1.))),
                     )
                     .child(
                         h_flex()
+                            .flex_shrink_0()
                             .justify_end()
                             .gap(px(8.))
                             .child(
@@ -234,6 +242,31 @@ impl AppView {
     pub(crate) fn render_skill_editor_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme();
         let (skill_id, version, path) = self.editing_skill.clone().unwrap_or_default();
+        let preview = self.skill_preview_mode;
+        let full_text = self.skill_editor.read(cx).value().to_string();
+        let header_title = if preview {
+            format!("浏览 Skill：{skill_id} ({path} · v{version})")
+        } else {
+            format!("编辑 Skill：{skill_id} ({path} · v{version})")
+        };
+        let body = if preview {
+            v_flex()
+                .id("skill-reader-scroll")
+                .size_full()
+                .overflow_y_scroll()
+                .p(px(16.))
+                .rounded(px(theme::RADIUS_MEDIUM))
+                .bg(theme.background)
+                .border_1()
+                .border_color(theme.border)
+                .text_size(px(theme::FONT_SIZE))
+                .child(div().w_full().child(full_text))
+                .into_any_element()
+        } else {
+            Textarea::new(&self.skill_editor)
+                .h(relative(1.))
+                .into_any_element()
+        };
         div()
             .id("skill-editor-backdrop")
             .occlude()
@@ -248,8 +281,10 @@ impl AppView {
             .bg(shell::rgba_hex("#00000055"))
             .child(
                 v_flex()
-                    .w(px(760.))
-                    .h(px(560.))
+                    .w(relative(0.9))
+                    .max_w(px(1120.))
+                    .h(relative(0.88))
+                    .max_h(px(820.))
                     .p(px(24.))
                     .gap(px(12.))
                     .rounded(px(theme::RADIUS_LARGE))
@@ -259,42 +294,63 @@ impl AppView {
                     .text_color(theme.foreground)
                     .child(
                         h_flex()
+                            .flex_shrink_0()
                             .justify_between()
+                            .gap(px(8.))
                             .child(
                                 div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
                                     .text_size(px(18.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child(format!("编辑 Skill：{skill_id} ({path} · v{version})")),
+                                    .child(header_title),
                             )
                             .child(
-                                Button::new("close-skill-editor-top")
-                                    .icon(IconName::Close)
-                                    .on_click(
-                                        cx.listener(|view, _, _, cx| view.close_skill_editor(cx)),
+                                h_flex()
+                                    .flex_shrink_0()
+                                    .gap(px(8.))
+                                    .child(
+                                        Button::new("toggle-skill-preview")
+                                            .label(if preview {
+                                                "切换到编辑"
+                                            } else {
+                                                "全文浏览"
+                                            })
+                                            .on_click(cx.listener(|view, _, _, cx| {
+                                                view.toggle_skill_preview_mode(cx)
+                                            })),
+                                    )
+                                    .child(
+                                        Button::new("close-skill-editor-top")
+                                            .icon(IconName::Close)
+                                            .on_click(cx.listener(|view, _, _, cx| {
+                                                view.close_skill_editor(cx)
+                                            })),
                                     ),
                             ),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_h_0()
-                            .child(Textarea::new(&self.skill_editor)),
-                    )
+                    .child(div().flex_1().min_h_0().child(body))
                     .child(
                         h_flex()
+                            .flex_shrink_0()
                             .justify_end()
                             .gap(px(8.))
                             .child(Button::new("close-skill-editor").label("关闭").on_click(
                                 cx.listener(|view, _, _, cx| view.close_skill_editor(cx)),
                             ))
-                            .child(
-                                Button::new("save-skill-editor")
-                                    .primary()
-                                    .label("保存")
-                                    .on_click(
-                                        cx.listener(|view, _, _, cx| view.save_skill_editor(cx)),
-                                    ),
-                            ),
+                            .when(!preview, |el| {
+                                el.child(
+                                    Button::new("save-skill-editor")
+                                        .primary()
+                                        .label("保存")
+                                        .on_click(
+                                            cx.listener(|view, _, _, cx| {
+                                                view.save_skill_editor(cx)
+                                            }),
+                                        ),
+                                )
+                            }),
                     ),
             )
     }
@@ -332,6 +388,7 @@ impl AppView {
                     .overflow_y_scroll()
                     .gap(px(8.));
                 for (index, row) in page.rows.iter().enumerate() {
+                    let sid_view = row.id.clone();
                     let sid_edit = row.id.clone();
                     let sid_export = row.id.clone();
                     let sid_toggle = row.id.clone();
@@ -348,6 +405,11 @@ impl AppView {
                             .px(px(16.))
                             .py(px(12.))
                             .gap(px(4.))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(cx.theme().secondary))
+                            .on_click(cx.listener(move |view, _, window, cx| {
+                                view.open_skill_viewer(sid_view.clone(), window, cx)
+                            }))
                             .child(
                                 h_flex()
                                     .gap(px(8.))
@@ -383,6 +445,7 @@ impl AppView {
                                                 .label("编辑")
                                                 .on_click(cx.listener(
                                                     move |view, _, window, cx| {
+                                                        cx.stop_propagation();
                                                         view.open_skill_editor(
                                                             sid_edit.clone(),
                                                             window,
@@ -397,6 +460,7 @@ impl AppView {
                                                 )))
                                                 .label("导出")
                                                 .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
                                                     view.export_skill(sid_export.clone(), cx)
                                                 })),
                                             )
@@ -406,6 +470,7 @@ impl AppView {
                                                 )))
                                                 .label(if enabled { "停用" } else { "启用" })
                                                 .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
                                                     view.toggle_skill(
                                                         sid_toggle.clone(),
                                                         ver,
@@ -421,6 +486,7 @@ impl AppView {
                                                 .danger()
                                                 .label("删除")
                                                 .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
                                                     view.delete_skill(sid_del.clone(), ver, cx)
                                                 })),
                                             ),

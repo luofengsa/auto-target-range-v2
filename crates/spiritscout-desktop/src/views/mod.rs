@@ -249,6 +249,9 @@ impl AppView {
             .when(self.editing_mcp.is_some(), |el| {
                 el.child(self.render_mcp_editor_modal(cx))
             })
+            .when(self.viewing_experience.is_some(), |el| {
+                el.child(self.render_experience_viewer_modal(cx))
+            })
     }
 }
 
