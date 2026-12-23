@@ -32,33 +32,15 @@ use crate::theme;
 use common::{card, center_message};
 
 impl AppView {
-    /// 统一融合的原生自定义标题栏：左侧品牌标识 + 右侧原生窗口控制按钮。
+    /// 统一融合的原生自定义标题栏：左侧简洁品牌文字 + 右侧原生窗口控制按钮。
     fn render_title_bar(&self, cx: &App) -> impl IntoElement {
         let theme = cx.theme();
-        TitleBar::new().child(
-            h_flex()
-                .items_center()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .size(px(18.))
-                        .rounded(px(5.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(theme.accent)
-                        .text_color(theme.primary)
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BOLD)
-                        .child("灵"),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.foreground)
-                        .child(format!("灵枢 · SpiritScout v{}", crate::VERSION)),
-                ),
+        TitleBar::new().bg(theme.background).child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(theme.muted_foreground)
+                .child(format!("灵枢 · SpiritScout v{}", crate::VERSION)),
         )
     }
 
@@ -240,18 +222,6 @@ impl AppView {
             .overflow_hidden()
             .child(sidebar)
             .child(main)
-            .when(self.show_new_task, |el| {
-                el.child(self.render_new_task_modal(cx))
-            })
-            .when(self.editing_skill.is_some(), |el| {
-                el.child(self.render_skill_editor_modal(cx))
-            })
-            .when(self.editing_mcp.is_some(), |el| {
-                el.child(self.render_mcp_editor_modal(cx))
-            })
-            .when(self.viewing_experience.is_some(), |el| {
-                el.child(self.render_experience_viewer_modal(cx))
-            })
     }
 }
 
@@ -263,11 +233,25 @@ impl Render for AppView {
             Phase::Login => self.render_login(cx),
             Phase::Ready => self.render_ready(cx),
         };
+        let is_ready = matches!(self.phase, Phase::Ready);
         v_flex()
+            .relative()
             .size_full()
             .overflow_hidden()
             .bg(cx.theme().background)
             .child(self.render_title_bar(cx))
             .child(div().flex_1().min_h_0().overflow_hidden().child(content))
+            .when(is_ready && self.show_new_task, |el| {
+                el.child(self.render_new_task_modal(cx))
+            })
+            .when(is_ready && self.editing_skill.is_some(), |el| {
+                el.child(self.render_skill_editor_modal(cx))
+            })
+            .when(is_ready && self.editing_mcp.is_some(), |el| {
+                el.child(self.render_mcp_editor_modal(cx))
+            })
+            .when(is_ready && self.viewing_experience.is_some(), |el| {
+                el.child(self.render_experience_viewer_modal(cx))
+            })
     }
 }

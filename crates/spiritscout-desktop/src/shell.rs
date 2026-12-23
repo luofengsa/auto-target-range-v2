@@ -117,15 +117,14 @@ fn brand(online: bool, cx: &App) -> Div {
         .py(px(6.))
         .child(
             div()
-                .size(px(38.))
+                .size(px(36.))
                 .rounded(px(10.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(theme.accent)
-                .text_color(theme.primary)
-                .font_weight(FontWeight::BOLD)
-                .child("灵"),
+                .bg(theme.primary)
+                .text_color(theme.primary_foreground)
+                .child(Icon::new(IconName::Radar).size(px(20.))),
         )
         .child(
             v_flex()

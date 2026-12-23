@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! 任务列表、新建任务弹窗、通用资源列表与指标页。
@@ -27,11 +27,11 @@ impl AppView {
     pub(crate) fn render_new_task_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme();
         let modes = [
-            ("src", "SRC"),
-            ("ctf", "CTF"),
+            ("src", "SRC 漏洞挖掘"),
+            ("ctf", "CTF 解题"),
             ("competition", "智能体竞赛"),
         ];
-        let mut mode_row = h_flex().gap(px(8.));
+        let mut mode_row = h_flex().w_full().gap(px(8.));
         for (value, label) in modes {
             let active = self.new_task_mode == value;
             let button = if active {
@@ -44,6 +44,13 @@ impl AppView {
             .on_click(cx.listener(move |view, _, _, cx| view.set_new_task_mode(value, cx)));
             mode_row = mode_row.child(button);
         }
+        let field_label = |text: &'static str, cx: &App| {
+            div()
+                .text_size(px(theme::FONT_SIZE_SUB))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.theme().muted_foreground)
+                .child(text)
+        };
         div()
             .id("new-task-backdrop")
             .occlude()
@@ -58,9 +65,9 @@ impl AppView {
             .bg(shell::rgba_hex("#00000055"))
             .child(
                 v_flex()
-                    .w(px(520.))
-                    .p(px(24.))
-                    .gap(px(12.))
+                    .w(px(620.))
+                    .p(px(28.))
+                    .gap(px(16.))
                     .rounded(px(theme::RADIUS_LARGE))
                     .bg(theme.popover)
                     .border_1()
@@ -68,12 +75,24 @@ impl AppView {
                     .text_color(theme.foreground)
                     .child(
                         h_flex()
+                            .items_start()
                             .justify_between()
+                            .gap(px(12.))
                             .child(
-                                div()
-                                    .text_size(px(20.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("新建任务"),
+                                v_flex()
+                                    .gap(px(4.))
+                                    .child(
+                                        div()
+                                            .text_size(px(20.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child("新建任务"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(theme::FONT_SIZE_SUB))
+                                            .text_color(theme.muted_foreground)
+                                            .child("选择运行模式并填写目标信息"),
+                                    ),
                             )
                             .child(
                                 Button::new("close-new-task")
@@ -84,53 +103,124 @@ impl AppView {
                             ),
                     )
                     .child(
-                        div()
-                            .text_size(px(theme::FONT_SIZE_SUB))
-                            .text_color(theme.muted_foreground)
-                            .child("运行模式"),
-                    )
-                    .child(mode_row)
-                    .child(Input::new(&self.new_task_title))
-                    .child(Input::new(&self.new_task_target))
-                    .child(Input::new(&self.new_task_mission))
-                    .child(
-                        h_flex()
+                        v_flex()
                             .gap(px(8.))
-                            .child(div().flex_1().child(Input::new(&self.new_task_project_id)))
-                            .child(div().flex_1().child(Input::new(&self.new_task_model))),
+                            .child(field_label("运行模式", cx))
+                            .child(mode_row),
                     )
                     .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .child(div().flex_1().child(Input::new(&self.new_task_excluded)))
+                        v_flex()
+                            .gap(px(12.))
                             .child(
-                                Button::new("toggle-new-task-nollm")
-                                    .label(if self.new_task_no_llm {
-                                        "无模型：开"
-                                    } else {
-                                        "无模型：关"
-                                    })
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.toggle_new_task_no_llm(cx)
-                                    })),
+                                v_flex()
+                                    .gap(px(6.))
+                                    .child(field_label("任务标题（可选）", cx))
+                                    .child(Input::new(&self.new_task_title)),
                             )
                             .child(
-                                Button::new("toggle-new-task-wp")
-                                    .label(if self.new_task_generate_wp {
-                                        "生成 WP：开"
-                                    } else {
-                                        "生成 WP：关"
-                                    })
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.toggle_new_task_generate_wp(cx)
-                                    })),
+                                v_flex()
+                                    .gap(px(6.))
+                                    .child(field_label("目标地址", cx))
+                                    .child(Input::new(&self.new_task_target)),
+                            )
+                            .child(
+                                v_flex()
+                                    .gap(px(6.))
+                                    .child(field_label("任务目标与规则说明", cx))
+                                    .child(Input::new(&self.new_task_mission)),
+                            )
+                            .child(
+                                h_flex()
+                                    .gap(px(12.))
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap(px(6.))
+                                            .child(field_label("归属项目 ID（可选）", cx))
+                                            .child(Input::new(&self.new_task_project_id)),
+                                    )
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap(px(6.))
+                                            .child(field_label("首选模型 Key（可选）", cx))
+                                            .child(Input::new(&self.new_task_model)),
+                                    ),
+                            )
+                            .child(
+                                v_flex()
+                                    .gap(px(6.))
+                                    .child(field_label("排除资产（逗号分隔，可选）", cx))
+                                    .child(Input::new(&self.new_task_excluded)),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .px(px(14.))
+                            .py(px(10.))
+                            .rounded(px(theme::RADIUS_MEDIUM))
+                            .bg(theme.muted)
+                            .border_1()
+                            .border_color(theme.border)
+                            .justify_between()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(theme.muted_foreground)
+                                    .child("高级执行选项"),
+                            )
+                            .child(
+                                h_flex()
+                                    .flex_shrink_0()
+                                    .gap(px(8.))
+                                    .child(
+                                        if self.new_task_no_llm {
+                                            Button::new("toggle-new-task-nollm")
+                                                .primary()
+                                                .label("无模型：开")
+                                        } else {
+                                            Button::new("toggle-new-task-nollm").label("无模型：关")
+                                        }
+                                        .on_click(
+                                            cx.listener(|view, _, _, cx| {
+                                                view.toggle_new_task_no_llm(cx)
+                                            }),
+                                        ),
+                                    )
+                                    .child(
+                                        if self.new_task_generate_wp {
+                                            Button::new("toggle-new-task-wp")
+                                                .primary()
+                                                .label("自动生成 WP：开")
+                                        } else {
+                                            Button::new("toggle-new-task-wp")
+                                                .label("自动生成 WP：关")
+                                        }
+                                        .on_click(
+                                            cx.listener(|view, _, _, cx| {
+                                                view.toggle_new_task_generate_wp(cx)
+                                            }),
+                                        ),
+                                    ),
                             ),
                     )
                     .when_some(self.new_task_error.clone(), |el, err| {
-                        el.child(div().text_color(cx.theme().danger).child(err))
+                        el.child(
+                            div()
+                                .text_size(px(theme::FONT_SIZE_SUB))
+                                .text_color(cx.theme().danger)
+                                .child(err),
+                        )
                     })
                     .child(
                         h_flex()
+                            .pt(px(12.))
+                            .border_t_1()
+                            .border_color(theme.border)
                             .justify_end()
                             .gap(px(8.))
                             .child(
@@ -283,9 +373,19 @@ impl AppView {
         if self.metrics.is_empty() {
             return card(cx).child(empty_hint("正在加载…", cx));
         }
-        let mut grid = card(cx);
+        // 仪表盘同时包含 `/api/dashboard` 的 `resources.*` 与 `/api/system/resources`，
+        // 按显示标签去重并保留较新的值（后者）。
+        let mut dedup: Vec<(String, String)> = Vec::with_capacity(self.metrics.len());
         for (key, value) in &self.metrics {
             let (label, shown) = localize_metric(key, value);
+            if let Some(pos) = dedup.iter().position(|(existing, _)| existing == &label) {
+                dedup[pos].1 = shown;
+            } else {
+                dedup.push((label, shown));
+            }
+        }
+        let mut grid = card(cx);
+        for (label, shown) in dedup {
             grid = grid.child(
                 h_flex()
                     .px(px(16.))
