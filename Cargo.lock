@@ -6857,7 +6857,6 @@ dependencies = [
  "serde_json",
  "spiritscout-api",
  "spiritscout-server",
- "tokio",
 ]
 
 [[package]]

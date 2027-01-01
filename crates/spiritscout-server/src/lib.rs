@@ -97,6 +97,56 @@ pub async fn serve(listener: tokio::net::TcpListener, router: Router) -> std::io
     axum::serve(listener, router).await
 }
 
+/// 在后台线程创建 2 线程 Tokio 运行时并内嵌启动 HTTP 服务，返回实际监听地址（如 `http://127.0.0.1:54321`）。
+pub fn spawn_embedded(cfg: ServerConfig) -> Result<String, String> {
+    let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+    std::thread::Builder::new()
+        .name("spiritscout-server".to_owned())
+        .spawn(move || {
+            let rt = match tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+            {
+                Ok(rt) => rt,
+                Err(e) => {
+                    let _ = tx.send(Err(format!("创建 tokio 运行时失败：{e}")));
+                    return;
+                }
+            };
+            rt.block_on(async move {
+                let router = match build_router(&cfg) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        let _ = tx.send(Err(format!("构建后端路由失败：{e}")));
+                        return;
+                    }
+                };
+                let bind_addr = format!("{}:{}", cfg.host, cfg.port);
+                let listener = match tokio::net::TcpListener::bind(&bind_addr).await {
+                    Ok(l) => l,
+                    Err(e) => {
+                        let _ = tx.send(Err(format!("绑定本地端口 {bind_addr} 失败：{e}")));
+                        return;
+                    }
+                };
+                let addr = match listener.local_addr() {
+                    Ok(a) => a,
+                    Err(e) => {
+                        let _ = tx.send(Err(format!("读取本地监听地址失败：{e}")));
+                        return;
+                    }
+                };
+                let url = format!("http://{addr}");
+                let _ = tx.send(Ok(url));
+                let _ = axum::serve(listener, router).await;
+            });
+        })
+        .map_err(|e| format!("启动内嵌后端线程失败：{e}"))?;
+
+    rx.recv().map_err(|_| "内嵌后端线程意外退出".to_owned())?
+}
+
 /// 构造 `spiritscout-server` 路由。
 pub fn build_router(config: &ServerConfig) -> Result<Router, proxy::ProxyError> {
     let proxy = match &config.upstream_url {

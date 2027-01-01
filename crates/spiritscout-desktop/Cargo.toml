@@ -26,7 +26,6 @@ spiritscout-api.workspace = true
 spiritscout-server.workspace = true
 gpui-kit.workspace = true
 serde_json.workspace = true
-tokio = { version = "1", features = ["rt-multi-thread", "net"] }
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3.0.12"
