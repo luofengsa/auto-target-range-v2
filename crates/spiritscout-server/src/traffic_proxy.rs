@@ -22,6 +22,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use base64::Engine as _;
+use futures_util::StreamExt;
 use rcgen::{BasicConstraints, CertificateParams, DistinguishedName, DnType, IsCa, KeyPair};
 use rusqlite::{Connection, params};
 use serde::Serialize;
@@ -584,7 +585,8 @@ async fn handle_client(mut client: TcpStream, state: ProxyState) -> std::io::Res
     let mut req_headers = Vec::new();
     let mut proxy_auth = None;
     let mut host_header = None;
-    let mut content_length: usize = 0;
+    let mut content_length: u64 = 0;
+    let mut invalid_content_length = false;
     for line in lines {
         if let Some((k, v)) = line.split_once(':') {
             let key = k.trim().to_owned();
@@ -594,7 +596,10 @@ async fn handle_client(mut client: TcpStream, state: ProxyState) -> std::io::Res
             } else if key.eq_ignore_ascii_case("host") {
                 host_header = Some(val.clone());
             } else if key.eq_ignore_ascii_case("content-length") {
-                content_length = val.parse().unwrap_or(0);
+                match val.parse::<u64>() {
+                    Ok(len) => content_length = len,
+                    Err(_) => invalid_content_length = true,
+                }
             }
             req_headers.push((key, val));
         }
@@ -654,9 +659,27 @@ async fn handle_client(mut client: TcpStream, state: ProxyState) -> std::io::Res
         return Ok(());
     }
 
+    if invalid_content_length {
+        client
+            .write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
+            .await?;
+        return Ok(());
+    }
+    if content_length > BODY_LIMIT {
+        client
+            .write_all(b"HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\n\r\n")
+            .await?;
+        return Ok(());
+    }
+
+    let target_len = content_length as usize;
     let mut req_body = buf[header_end..].to_vec();
-    while req_body.len() < content_length {
-        let n = client.read(&mut chunk).await?;
+    if req_body.len() > target_len {
+        req_body.truncate(target_len);
+    }
+    while req_body.len() < target_len {
+        let to_read = (target_len - req_body.len()).min(chunk.len());
+        let n = client.read(&mut chunk[..to_read]).await?;
         if n == 0 {
             break;
         }
@@ -686,28 +709,76 @@ async fn handle_client(mut client: TcpStream, state: ProxyState) -> std::io::Res
         Ok(resp) => {
             let status_code = resp.status().as_u16();
             let reason = resp.status().canonical_reason().unwrap_or("");
-            let raw_headers: Vec<(String, String)> = resp
-                .headers()
-                .iter()
-                .map(|(k, v)| (k.as_str().to_owned(), v.to_str().unwrap_or("").to_owned()))
-                .filter(|(k, _)| {
-                    !k.eq_ignore_ascii_case(PROXY_ERROR_HEADER)
-                        && !k.eq_ignore_ascii_case(PROXY_TIMEOUT_HEADER)
-                })
-                .collect();
-            let body = resp.bytes().await.unwrap_or_default();
-            res_sink.write_chunk(&body);
+            // 限制上游响应头累计字节数，避免恶意或异常响应导致无界内存分配。
+            let mut header_bytes = 0usize;
+            let mut raw_headers: Vec<(String, String)> = Vec::new();
+            for (k, v) in resp.headers() {
+                let name = k.as_str();
+                if name.eq_ignore_ascii_case(PROXY_ERROR_HEADER)
+                    || name.eq_ignore_ascii_case(PROXY_TIMEOUT_HEADER)
+                {
+                    continue;
+                }
+                let val = v.to_str().unwrap_or("");
+                let entry_len = name.len().saturating_add(val.len());
+                if header_bytes.saturating_add(entry_len) > HEADER_BUDGET {
+                    break;
+                }
+                header_bytes += entry_len;
+                raw_headers.push((name.to_owned(), val.to_owned()));
+            }
 
-            let mut reply = format!("HTTP/1.1 {status_code} {reason}\r\n");
-            for (k, v) in strip_hop_headers(&raw_headers, false) {
-                if !k.eq_ignore_ascii_case("content-length") {
-                    reply.push_str(&format!("{k}: {v}\r\n"));
+            let mut stream = resp.bytes_stream();
+            let mut body = Vec::new();
+            let mut streaming = false;
+            let mut body_ok = true;
+            while let Some(item) = stream.next().await {
+                match item {
+                    Ok(chunk) => {
+                        res_sink.write_chunk(&chunk);
+                        if !streaming {
+                            if body.len().saturating_add(chunk.len()) <= BODY_LIMIT as usize {
+                                body.extend_from_slice(&chunk);
+                            } else {
+                                // 响应体超过 32 MiB：切换为直通流式写出，避免内存无界增长且不中断流量。
+                                streaming = true;
+                                let reply =
+                                    format_response_head(status_code, reason, &raw_headers, None);
+                                let _ = client.write_all(reply.as_bytes()).await;
+                                let _ = client.write_all(&body).await;
+                                body.clear();
+                                body.shrink_to_fit();
+                                let _ = client.write_all(&chunk).await;
+                            }
+                        } else {
+                            let _ = client.write_all(&chunk).await;
+                        }
+                    }
+                    Err(_) => {
+                        body_ok = false;
+                        break;
+                    }
                 }
             }
-            reply.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
-            let _ = client.write_all(reply.as_bytes()).await;
-            let _ = client.write_all(&body).await;
-            (Some(status_code), raw_headers, None)
+            if !streaming {
+                if body_ok {
+                    let reply =
+                        format_response_head(status_code, reason, &raw_headers, Some(body.len()));
+                    let _ = client.write_all(reply.as_bytes()).await;
+                    let _ = client.write_all(&body).await;
+                } else {
+                    let reply = format!(
+                        "HTTP/1.1 502 Bad Gateway\r\n{PROXY_ERROR_HEADER}: UpstreamBodyError\r\nContent-Length: 0\r\n\r\n"
+                    );
+                    let _ = client.write_all(reply.as_bytes()).await;
+                }
+            }
+            let err_opt = if body_ok {
+                None
+            } else {
+                Some("UpstreamBodyError".to_owned())
+            };
+            (Some(status_code), raw_headers, err_opt)
         }
         Err(err) => {
             let timeout = err.is_timeout();
@@ -740,6 +811,26 @@ async fn handle_client(mut client: TcpStream, state: ProxyState) -> std::io::Res
         error,
     });
     Ok(())
+}
+
+/// 组装转发给客户端的 HTTP/1.1 响应头；`content_length` 为 `None` 时走无长度的 `Connection: close` 流式写出。
+fn format_response_head(
+    status_code: u16,
+    reason: &str,
+    headers: &[(String, String)],
+    content_length: Option<usize>,
+) -> String {
+    let mut reply = format!("HTTP/1.1 {status_code} {reason}\r\n");
+    for (k, v) in strip_hop_headers(headers, false) {
+        if !k.eq_ignore_ascii_case("content-length") {
+            reply.push_str(&format!("{k}: {v}\r\n"));
+        }
+    }
+    match content_length {
+        Some(len) => reply.push_str(&format!("Content-Length: {len}\r\n\r\n")),
+        None => reply.push_str("Connection: close\r\n\r\n"),
+    }
+    reply
 }
 
 #[cfg(test)]
@@ -838,6 +929,49 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM requests", [], |r| r.get(0))
             .unwrap();
         assert_eq!(count, 1);
+
+        proxy.stop();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn rejects_oversized_and_invalid_content_length() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-traffic-proxy-limit");
+        let _ = std::fs::remove_dir_all(&dir);
+        let secret = "k".repeat(32);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let proxy = start_recording_proxy(
+            ProxyConfig {
+                root: dir.clone(),
+                secret: secret.clone(),
+            },
+            tx,
+        )
+        .await
+        .unwrap();
+        let token = base64::engine::general_purpose::STANDARD.encode(format!("agent:{secret}"));
+
+        // 超过 32 MiB 的 Content-Length 应直接返回 413 而不分配请求体内存。
+        let mut stream = TcpStream::connect(proxy.addr).await.unwrap();
+        let req = format!(
+            "POST http://127.0.0.1:9/upload HTTP/1.1\r\nHost: 127.0.0.1:9\r\nProxy-Authorization: Basic {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            BODY_LIMIT + 1
+        );
+        stream.write_all(req.as_bytes()).await.unwrap();
+        let mut resp = String::new();
+        stream.read_to_string(&mut resp).await.unwrap();
+        assert!(resp.starts_with("HTTP/1.1 413"), "unexpected resp: {resp}");
+
+        // 非法的 Content-Length 应返回 400。
+        let mut stream = TcpStream::connect(proxy.addr).await.unwrap();
+        let req = format!(
+            "POST http://127.0.0.1:9/upload HTTP/1.1\r\nHost: 127.0.0.1:9\r\nProxy-Authorization: Basic {token}\r\nContent-Length: abc\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(req.as_bytes()).await.unwrap();
+        let mut resp = String::new();
+        stream.read_to_string(&mut resp).await.unwrap();
+        assert!(resp.starts_with("HTTP/1.1 400"), "unexpected resp: {resp}");
 
         proxy.stop();
         let _ = std::fs::remove_dir_all(&dir);

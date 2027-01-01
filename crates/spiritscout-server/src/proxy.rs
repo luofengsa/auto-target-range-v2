@@ -84,7 +84,7 @@ pub async fn forward_handler(State(state): State<AppState>, request: Request) ->
         Ok(bytes) => bytes,
         Err(err) => {
             return (
-                StatusCode::PAYLOAD_TOO_LARGE,
+                body_read_error_status(&err),
                 Json(serde_json::json!({ "detail": format!("读取请求体失败：{err}") })),
             )
                 .into_response();
@@ -116,10 +116,46 @@ pub async fn forward_handler(State(state): State<AppState>, request: Request) ->
     response
 }
 
+/// 区分请求体长度超限（413）与其他读取错误（400）。
+fn body_read_error_status(err: &axum::Error) -> StatusCode {
+    if is_length_limit_error(err) {
+        StatusCode::PAYLOAD_TOO_LARGE
+    } else {
+        StatusCode::BAD_REQUEST
+    }
+}
+
+/// 沿着错误链判断 `axum::body::to_bytes` 返回的错误是否为长度超限。
+fn is_length_limit_error(err: &axum::Error) -> bool {
+    let mut source: Option<&(dyn std::error::Error + 'static)> = Some(err);
+    while let Some(cur) = source {
+        if cur.to_string().contains("length limit exceeded") {
+            return true;
+        }
+        source = cur.source();
+    }
+    false
+}
+
+/// 过滤 hop-by-hop 头及 `Connection` 头中列出的自定义逐跳头（RFC 9110 §7.6.1）。
 fn filter_hop_by_hop(source: &HeaderMap, drop_host: bool) -> HeaderMap {
+    let mut connection_tokens = std::collections::HashSet::new();
+    for value in source.get_all(axum::http::header::CONNECTION) {
+        if let Ok(text) = value.to_str() {
+            for token in text.split(',') {
+                let normalized = token.trim().to_ascii_lowercase();
+                if !normalized.is_empty() {
+                    connection_tokens.insert(normalized);
+                }
+            }
+        }
+    }
     let mut out = HeaderMap::new();
     for (name, value) in source {
-        if is_hop_by_hop(name) || (drop_host && name == axum::http::header::HOST) {
+        if is_hop_by_hop(name)
+            || connection_tokens.contains(name.as_str())
+            || (drop_host && name == axum::http::header::HOST)
+        {
             continue;
         }
         out.append(name.clone(), value.clone());
@@ -153,5 +189,45 @@ mod tests {
             ok.target_url("/api/sessions?limit=10"),
             "http://127.0.0.1:8010/api/sessions?limit=10"
         );
+    }
+
+    #[test]
+    fn filters_connection_listed_hop_by_hop_headers() {
+        let mut headers = HeaderMap::new();
+        headers.insert("connection", "keep-alive, X-Custom-Hop".parse().unwrap());
+        headers.append("connection", "X-Another".parse().unwrap());
+        headers.insert("x-custom-hop", "secret".parse().unwrap());
+        headers.insert("x-another", "value".parse().unwrap());
+        headers.insert("x-forwarded-for", "127.0.0.1".parse().unwrap());
+        headers.insert("host", "example.com".parse().unwrap());
+
+        let filtered = filter_hop_by_hop(&headers, true);
+        assert!(filtered.get("connection").is_none());
+        assert!(filtered.get("x-custom-hop").is_none());
+        assert!(filtered.get("x-another").is_none());
+        assert!(filtered.get("host").is_none());
+        assert_eq!(
+            filtered
+                .get("x-forwarded-for")
+                .and_then(|v| v.to_str().ok()),
+            Some("127.0.0.1")
+        );
+    }
+
+    #[tokio::test]
+    async fn distinguishes_body_length_limit_from_other_errors() {
+        let oversized = Body::from(vec![0u8; 16]);
+        let limit_err = axum::body::to_bytes(oversized, 8).await.unwrap_err();
+        assert_eq!(
+            body_read_error_status(&limit_err),
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
+
+        let failing_stream = futures_util::stream::once(async {
+            Err::<axum::body::Bytes, _>(std::io::Error::other("boom"))
+        });
+        let broken = Body::from_stream(failing_stream);
+        let io_err = axum::body::to_bytes(broken, 64).await.unwrap_err();
+        assert_eq!(body_read_error_status(&io_err), StatusCode::BAD_REQUEST);
     }
 }
