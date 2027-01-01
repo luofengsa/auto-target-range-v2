@@ -210,6 +210,7 @@ impl WorkspaceReader {
         let Ok(conn) = Connection::open(&db_path) else {
             return Some(Vec::new());
         };
+        crate::db::configure_sqlite(&conn);
         let mut stmt = match conn.prepare(
             "SELECT id, method, url, status, duration_ms, created_at
              FROM requests ORDER BY id DESC LIMIT ?1",
@@ -271,6 +272,7 @@ impl WorkspaceReader {
         let Ok(conn) = Connection::open(&db_path) else {
             return Vec::new();
         };
+        crate::db::configure_sqlite(&conn);
         let mut stmt = match conn.prepare(
             "SELECT insight_id, insight, context, confidence, created_at
              FROM experience_insights ORDER BY created_at DESC LIMIT 2000",
@@ -304,6 +306,7 @@ impl WorkspaceReader {
         let Ok(conn) = Connection::open(&db_path) else {
             return Vec::new();
         };
+        crate::db::configure_sqlite(&conn);
         let _ = ensure_experience_fts(&conn);
         let max_rows = limit.clamp(1, 2000) as i64;
         let fts_query = build_fts_query(trimmed);
@@ -365,6 +368,7 @@ impl WorkspaceReader {
         let Ok(conn) = Connection::open(&db_path) else {
             return false;
         };
+        crate::db::configure_sqlite(&conn);
         conn.execute(
             "DELETE FROM experience_insights WHERE insight_id=?1",
             params![insight_id],
@@ -483,8 +487,10 @@ impl WorkspaceReader {
             return Err("经验库不存在".to_owned());
         }
         let conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+        crate::db::configure_sqlite(&conn);
+        let mut seen = std::collections::HashSet::new();
         let mut records = Vec::new();
-        for id in ids {
+        for id in ids.iter().filter(|id| seen.insert(id.as_str())) {
             if let Ok(mut stmt) = conn.prepare(
                 "SELECT insight_id, insight, context, confidence, created_at
                  FROM experience_insights WHERE insight_id=?1",
@@ -639,6 +645,7 @@ impl WorkspaceReader {
             return Err("经验库不存在".to_owned());
         }
         let mut conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+        crate::db::configure_sqlite(&conn);
         let sources_json: String = conn
             .query_row(
                 "SELECT sources_json FROM experience_merge_archives WHERE merged_id=?1",
@@ -648,7 +655,9 @@ impl WorkspaceReader {
             .map_err(|_| format!("未找到合并归档：{merged_id}"))?;
         let sources: Vec<Value> = serde_json::from_str(&sources_json).map_err(|e| e.to_string())?;
 
-        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
         tx.execute(
             "DELETE FROM experience_insights WHERE insight_id=?1",
             params![merged_id],
