@@ -252,14 +252,15 @@ impl AppView {
                 .size_full()
                 .child(card(cx).child(empty_hint("暂无任务，点击右上角「新建任务」开始。", cx)));
         }
-        let sessions = self.sessions.clone();
         let vlist = uniform_list(
             "session-list-vlist",
-            sessions.len(),
-            cx.processor(move |_view, range: std::ops::Range<usize>, _window, cx| {
+            self.sessions.len(),
+            cx.processor(move |view, range: std::ops::Range<usize>, _window, cx| {
                 let mut out = Vec::with_capacity(range.len());
                 for index in range {
-                    let session = &sessions[index];
+                    let Some(session) = view.sessions.get(index) else {
+                        continue;
+                    };
                     let id = session.session_id.clone();
                     let del_id = id.clone();
                     let theme = cx.theme();

@@ -84,10 +84,30 @@ pub fn spawn(client: Client, session_id: String) -> Receiver<StreamMessage> {
                         }
                     }
                     Err(err) => {
-                        retry = (retry + 1).min(5);
+                        let permanent = matches!(
+                            err,
+                            spiritscout_api::ApiError::Unauthorized
+                                | spiritscout_api::ApiError::Status {
+                                    status: 401 | 403 | 404,
+                                    ..
+                                }
+                        );
+                        if permanent {
+                            let _ = tx.send(StreamMessage::Status(format!("事件流已终止：{err}")));
+                            let _ = tx.send(StreamMessage::Finished);
+                            return;
+                        }
+                        retry += 1;
+                        if retry > 5 {
+                            let _ = tx.send(StreamMessage::Status(format!(
+                                "事件流中断且已达重试上限：{err}"
+                            )));
+                            let _ = tx.send(StreamMessage::Finished);
+                            return;
+                        }
                         if tx
                             .send(StreamMessage::Status(format!(
-                                "事件流中断，{retry} 次重试：{err}"
+                                "事件流中断，第 {retry}/5 次重试：{err}"
                             )))
                             .is_err()
                         {

@@ -72,8 +72,36 @@ pub async fn check() -> Response {
         .await
     {
         Ok(resp) if resp.status().is_success() => {
-            let text = resp.text().await.unwrap_or_default();
-            let parsed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            let text = match resp.text().await {
+                Ok(t) => t,
+                Err(err) => {
+                    return (
+                        StatusCode::BAD_GATEWAY,
+                        Json(serde_json::json!({
+                            "ok": false,
+                            "repository": REPOSITORY,
+                            "current_version": crate::VERSION,
+                            "detail": format!("读取更新响应失败：{err}"),
+                        })),
+                    )
+                        .into_response();
+                }
+            };
+            let parsed: Value = match serde_json::from_str(&text) {
+                Ok(v) => v,
+                Err(err) => {
+                    return (
+                        StatusCode::BAD_GATEWAY,
+                        Json(serde_json::json!({
+                            "ok": false,
+                            "repository": REPOSITORY,
+                            "current_version": crate::VERSION,
+                            "detail": format!("解析更新响应失败：{err}"),
+                        })),
+                    )
+                        .into_response();
+                }
+            };
             let latest = parsed
                 .get("tag_name")
                 .or_else(|| parsed.get("name"))

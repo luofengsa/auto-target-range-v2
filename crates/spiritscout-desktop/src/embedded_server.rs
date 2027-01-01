@@ -20,10 +20,21 @@ pub fn start(upstream_url: Option<String>) -> Result<String, String> {
         .map_err(|e| format!("无法创建资源目录 {}：{e}", res_dir.display()))?;
 
     let catalog_key = res_dir.join("catalog.key");
+    // 原子创建密钥文件（create_new），防止多实例并发首次启动时互相覆盖导致 catalog.db 无法解密。
     if !catalog_key.is_file() {
+        use std::io::Write;
         let key = fernet::Fernet::generate_key();
-        std::fs::write(&catalog_key, key)
-            .map_err(|e| format!("初始化 {} 失败：{e}", catalog_key.display()))?;
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&catalog_key)
+        {
+            Ok(mut file) => file
+                .write_all(key.as_bytes())
+                .map_err(|e| format!("初始化 {} 失败：{e}", catalog_key.display()))?,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("初始化 {} 失败：{e}", catalog_key.display())),
+        }
     }
     let resources_db = res_dir.join("catalog.db");
     let admin_db = ws.join("admin.db");

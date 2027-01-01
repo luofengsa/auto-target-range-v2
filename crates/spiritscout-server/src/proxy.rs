@@ -41,6 +41,7 @@ impl ProxyState {
         }
         let client = Client::builder()
             .no_proxy()
+            .connect_timeout(std::time::Duration::from_secs(5))
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|err| ProxyError::ClientInit(err.to_string()))?;
@@ -75,7 +76,9 @@ pub async fn forward_handler(State(state): State<AppState>, request: Request) ->
         .map(|pq| pq.as_str())
         .unwrap_or("/");
     let url = proxy.target_url(path_and_query);
-    let req_headers = filter_hop_by_hop(request.headers(), true);
+    let mut req_headers = filter_hop_by_hop(request.headers(), true);
+    // 重新构造缓冲请求体时移除旧的 content-length，由 reqwest 按实际字节数重算。
+    req_headers.remove(reqwest::header::CONTENT_LENGTH);
 
     let body_bytes = match axum::body::to_bytes(request.into_body(), MAX_REQUEST_BODY_BYTES).await {
         Ok(bytes) => bytes,
