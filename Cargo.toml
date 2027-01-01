@@ -37,7 +37,11 @@ todo = "deny"
 [profile.dev]
 debug = "line-tables-only"
 
+[profile.test]
+# 测试运行无需完整调试符号，显著减少 Windows MSVC 链接与 PDB 写入耗时
+debug = 0
+
 [profile.release]
 lto = "thin"
-codegen-units = 8
+codegen-units = 16
 strip = "symbols"
