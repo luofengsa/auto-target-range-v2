@@ -255,153 +255,276 @@ pub struct AppView {
     _subscriptions: Vec<Subscription>,
 }
 
+/// 单行输入框快捷构造。
+fn new_input(
+    window: &mut Window,
+    cx: &mut Context<AppView>,
+    placeholder: &'static str,
+) -> Entity<InputState> {
+    cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
+}
+
+/// 掩码输入框快捷构造（密码 / API Key / Secret）。
+fn new_masked_input(
+    window: &mut Window,
+    cx: &mut Context<AppView>,
+    placeholder: &'static str,
+) -> Entity<InputState> {
+    cx.new(|cx| {
+        InputState::new(window, cx)
+            .placeholder(placeholder)
+            .masked(true)
+    })
+}
+
+/// 带初始值的单行输入框快捷构造。
+fn new_input_with_value(
+    window: &mut Window,
+    cx: &mut Context<AppView>,
+    placeholder: &'static str,
+    value: &'static str,
+) -> Entity<InputState> {
+    cx.new(|cx| {
+        let mut state = InputState::new(window, cx).placeholder(placeholder);
+        state.set_value(value, window, cx);
+        state
+    })
+}
+
+/// 多行文本编辑框快捷构造。
+fn new_textarea(
+    window: &mut Window,
+    cx: &mut Context<AppView>,
+    placeholder: &'static str,
+) -> Entity<TextareaState> {
+    cx.new(|cx| TextareaState::new(window, cx).placeholder(placeholder))
+}
+
+/// 登录与远程连接输入实体。
+struct AuthInputs {
+    remote_url: Entity<InputState>,
+    username: Entity<InputState>,
+    password: Entity<InputState>,
+}
+
+impl AuthInputs {
+    fn new(window: &mut Window, cx: &mut Context<AppView>) -> Self {
+        Self {
+            remote_url: new_input(window, cx, "远程后端地址，如 http://127.0.0.1:8010"),
+            username: new_input(window, cx, "管理员用户名"),
+            password: new_masked_input(window, cx, "密码"),
+        }
+    }
+}
+
+/// 新建任务弹窗输入实体。
+struct NewTaskInputs {
+    title: Entity<InputState>,
+    target: Entity<InputState>,
+    mission: Entity<InputState>,
+    project_id: Entity<InputState>,
+    model: Entity<InputState>,
+    excluded: Entity<InputState>,
+}
+
+impl NewTaskInputs {
+    fn new(window: &mut Window, cx: &mut Context<AppView>) -> Self {
+        Self {
+            title: new_input(window, cx, "任务标题（可选）"),
+            target: new_input(window, cx, "目标 URL / IP / 题面地址"),
+            mission: new_input(window, cx, "任务目标、规则或说明"),
+            project_id: new_input(window, cx, "归属项目 ID（可选）"),
+            model: new_input(window, cx, "首选模型 key（可选）"),
+            excluded: new_input(window, cx, "排除资产，逗号分隔（可选）"),
+        }
+    }
+}
+
+/// 任务工作区与会话操作输入实体。
+struct WorkspaceInputs {
+    composer: Entity<InputState>,
+    question_reply_input: Entity<InputState>,
+    side_actor_input: Entity<InputState>,
+    side_mission_input: Entity<InputState>,
+    rename_input: Entity<InputState>,
+    session_model_input: Entity<InputState>,
+}
+
+impl WorkspaceInputs {
+    fn new(window: &mut Window, cx: &mut Context<AppView>) -> Self {
+        Self {
+            composer: new_input(window, cx, "给灵枢发消息，Enter 发送"),
+            question_reply_input: new_input(window, cx, "自由文本答复或补充说明…"),
+            side_actor_input: new_input(window, cx, "子 Agent 角色（如 web）"),
+            side_mission_input: new_input(window, cx, "旁路任务说明"),
+            rename_input: new_input(window, cx, "新会话标题"),
+            session_model_input: new_input(window, cx, "会话首选模型（空=跟随默认）"),
+        }
+    }
+}
+
+/// 项目、模型、MCP、代理、账号与技能配置输入实体。
+struct ResourceInputs {
+    project_name: Entity<InputState>,
+    project_desc: Entity<InputState>,
+    provider_name: Entity<InputState>,
+    provider_base_url: Entity<InputState>,
+    provider_api_key: Entity<InputState>,
+    new_model_provider: Entity<InputState>,
+    new_model_id: Entity<InputState>,
+    naming_input: Entity<InputState>,
+    mcp_name_input: Entity<InputState>,
+    mcp_editor: Entity<TextareaState>,
+    proxy_sub_name: Entity<InputState>,
+    proxy_sub_url: Entity<InputState>,
+    proxy_import_input: Entity<InputState>,
+    bacc_key_input: Entity<InputState>,
+    bacc_name_input: Entity<InputState>,
+    bacc_origin_input: Entity<InputState>,
+    agent_model_input: Entity<InputState>,
+    skill_query: Entity<InputState>,
+    skill_editor: Entity<TextareaState>,
+}
+
+impl ResourceInputs {
+    fn new(window: &mut Window, cx: &mut Context<AppView>) -> Self {
+        Self {
+            project_name: new_input(window, cx, "项目名称"),
+            project_desc: new_input(window, cx, "项目说明（可选）"),
+            provider_name: new_input(window, cx, "供应商名称"),
+            provider_base_url: new_input(window, cx, "Base URL（如 https://api.openai.com/v1）"),
+            provider_api_key: new_masked_input(window, cx, "API Key（可选，留空不修改）"),
+            new_model_provider: new_input(window, cx, "所属供应商名称"),
+            new_model_id: new_input(window, cx, "模型 ID（如 gpt-4o）"),
+            naming_input: new_input(window, cx, "命名链模型 key，逗号分隔（空=跟随默认）"),
+            mcp_name_input: new_input(window, cx, "MCP 服务名称（如 my-mcp）"),
+            mcp_editor: new_textarea(window, cx, "MCP 配置 JSON 对象"),
+            proxy_sub_name: new_input(window, cx, "订阅名称"),
+            proxy_sub_url: new_input(window, cx, "订阅链接（http/https）"),
+            proxy_import_input: new_input(window, cx, "直接导入节点文本（URI 逗号/空格分隔）"),
+            bacc_key_input: new_input(window, cx, "账号标识（字母/数字/_/-）"),
+            bacc_name_input: new_input(window, cx, "显示名称（如 测试管理员）"),
+            bacc_origin_input: new_input(window, cx, "网站地址（如 https://example.com）"),
+            agent_model_input: new_input(window, cx, "输入要指派的模型 ID（留空后点清除）"),
+            skill_query: new_input(window, cx, "搜索 Skill 名称或关键词，Enter 查询"),
+            skill_editor: new_textarea(window, cx, "Skill 文件内容"),
+        }
+    }
+}
+
+/// 资产、情报、经验、流量与调试工具输入实体。
+struct OpsInputs {
+    asset_project_input: Entity<InputState>,
+    asset_targets_input: Entity<InputState>,
+    intel_provider_input: Entity<InputState>,
+    intel_secret_input: Entity<InputState>,
+    merge_restore_input: Entity<InputState>,
+    experience_search_input: Entity<InputState>,
+    traffic_session_input: Entity<InputState>,
+    traffic_query_input: Entity<InputState>,
+    api_method_input: Entity<InputState>,
+    api_path_input: Entity<InputState>,
+    api_body_input: Entity<InputState>,
+    storage_session_input: Entity<InputState>,
+}
+
+impl OpsInputs {
+    fn new(window: &mut Window, cx: &mut Context<AppView>) -> Self {
+        Self {
+            asset_project_input: new_input(window, cx, "输入项目 ID 查询资产收集任务"),
+            asset_targets_input: new_input(window, cx, "目标域名/IP，逗号分隔"),
+            intel_provider_input: new_input(
+                window,
+                cx,
+                "Provider（hunter/quake/zoomeye/aiqicha/qichacha）",
+            ),
+            intel_secret_input: new_masked_input(window, cx, "API Key 或 Cookie"),
+            merge_restore_input: new_input(window, cx, "已合并记录 ID（撤销用）"),
+            experience_search_input: new_input(window, cx, "FTS5 检索经验（中英文关键词）"),
+            traffic_session_input: new_input(window, cx, "会话 ID"),
+            traffic_query_input: new_input(window, cx, "筛选 URL / 方法 / 关键词"),
+            api_method_input: new_input_with_value(window, cx, "GET/POST", "GET"),
+            api_path_input: new_input_with_value(window, cx, "/api/health", "/api/health"),
+            api_body_input: new_input(window, cx, "请求体 JSON（可选）"),
+            storage_session_input: new_input(window, cx, "输入会话 ID 检查/清理存储"),
+        }
+    }
+}
+
+/// 统一注册所有输入框回车事件订阅。
+fn register_input_subscriptions(
+    window: &mut Window,
+    cx: &mut Context<AppView>,
+    auth: &AuthInputs,
+    workspace: &WorkspaceInputs,
+    resources: &ResourceInputs,
+    ops: &OpsInputs,
+) -> Vec<Subscription> {
+    let submit = cx.subscribe_in(&workspace.composer, window, |this, _, event, window, cx| {
+        if matches!(event, InputEvent::PressEnter { .. }) {
+            this.send_message(window, cx);
+        }
+    });
+    let skill_submit = cx.subscribe_in(&resources.skill_query, window, |this, _, event, _, cx| {
+        if matches!(event, InputEvent::PressEnter { .. }) {
+            this.load_skills(cx);
+        }
+    });
+    let password_submit = cx.subscribe_in(&auth.password, window, |this, _, event, _, cx| {
+        if matches!(event, InputEvent::PressEnter { .. }) && matches!(this.phase, Phase::Login) {
+            this.login(cx);
+        }
+    });
+    let exp_submit = cx.subscribe_in(
+        &ops.experience_search_input,
+        window,
+        |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.search_experience(cx);
+            }
+        },
+    );
+    let traffic_q_submit =
+        cx.subscribe_in(&ops.traffic_query_input, window, |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.load_session_traffic(cx);
+            }
+        });
+    let traffic_s_submit = cx.subscribe_in(
+        &ops.traffic_session_input,
+        window,
+        |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.load_session_traffic(cx);
+            }
+        },
+    );
+    let asset_p_submit =
+        cx.subscribe_in(&ops.asset_project_input, window, |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.load_asset_campaigns(cx);
+            }
+        });
+    vec![
+        submit,
+        skill_submit,
+        password_submit,
+        exp_submit,
+        traffic_q_submit,
+        traffic_s_submit,
+        asset_p_submit,
+    ]
+}
+
 impl AppView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let remote_url = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("远程后端地址，如 http://127.0.0.1:8010")
-        });
-        let username = cx.new(|cx| InputState::new(window, cx).placeholder("管理员用户名"));
-        let password = cx.new(|cx| InputState::new(window, cx).placeholder("密码").masked(true));
-        let new_task_title =
-            cx.new(|cx| InputState::new(window, cx).placeholder("任务标题（可选）"));
-        let new_task_target =
-            cx.new(|cx| InputState::new(window, cx).placeholder("目标 URL / IP / 题面地址"));
-        let new_task_mission =
-            cx.new(|cx| InputState::new(window, cx).placeholder("任务目标、规则或说明"));
-        let new_task_project_id =
-            cx.new(|cx| InputState::new(window, cx).placeholder("归属项目 ID（可选）"));
-        let new_task_model =
-            cx.new(|cx| InputState::new(window, cx).placeholder("首选模型 key（可选）"));
-        let new_task_excluded =
-            cx.new(|cx| InputState::new(window, cx).placeholder("排除资产，逗号分隔（可选）"));
-        let question_reply_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("自由文本答复或补充说明…"));
-        let side_actor_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("子 Agent 角色（如 web）"));
-        let side_mission_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("旁路任务说明"));
-        let project_name = cx.new(|cx| InputState::new(window, cx).placeholder("项目名称"));
-        let project_desc = cx.new(|cx| InputState::new(window, cx).placeholder("项目说明（可选）"));
-        let provider_name = cx.new(|cx| InputState::new(window, cx).placeholder("供应商名称"));
-        let provider_base_url = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Base URL（如 https://api.openai.com/v1）")
-        });
-        let provider_api_key = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("API Key（可选，留空不修改）")
-                .masked(true)
-        });
-        let new_model_provider =
-            cx.new(|cx| InputState::new(window, cx).placeholder("所属供应商名称"));
-        let new_model_id =
-            cx.new(|cx| InputState::new(window, cx).placeholder("模型 ID（如 gpt-4o）"));
-        let naming_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("命名链模型 key，逗号分隔（空=跟随默认）")
-        });
-        let mcp_name_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("MCP 服务名称（如 my-mcp）"));
-        let mcp_editor =
-            cx.new(|cx| TextareaState::new(window, cx).placeholder("MCP 配置 JSON 对象"));
-        let proxy_sub_name = cx.new(|cx| InputState::new(window, cx).placeholder("订阅名称"));
-        let proxy_sub_url =
-            cx.new(|cx| InputState::new(window, cx).placeholder("订阅链接（http/https）"));
-        let proxy_import_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("直接导入节点文本（URI 逗号/空格分隔）")
-        });
-        let bacc_key_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("账号标识（字母/数字/_/-）"));
-        let bacc_name_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("显示名称（如 测试管理员）"));
-        let bacc_origin_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("网站地址（如 https://example.com）")
-        });
-        let agent_model_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("输入要指派的模型 ID（留空后点清除）")
-        });
-        let skill_editor =
-            cx.new(|cx| TextareaState::new(window, cx).placeholder("Skill 文件内容"));
-        let rename_input = cx.new(|cx| InputState::new(window, cx).placeholder("新会话标题"));
-        let session_model_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("会话首选模型（空=跟随默认）"));
-        let asset_project_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("输入项目 ID 查询资产收集任务"));
-        let asset_targets_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("目标域名/IP，逗号分隔"));
-        let intel_provider_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Provider（hunter/quake/zoomeye/aiqicha/qichacha）")
-        });
-        let intel_secret_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("API Key 或 Cookie")
-                .masked(true)
-        });
-        let merge_restore_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("已合并记录 ID（撤销用）"));
-        let experience_search_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("FTS5 检索经验（中英文关键词）"));
-        let traffic_session_input = cx.new(|cx| InputState::new(window, cx).placeholder("会话 ID"));
-        let traffic_query_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("筛选 URL / 方法 / 关键词"));
-        let api_method_input = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder("GET/POST");
-            s.set_value("GET", window, cx);
-            s
-        });
-        let api_path_input = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder("/api/health");
-            s.set_value("/api/health", window, cx);
-            s
-        });
-        let api_body_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("请求体 JSON（可选）"));
-        let storage_session_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("输入会话 ID 检查/清理存储"));
-        let skill_query = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("搜索 Skill 名称或关键词，Enter 查询")
-        });
-        let composer =
-            cx.new(|cx| InputState::new(window, cx).placeholder("给灵枢发消息，Enter 发送"));
-        let submit = cx.subscribe_in(&composer, window, |this, _, event, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.send_message(window, cx);
-            }
-        });
-        let skill_submit = cx.subscribe_in(&skill_query, window, |this, _, event, _, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.load_skills(cx);
-            }
-        });
-        let password_submit = cx.subscribe_in(&password, window, |this, _, event, _, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) && matches!(this.phase, Phase::Login)
-            {
-                this.login(cx);
-            }
-        });
-        let exp_submit =
-            cx.subscribe_in(&experience_search_input, window, |this, _, event, _, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.search_experience(cx);
-                }
-            });
-        let traffic_q_submit =
-            cx.subscribe_in(&traffic_query_input, window, |this, _, event, _, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.load_session_traffic(cx);
-                }
-            });
-        let traffic_s_submit =
-            cx.subscribe_in(&traffic_session_input, window, |this, _, event, _, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.load_session_traffic(cx);
-                }
-            });
-        let asset_p_submit =
-            cx.subscribe_in(&asset_project_input, window, |this, _, event, _, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.load_asset_campaigns(cx);
-                }
-            });
+        let auth = AuthInputs::new(window, cx);
+        let new_task = NewTaskInputs::new(window, cx);
+        let workspace = WorkspaceInputs::new(window, cx);
+        let resources = ResourceInputs::new(window, cx);
+        let ops = OpsInputs::new(window, cx);
+        let subscriptions =
+            register_input_subscriptions(window, cx, &auth, &workspace, &resources, &ops);
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -415,67 +538,67 @@ impl AppView {
             metrics: Vec::new(),
             show_new_task: false,
             new_task_mode: "src".to_owned(),
-            new_task_title,
-            new_task_target,
-            new_task_mission,
-            new_task_project_id,
-            new_task_model,
-            new_task_excluded,
+            new_task_title: new_task.title,
+            new_task_target: new_task.target,
+            new_task_mission: new_task.mission,
+            new_task_project_id: new_task.project_id,
+            new_task_model: new_task.model,
+            new_task_excluded: new_task.excluded,
             new_task_no_llm: false,
             new_task_generate_wp: false,
             new_task_error: None,
             creating_task: false,
-            project_name,
-            project_desc,
-            provider_name,
-            provider_base_url,
-            provider_api_key,
-            new_model_provider,
-            new_model_id,
+            project_name: resources.project_name,
+            project_desc: resources.project_desc,
+            provider_name: resources.provider_name,
+            provider_base_url: resources.provider_base_url,
+            provider_api_key: resources.provider_api_key,
+            new_model_provider: resources.new_model_provider,
+            new_model_id: resources.new_model_id,
             providers: Vec::new(),
             editing_provider: None,
             naming_chain: Vec::new(),
-            naming_input,
+            naming_input: resources.naming_input,
             editing_mcp: None,
-            mcp_name_input,
-            mcp_editor,
-            proxy_sub_name,
-            proxy_sub_url,
-            proxy_import_input,
+            mcp_name_input: resources.mcp_name_input,
+            mcp_editor: resources.mcp_editor,
+            proxy_sub_name: resources.proxy_sub_name,
+            proxy_sub_url: resources.proxy_sub_url,
+            proxy_import_input: resources.proxy_import_input,
             proxy_version: 0,
-            bacc_key_input,
-            bacc_name_input,
-            bacc_origin_input,
+            bacc_key_input: resources.bacc_key_input,
+            bacc_name_input: resources.bacc_name_input,
+            bacc_origin_input: resources.bacc_origin_input,
             bacc_version: 0,
             agent_assignments: HashMap::new(),
-            agent_model_input,
-            skill_query,
+            agent_model_input: resources.agent_model_input,
+            skill_query: resources.skill_query,
             editing_skill: None,
             skill_preview_mode: false,
             skill_grid_mode: true,
-            skill_editor,
+            skill_editor: resources.skill_editor,
             experience_grid_mode: false,
             viewing_experience: None,
-            rename_input,
-            session_model_input,
-            asset_project_input,
-            asset_targets_input,
+            rename_input: workspace.rename_input,
+            session_model_input: workspace.session_model_input,
+            asset_project_input: ops.asset_project_input,
+            asset_targets_input: ops.asset_targets_input,
             asset_campaigns: Vec::new(),
             asset_campaign_detail: None,
-            intel_provider_input,
-            intel_secret_input,
-            traffic_session_input,
-            traffic_query_input,
+            intel_provider_input: ops.intel_provider_input,
+            intel_secret_input: ops.intel_secret_input,
+            traffic_session_input: ops.traffic_session_input,
+            traffic_query_input: ops.traffic_query_input,
             traffic_errors_only: false,
             traffic_hex_mode: false,
             traffic_records: Vec::new(),
             traffic_raw_records: Vec::new(),
             traffic_detail: None,
-            api_method_input,
-            api_path_input,
-            api_body_input,
+            api_method_input: ops.api_method_input,
+            api_path_input: ops.api_path_input,
+            api_body_input: ops.api_body_input,
             api_response: None,
-            storage_session_input,
+            storage_session_input: ops.storage_session_input,
             storage_result: None,
             update_status: "尚未检查更新".into(),
             selected: None,
@@ -489,33 +612,25 @@ impl AppView {
             stream_status: SharedString::default(),
             stream_task: None,
             _poll_task: None,
-            composer,
-            question_reply_input,
+            composer: workspace.composer,
+            question_reply_input: workspace.question_reply_input,
             question_choices: HashMap::new(),
-            side_actor_input,
-            side_mission_input,
+            side_actor_input: workspace.side_actor_input,
+            side_mission_input: workspace.side_mission_input,
             oauth_flows: HashMap::new(),
             merge_preview_token: None,
             merge_preview_text: None,
             merge_candidates_ids: Vec::new(),
             merge_candidate_groups: 0,
-            merge_restore_input,
-            experience_search_input,
+            merge_restore_input: ops.merge_restore_input,
+            experience_search_input: ops.experience_search_input,
             boot_started: Instant::now(),
             boot_elapsed: None,
-            remote_url,
-            username,
-            password,
+            remote_url: auth.remote_url,
+            username: auth.username,
+            password: auth.password,
             login_error: None,
-            _subscriptions: vec![
-                submit,
-                skill_submit,
-                password_submit,
-                exp_submit,
-                traffic_q_submit,
-                traffic_s_submit,
-                asset_p_submit,
-            ],
+            _subscriptions: subscriptions,
         };
         view.dark = std::env::args().any(|arg| arg == "--dark");
         let external = std::env::var("SPIRITSCOUT_BACKEND_URL")
