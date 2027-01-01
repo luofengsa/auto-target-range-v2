@@ -31,7 +31,7 @@ scrypt = { version = "0.11", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"
-sysinfo = "0.33"
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 thiserror.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "process", "io-util"] }
 

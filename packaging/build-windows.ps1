@@ -69,5 +69,12 @@ $zipPath = Join-Path $OutputDir "SpiritScout-$version-windows-x64-rust.zip"
 if (Test-Path -LiteralPath $zipPath) {
     Remove-Item -LiteralPath $zipPath -Force
 }
-Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $zipPath -Force
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$compression = if ($Fast) {
+    [System.IO.Compression.CompressionLevel]::Fastest
+} else {
+    [System.IO.Compression.CompressionLevel]::Optimal
+}
+[System.IO.Compression.ZipFile]::CreateFromDirectory($packageRoot, $zipPath, $compression, $false)
 Write-Ok "打包完成：$zipPath"
