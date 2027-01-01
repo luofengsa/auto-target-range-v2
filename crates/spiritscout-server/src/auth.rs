@@ -360,7 +360,7 @@ pub async fn login(State(state): State<AppState>, Json(payload): Json<LoginPaylo
         )
             .into_response();
     };
-    match auth.has_admins() {
+    match auth.has_admins_async().await {
         Ok(true) => {}
         Ok(false) => {
             return (

@@ -575,7 +575,7 @@ async fn security_middleware(
         "/api/health" | "/api/auth/login" | "/api/auth/logout" | "/api/updates/health"
     );
     if !is_public && let Some(auth_store) = &state.auth {
-        let has_admins = match auth_store.has_admins() {
+        let has_admins = match auth_store.has_admins_async().await {
             Ok(v) => v,
             Err(_) => {
                 return (
