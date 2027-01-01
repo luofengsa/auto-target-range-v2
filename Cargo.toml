@@ -9,7 +9,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "2.0.1"
+version = "2.0.2"
 edition = "2024"
 license = "Apache-2.0"
 rust-version = "1.88"
@@ -37,7 +37,18 @@ todo = "deny"
 [profile.dev]
 debug = "line-tables-only"
 
+[profile.test]
+# 测试运行无需完整调试符号，显著减少 Windows MSVC 链接与 PDB 写入耗时
+debug = 0
+
 [profile.release]
 lto = "thin"
-codegen-units = 8
+codegen-units = 16
 strip = "symbols"
+
+[profile.release-fast]
+# 本地快速测试打包配置：关闭 LTO、开启增量与更多 codegen-units，显著缩短链接耗时
+inherits = "release"
+lto = "off"
+codegen-units = 32
+incremental = true

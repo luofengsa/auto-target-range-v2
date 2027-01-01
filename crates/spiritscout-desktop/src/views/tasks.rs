@@ -3,6 +3,8 @@
 
 //! 任务列表、新建任务弹窗、通用资源列表与指标页。
 
+use std::rc::Rc;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme,
@@ -252,14 +254,15 @@ impl AppView {
                 .size_full()
                 .child(card(cx).child(empty_hint("暂无任务，点击右上角「新建任务」开始。", cx)));
         }
-        let sessions = self.sessions.clone();
         let vlist = uniform_list(
             "session-list-vlist",
-            sessions.len(),
-            cx.processor(move |_view, range: std::ops::Range<usize>, _window, cx| {
+            self.sessions.len(),
+            cx.processor(move |view, range: std::ops::Range<usize>, _window, cx| {
                 let mut out = Vec::with_capacity(range.len());
                 for index in range {
-                    let session = &sessions[index];
+                    let Some(session) = view.sessions.get(index) else {
+                        continue;
+                    };
                     let id = session.session_id.clone();
                     let del_id = id.clone();
                     let theme = cx.theme();
@@ -343,17 +346,23 @@ impl AppView {
         div().size_full().overflow_hidden().child(vlist)
     }
 
-    pub(crate) fn render_rows(&self, rows: &[Row], id_prefix: &str, _cx: &App) -> Stateful<Div> {
-        let rows_owned = rows.to_vec();
+    pub(crate) fn render_rows(
+        &self,
+        rows: Rc<Vec<Row>>,
+        id_prefix: &str,
+        _cx: &App,
+    ) -> Stateful<Div> {
         let prefix = id_prefix.to_owned();
         let id = SharedString::from(format!("rows-{id_prefix}"));
         let vlist = uniform_list(
             SharedString::from(format!("vlist-{id_prefix}")),
-            rows_owned.len(),
+            rows.len(),
             move |range: std::ops::Range<usize>, _window, cx| {
                 let mut out = Vec::with_capacity(range.len());
                 for index in range {
-                    let row = &rows_owned[index];
+                    let Some(row) = rows.get(index) else {
+                        continue;
+                    };
                     let mut tags = h_flex().gap(px(6.));
                     for text in row.tags.iter().take(4) {
                         tags = tags.child(tag(text.clone(), cx));
@@ -408,9 +417,11 @@ impl AppView {
         if page.rows.is_empty() {
             return div().child(card(cx).child(empty_hint("暂无数据", cx)));
         }
-        div()
-            .size_full()
-            .child(self.render_rows(&page.rows, &format!("{section:?}"), cx))
+        div().size_full().child(self.render_rows(
+            Rc::clone(&page.rows),
+            &format!("{section:?}"),
+            cx,
+        ))
     }
 
     pub(crate) fn render_metrics_card(&self, cx: &App) -> Div {

@@ -38,7 +38,7 @@ const MAX_PASSWORD_LEN: usize = 4096;
 pub enum AuthError {
     #[error("SQLite 错误：{0}")]
     Sqlite(#[from] rusqlite::Error),
-    #[error("读取会话密钥失败：{0}")]
+    #[error("读取会话密钥失败")]
     KeyIo(String),
     #[error("会话密钥文件损坏")]
     InvalidKey,
@@ -66,6 +66,7 @@ impl AdminStore {
             let _ = std::fs::create_dir_all(parent);
         }
         let conn = Connection::open(&db_path)?;
+        crate::db::configure_sqlite(&conn);
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS admins (
                 username TEXT PRIMARY KEY,
@@ -80,16 +81,19 @@ impl AdminStore {
         })
     }
 
-    pub fn has_admins(&self) -> bool {
-        let Ok(conn) = Connection::open(self.db_path.as_path()) else {
-            return false;
-        };
-        conn.query_row("SELECT 1 FROM admins LIMIT 1", [], |_| Ok(true))
-            .unwrap_or(false)
+    pub fn has_admins(&self) -> Result<bool, AuthError> {
+        let conn = Connection::open(self.db_path.as_path())?;
+        crate::db::configure_sqlite(&conn);
+        match conn.query_row("SELECT 1 FROM admins LIMIT 1", [], |_| Ok(true)) {
+            Ok(v) => Ok(v),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(false),
+            Err(err) => Err(AuthError::Sqlite(err)),
+        }
     }
 
     fn hash_for(&self, username: &str) -> Option<String> {
         let conn = Connection::open(self.db_path.as_path()).ok()?;
+        crate::db::configure_sqlite(&conn);
         conn.query_row(
             "SELECT password_hash FROM admins WHERE username=?1",
             params![username],
@@ -256,18 +260,26 @@ pub async fn login(State(state): State<AppState>, Json(payload): Json<LoginPaylo
         )
             .into_response();
     };
-    if !auth.has_admins() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "detail": "未配置管理员凭据" })),
-        )
-            .into_response();
+    match auth.has_admins() {
+        Ok(true) => {}
+        Ok(false) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "detail": "未配置管理员凭据" })),
+            )
+                .into_response();
+        }
+        Err(_) => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "detail": "认证数据库暂时不可用" })),
+            )
+                .into_response();
+        }
     }
-    let username = payload.username.trim();
-    if username.is_empty()
-        || username.len() > MAX_USERNAME_LEN
-        || payload.password.len() > MAX_PASSWORD_LEN
-        || !auth.verify(username, &payload.password)
+    let username = payload.username.trim().to_owned();
+    let password = payload.password;
+    if username.is_empty() || username.len() > MAX_USERNAME_LEN || password.len() > MAX_PASSWORD_LEN
     {
         return (
             StatusCode::UNAUTHORIZED,
@@ -275,7 +287,19 @@ pub async fn login(State(state): State<AppState>, Json(payload): Json<LoginPaylo
         )
             .into_response();
     }
-    match auth.issue_session(username) {
+    let auth_clone = auth.clone();
+    let user_clone = username.clone();
+    let verified = tokio::task::spawn_blocking(move || auth_clone.verify(&user_clone, &password))
+        .await
+        .unwrap_or(false);
+    if !verified {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "detail": "用户名或密码错误" })),
+        )
+            .into_response();
+    }
+    match auth.issue_session(&username) {
         Ok(token) => {
             let mut resp =
                 Json(serde_json::json!({ "ok": true, "username": username })).into_response();
@@ -336,5 +360,14 @@ mod tests {
         assert!(store.verify_session(&format!("{token}x")).is_none());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn key_io_error_does_not_leak_raw_message() {
+        let err = AuthError::KeyIo(r"C:\secret\auth.key: permission denied".to_owned());
+        let text = err.to_string();
+        assert_eq!(text, "读取会话密钥失败");
+        assert!(!text.contains("auth.key"));
+        assert!(!text.contains("permission"));
     }
 }

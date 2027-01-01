@@ -327,9 +327,14 @@ pub fn page_header(section: Section, actions: impl IntoElement, cx: &App) -> Div
         .child(div().flex_shrink_0().child(actions))
 }
 
-/// `#RRGGBB[AA]` → GPUI 颜色。
+/// `#RRGGBB[AA]` → GPUI 颜色（长度不足时安全回退为透明黑，避免切片越界 panic）。
 pub fn rgba_hex(hex: &str) -> Rgba {
-    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0) as f32 / 255.0;
+    let byte = |i: usize| {
+        hex.get(i..i + 2)
+            .and_then(|s| u8::from_str_radix(s, 16).ok())
+            .unwrap_or(0) as f32
+            / 255.0
+    };
     Rgba {
         r: byte(1),
         g: byte(3),

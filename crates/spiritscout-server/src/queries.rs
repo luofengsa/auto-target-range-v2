@@ -210,6 +210,7 @@ impl WorkspaceReader {
         let Ok(conn) = Connection::open(&db_path) else {
             return Some(Vec::new());
         };
+        crate::db::configure_sqlite(&conn);
         let mut stmt = match conn.prepare(
             "SELECT id, method, url, status, duration_ms, created_at
              FROM requests ORDER BY id DESC LIMIT ?1",
@@ -271,6 +272,7 @@ impl WorkspaceReader {
         let Ok(conn) = Connection::open(&db_path) else {
             return Vec::new();
         };
+        crate::db::configure_sqlite(&conn);
         let mut stmt = match conn.prepare(
             "SELECT insight_id, insight, context, confidence, created_at
              FROM experience_insights ORDER BY created_at DESC LIMIT 2000",
@@ -304,6 +306,7 @@ impl WorkspaceReader {
         let Ok(conn) = Connection::open(&db_path) else {
             return Vec::new();
         };
+        crate::db::configure_sqlite(&conn);
         let _ = ensure_experience_fts(&conn);
         let max_rows = limit.clamp(1, 2000) as i64;
         let fts_query = build_fts_query(trimmed);
@@ -365,6 +368,7 @@ impl WorkspaceReader {
         let Ok(conn) = Connection::open(&db_path) else {
             return false;
         };
+        crate::db::configure_sqlite(&conn);
         conn.execute(
             "DELETE FROM experience_insights WHERE insight_id=?1",
             params![insight_id],
@@ -483,8 +487,10 @@ impl WorkspaceReader {
             return Err("经验库不存在".to_owned());
         }
         let conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+        crate::db::configure_sqlite(&conn);
+        let mut seen = std::collections::HashSet::new();
         let mut records = Vec::new();
-        for id in ids {
+        for id in ids.iter().filter(|id| seen.insert(id.as_str())) {
             if let Ok(mut stmt) = conn.prepare(
                 "SELECT insight_id, insight, context, confidence, created_at
                  FROM experience_insights WHERE insight_id=?1",
@@ -534,6 +540,7 @@ impl WorkspaceReader {
             return Err("经验库不存在".to_owned());
         }
         let mut conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+        crate::db::configure_sqlite(&conn);
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS experience_merge_archives (
                 merged_id TEXT PRIMARY KEY,
@@ -543,13 +550,17 @@ impl WorkspaceReader {
         )
         .map_err(|e| e.to_string())?;
 
-        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let mut seen = std::collections::HashSet::new();
+        let unique_ids: Vec<&String> = ids.iter().filter(|id| seen.insert(id.as_str())).collect();
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
         let mut sources = Vec::new();
         let mut max_conf = 0.0f64;
         let mut first_ctx = String::new();
         let mut texts = Vec::new();
 
-        for id in ids {
+        for id in unique_ids {
             let mut stmt = tx
                 .prepare(
                     "SELECT insight_id, insight, context, confidence, created_at
@@ -634,6 +645,7 @@ impl WorkspaceReader {
             return Err("经验库不存在".to_owned());
         }
         let mut conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+        crate::db::configure_sqlite(&conn);
         let sources_json: String = conn
             .query_row(
                 "SELECT sources_json FROM experience_merge_archives WHERE merged_id=?1",
@@ -643,7 +655,9 @@ impl WorkspaceReader {
             .map_err(|_| format!("未找到合并归档：{merged_id}"))?;
         let sources: Vec<Value> = serde_json::from_str(&sources_json).map_err(|e| e.to_string())?;
 
-        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
         tx.execute(
             "DELETE FROM experience_insights WHERE insight_id=?1",
             params![merged_id],
@@ -687,11 +701,34 @@ impl WorkspaceReader {
         if offset >= len {
             return Some((Vec::new(), len));
         }
-        file.seek(SeekFrom::Start(offset)).ok()?;
-        let mut buf = Vec::with_capacity((len - offset).min(65536) as usize);
-        file.take(65536).read_to_end(&mut buf).ok()?;
-        let text = String::from_utf8_lossy(&buf);
-        let consumed = buf.len() as u64;
+        const INITIAL_WINDOW: u64 = 65_536;
+        const MAX_WINDOW: u64 = 4 * 1024 * 1024;
+        let mut window = INITIAL_WINDOW;
+        let buf = loop {
+            file.seek(SeekFrom::Start(offset)).ok()?;
+            let mut chunk = Vec::with_capacity((len - offset).min(window) as usize);
+            file.by_ref().take(window).read_to_end(&mut chunk).ok()?;
+            let at_eof = offset + (chunk.len() as u64) >= len;
+            if at_eof || chunk.contains(&b'\n') || window >= MAX_WINDOW {
+                break chunk;
+            }
+            window = (window * 2).min(MAX_WINDOW);
+        };
+        let at_eof = offset + (buf.len() as u64) >= len;
+        let slice = if at_eof {
+            &buf[..]
+        } else {
+            // 未到文件末尾时只消费到最后一个换行符，防止截断半行 JSONL 或多字节 UTF-8 字符
+            match buf.iter().rposition(|&b| b == b'\n') {
+                Some(pos) => &buf[..=pos],
+                None => {
+                    // 单行超过 MAX_WINDOW，跳过该超长片段避免 SSE 永远停在同一偏移量卡死
+                    return Some((Vec::new(), offset + (buf.len() as u64)));
+                }
+            }
+        };
+        let text = String::from_utf8_lossy(slice);
+        let consumed = slice.len() as u64;
         let lines: Vec<String> = text
             .lines()
             .filter(|l| !l.trim().is_empty())

@@ -12,13 +12,20 @@ if (-not $ExePath) {
 }
 if (-not (Test-Path $ExePath)) { throw "未找到 $ExePath，请先构建 spiritscout-desktop" }
 
-$logDir = Join-Path $root 'resources\logs'
+$exeDir = Split-Path -Parent $ExePath
+$resDir = if ($env:SPIRITSCOUT_RUST_RESOURCES) {
+    $env:SPIRITSCOUT_RUST_RESOURCES
+} elseif (Test-Path -LiteralPath (Join-Path $exeDir 'resources')) {
+    Join-Path $exeDir 'resources'
+} else {
+    Join-Path $root 'resources'
+}
+$logDir = Join-Path $resDir 'logs'
 $logFile = Join-Path $logDir ("desktop-{0}.log" -f (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd'))
 $offset = if (Test-Path $logFile) { (Get-Item $logFile).Length } else { 0 }
 
-$repo = Split-Path -Parent $root
 $sw = [Diagnostics.Stopwatch]::StartNew()
-$proc = Start-Process -FilePath $ExePath -WorkingDirectory $repo -PassThru
+$proc = Start-Process -FilePath $ExePath -WorkingDirectory $root -PassThru
 $port = $null; $ready = $false
 while ($sw.Elapsed.TotalSeconds -lt $WaitSeconds) {
     if ($proc.HasExited) { throw "桌面进程提前退出 exit=$($proc.ExitCode)" }

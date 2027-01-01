@@ -283,10 +283,20 @@ pub async fn save_intel_provider(
         Ok(s) => s,
         Err(resp) => return resp,
     };
-    let secret = payload
-        .api_key_value
-        .or(payload.cookie_value)
-        .unwrap_or_default();
+    let secret = match payload.api_key_value.or(payload.cookie_value) {
+        Some(v) => v,
+        None => store
+            .get(KIND_INTEL, &provider)
+            .ok()
+            .flatten()
+            .and_then(|r| {
+                r.data
+                    .get("secret")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .unwrap_or_default(),
+    };
     let data = serde_json::json!({
         "enabled": payload.enabled,
         "secret": secret,
@@ -419,6 +429,9 @@ pub async fn campaign_events(
         (store, campaign_id, None::<(String, i64)>),
         |(store, id, last_state)| async move {
             loop {
+                if last_state.as_ref().is_some_and(|(s, _)| s == "__done__") {
+                    return None;
+                }
                 let snapshot = store.get(KIND_CAMPAIGN, &id).ok().flatten();
                 let Some(row) = snapshot else {
                     let data = serde_json::json!({ "campaign_id": id, "status": "deleted" });
@@ -429,9 +442,6 @@ pub async fn campaign_events(
                         (store, id, Some(("__done__".to_owned(), -1))),
                     ));
                 };
-                if last_state.as_ref().is_some_and(|(s, _)| s == "__done__") {
-                    return None;
-                }
                 let status = row
                     .data
                     .get("status")

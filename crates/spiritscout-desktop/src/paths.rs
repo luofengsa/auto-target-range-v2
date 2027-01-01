@@ -16,7 +16,9 @@ use std::path::PathBuf;
 /// 资源目录。优先 `SPIRITSCOUT_RUST_RESOURCES`；其次若可执行文件同级存在 `resources/` 则使用便携包目录；
 /// 否则回退到源码仓库根目录下的 `resources/`。
 pub fn resources_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("SPIRITSCOUT_RUST_RESOURCES") {
+    if let Some(dir) = std::env::var_os("SPIRITSCOUT_RUST_RESOURCES")
+        && !dir.is_empty()
+    {
         return PathBuf::from(dir);
     }
     if let Ok(exe) = std::env::current_exe()

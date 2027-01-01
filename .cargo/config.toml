@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 luofengsa and contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Windows MSVC 默认使用工具链自带的 rust-lld 链接器，显著加速 GPUI 大体积二进制与测试链接。
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"

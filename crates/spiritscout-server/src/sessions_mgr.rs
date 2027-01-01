@@ -141,7 +141,16 @@ pub async fn create_session(
             .into_response();
     };
     let now = now_secs();
-    let session_id = format!("sess_{}", (now * 1_000_000.0) as u64);
+    let seq = {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SESS_SEQ: AtomicU64 = AtomicU64::new(0);
+        SESS_SEQ.fetch_add(1, Ordering::Relaxed)
+    };
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let session_id = format!("sess_{nanos}_{seq}");
     let dir = reader.root().join("sessions").join(&session_id);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         return (
@@ -186,6 +195,7 @@ pub async fn delete_session(
         Ok(d) => d,
         Err(resp) => return resp,
     };
+    state.traffic_proxies.stop(&session_id);
     match std::fs::remove_dir_all(&dir) {
         Ok(()) => Json(serde_json::json!({ "deleted": session_id })).into_response(),
         Err(e) => (
@@ -455,7 +465,16 @@ pub async fn create_side_session(
             .into_response();
     };
     let now = now_secs();
-    let side_id = format!("side_{}", (now * 1_000_000.0) as u64);
+    let seq = {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SIDE_SESS_SEQ: AtomicU64 = AtomicU64::new(0);
+        SIDE_SESS_SEQ.fetch_add(1, Ordering::Relaxed)
+    };
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let side_id = format!("side_{nanos}_{seq}");
     let dir = reader.root().join("sessions").join(&side_id);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         return (

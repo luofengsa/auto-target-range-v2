@@ -29,8 +29,7 @@ impl ResourceMonitor {
         let sys = System::new_with_specifics(
             RefreshKind::nothing()
                 .with_cpu(sysinfo::CpuRefreshKind::everything())
-                .with_memory(sysinfo::MemoryRefreshKind::everything())
-                .with_processes(ProcessRefreshKind::nothing().with_memory().with_cpu()),
+                .with_memory(sysinfo::MemoryRefreshKind::everything()),
         );
         Self {
             inner: Arc::new(Mutex::new(sys)),

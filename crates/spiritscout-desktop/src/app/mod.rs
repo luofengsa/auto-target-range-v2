@@ -1,0 +1,962 @@
+// SPDX-FileCopyrightText: 2026 luofengsa and contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! 主视图状态与流程：启动后端、远程连接、登录、导航、新建任务、页面加载、
+//! 任务工作区多标签页、审批与提问裁决、系统状态轮询。各页面的渲染在 `views.rs`。
+
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use gpui_kit::component::{
+    VirtualListScrollHandle,
+    input::{InputEvent, InputState, TextareaState},
+};
+// 不要 `use gpui_kit::*`：它会导入 GPUI 的 `test` 宏，盖住标准库的 `#[test]`。
+use crate::log::LogSink;
+use gpui_kit::{
+    AppContext as _, Context, Entity, Pixels, SharedString, Size, Subscription, Task, Window,
+};
+use serde_json::Value;
+use spiritscout_api::{ApiError, Client, PendingApproval, PendingQuestion, SessionItem};
+
+use crate::nav::Section;
+use crate::pages::{self, Row};
+use crate::shell::SidebarStatus;
+use crate::stream::EventRow;
+use crate::theme;
+
+mod assets_ops;
+mod experience;
+mod mcp_skills;
+mod models;
+mod workspace;
+
+pub const ROW_HEIGHT: f32 = 26.;
+/// 每帧最多合并的事件数，避免一次长批量阻塞界面。
+const MAX_BATCH: usize = 500;
+/// 系统状态轮询间隔，与 Kotlin 版保持同量级。
+const STATUS_POLL: Duration = Duration::from_secs(12);
+
+pub enum Phase {
+    Booting(SharedString),
+    Failed(SharedString),
+    Login,
+    Ready,
+}
+
+/// 通用资源页或工作区标签页的加载状态。
+#[derive(Default)]
+pub struct PageState {
+    pub loading: bool,
+    pub error: Option<SharedString>,
+    pub rows: Rc<Vec<Row>>,
+}
+
+/// 任务工作区标签页（接口与 Kotlin `AppController.kt` 一一对应）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WorkspaceTab {
+    Events,
+    Tasks,
+    Findings,
+    Vulnerabilities,
+    Flags,
+    Files,
+    Background,
+    Experience,
+    Report,
+}
+
+impl WorkspaceTab {
+    pub const ALL: [WorkspaceTab; 9] = [
+        WorkspaceTab::Events,
+        WorkspaceTab::Tasks,
+        WorkspaceTab::Findings,
+        WorkspaceTab::Vulnerabilities,
+        WorkspaceTab::Flags,
+        WorkspaceTab::Files,
+        WorkspaceTab::Background,
+        WorkspaceTab::Experience,
+        WorkspaceTab::Report,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            WorkspaceTab::Events => "事件流",
+            WorkspaceTab::Tasks => "任务",
+            WorkspaceTab::Findings => "发现",
+            WorkspaceTab::Vulnerabilities => "漏洞",
+            WorkspaceTab::Flags => "Flag",
+            WorkspaceTab::Files => "文件",
+            WorkspaceTab::Background => "后台任务",
+            WorkspaceTab::Experience => "经验",
+            WorkspaceTab::Report => "报告",
+        }
+    }
+
+    pub fn endpoint(self, session_id: &str) -> Option<String> {
+        let sid = spiritscout_api::encode_path_segment(session_id);
+        match self {
+            WorkspaceTab::Events | WorkspaceTab::Tasks | WorkspaceTab::Findings => None,
+            WorkspaceTab::Vulnerabilities => {
+                Some(format!("/api/sessions/{sid}/vulnerabilities?limit=100"))
+            }
+            WorkspaceTab::Flags => Some(format!("/api/sessions/{sid}/state")),
+            WorkspaceTab::Files => Some(format!("/api/sessions/{sid}/deliverables?limit=100")),
+            WorkspaceTab::Background => Some(format!("/api/sessions/{sid}/background-tasks")),
+            WorkspaceTab::Experience => Some(format!("/api/sessions/{sid}/experience")),
+            WorkspaceTab::Report => Some(format!("/api/sessions/{sid}/report")),
+        }
+    }
+}
+
+/// 经验列表加载/检索共用单调序号，防止慢响应覆盖新结果。
+pub(super) static EXPERIENCE_SEQ: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+/// 任务工作区快照摘要（`GET /api/sessions/{id}`）。
+#[derive(Default)]
+pub struct WorkspaceSummary {
+    pub findings: usize,
+    pub vulnerabilities: usize,
+    pub flags: usize,
+    pub task_rows: Rc<Vec<Row>>,
+    pub finding_rows: Rc<Vec<Row>>,
+    pub pending_approvals: Vec<PendingApproval>,
+    pub pending_questions: Vec<PendingQuestion>,
+}
+
+pub struct AppView {
+    pub phase: Phase,
+    /// 本机后端；进程退出时由 Job Object 兜底回收，这里持有以便正常关闭。
+    pub client: Option<Client>,
+    pub section: Section,
+    pub dark: bool,
+    pub status: SidebarStatus,
+    pub toast: Option<SharedString>,
+    toast_seq: u64,
+
+    pub sessions: Vec<SessionItem>,
+    pub pages: HashMap<Section, PageState>,
+    /// 仪表盘 / 设置的键值数据。
+    pub metrics: Vec<(String, String)>,
+
+    // 新建任务弹窗
+    pub show_new_task: bool,
+    pub new_task_mode: String,
+    pub new_task_title: Entity<InputState>,
+    pub new_task_target: Entity<InputState>,
+    pub new_task_mission: Entity<InputState>,
+    pub new_task_project_id: Entity<InputState>,
+    pub new_task_model: Entity<InputState>,
+    pub new_task_excluded: Entity<InputState>,
+    pub new_task_no_llm: bool,
+    pub new_task_generate_wp: bool,
+    pub new_task_error: Option<SharedString>,
+    pub creating_task: bool,
+
+    // 专用业务页输入与状态
+    pub project_name: Entity<InputState>,
+    pub project_desc: Entity<InputState>,
+    pub provider_name: Entity<InputState>,
+    pub provider_base_url: Entity<InputState>,
+    pub provider_api_key: Entity<InputState>,
+    pub new_model_provider: Entity<InputState>,
+    pub new_model_id: Entity<InputState>,
+    pub providers: Vec<Row>,
+    pub editing_provider: Option<String>,
+    pub naming_chain: Vec<String>,
+    pub naming_input: Entity<InputState>,
+    pub editing_mcp: Option<(String, i64)>,
+    pub mcp_name_input: Entity<InputState>,
+    pub mcp_editor: Entity<TextareaState>,
+    pub proxy_sub_name: Entity<InputState>,
+    pub proxy_sub_url: Entity<InputState>,
+    pub proxy_import_input: Entity<InputState>,
+    pub proxy_version: i64,
+    pub bacc_key_input: Entity<InputState>,
+    pub bacc_name_input: Entity<InputState>,
+    pub bacc_origin_input: Entity<InputState>,
+    pub bacc_version: i64,
+    pub agent_assignments: HashMap<String, String>,
+    pub agent_model_input: Entity<InputState>,
+    pub skill_query: Entity<InputState>,
+    /// 正在编辑的 Skill：`(skill_id, expected_version, file_path)`。
+    pub editing_skill: Option<(String, i64, String)>,
+    /// Skill 弹窗是否处于只读全文浏览模式（`false` 为编辑模式）。
+    pub skill_preview_mode: bool,
+    /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
+    pub skill_grid_mode: bool,
+    pub skill_editor: Entity<TextareaState>,
+    /// 经验列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
+    pub experience_grid_mode: bool,
+    /// 正在全文浏览的经验条目。
+    pub viewing_experience: Option<Row>,
+    pub rename_input: Entity<InputState>,
+    pub session_model_input: Entity<InputState>,
+    pub asset_project_input: Entity<InputState>,
+    pub asset_targets_input: Entity<InputState>,
+    pub asset_campaigns: Vec<Row>,
+    pub asset_campaign_detail: Option<SharedString>,
+    pub intel_provider_input: Entity<InputState>,
+    pub intel_secret_input: Entity<InputState>,
+    pub traffic_session_input: Entity<InputState>,
+    pub traffic_query_input: Entity<InputState>,
+    pub traffic_errors_only: bool,
+    pub traffic_hex_mode: bool,
+    pub traffic_records: Vec<Row>,
+    /// 与 `traffic_records` 一一对应的完整原始 JSON 文本（供详情面板完整展示）。
+    pub traffic_raw_records: Vec<String>,
+    pub traffic_detail: Option<SharedString>,
+    pub api_method_input: Entity<InputState>,
+    pub api_path_input: Entity<InputState>,
+    pub api_body_input: Entity<InputState>,
+    pub api_response: Option<SharedString>,
+    pub storage_session_input: Entity<InputState>,
+    pub storage_result: Option<SharedString>,
+    pub update_status: SharedString,
+
+    // 任务工作区
+    pub selected: Option<String>,
+    pub workspace_tab: WorkspaceTab,
+    pub workspace: WorkspaceSummary,
+    pub workspace_tabs: HashMap<WorkspaceTab, PageState>,
+    pub workspace_report: Option<SharedString>,
+    pub events: Vec<EventRow>,
+    pub event_sizes: Rc<Vec<Size<Pixels>>>,
+    pub events_scroll: VirtualListScrollHandle,
+    pub stream_status: SharedString,
+    stream_task: Option<Task<()>>,
+    _poll_task: Option<Task<()>>,
+    pub composer: Entity<InputState>,
+    pub question_reply_input: Entity<InputState>,
+    /// 多选提问已勾选的选项下标：question_id -> 下标集合。
+    pub question_choices: HashMap<String, Vec<i64>>,
+    pub side_actor_input: Entity<InputState>,
+    pub side_mission_input: Entity<InputState>,
+    /// 最近一次 OAuth flow_id：provider_name -> flow_id。
+    pub oauth_flows: HashMap<String, String>,
+    /// 经验合并预览 token 与摘要文本。
+    pub merge_preview_token: Option<String>,
+    pub merge_preview_text: Option<SharedString>,
+    pub merge_candidates_ids: Vec<String>,
+    pub merge_candidate_groups: usize,
+    pub merge_restore_input: Entity<InputState>,
+    pub experience_search_input: Entity<InputState>,
+
+    // 启动 / 登录 / 远程后端连接
+    pub boot_started: Instant,
+    pub boot_elapsed: Option<Duration>,
+    pub remote_url: Entity<InputState>,
+    pub username: Entity<InputState>,
+    pub password: Entity<InputState>,
+    pub login_error: Option<SharedString>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl AppView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let remote_url = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("远程后端地址，如 http://127.0.0.1:8010")
+        });
+        let username = cx.new(|cx| InputState::new(window, cx).placeholder("管理员用户名"));
+        let password = cx.new(|cx| InputState::new(window, cx).placeholder("密码").masked(true));
+        let new_task_title =
+            cx.new(|cx| InputState::new(window, cx).placeholder("任务标题（可选）"));
+        let new_task_target =
+            cx.new(|cx| InputState::new(window, cx).placeholder("目标 URL / IP / 题面地址"));
+        let new_task_mission =
+            cx.new(|cx| InputState::new(window, cx).placeholder("任务目标、规则或说明"));
+        let new_task_project_id =
+            cx.new(|cx| InputState::new(window, cx).placeholder("归属项目 ID（可选）"));
+        let new_task_model =
+            cx.new(|cx| InputState::new(window, cx).placeholder("首选模型 key（可选）"));
+        let new_task_excluded =
+            cx.new(|cx| InputState::new(window, cx).placeholder("排除资产，逗号分隔（可选）"));
+        let question_reply_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("自由文本答复或补充说明…"));
+        let side_actor_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("子 Agent 角色（如 web）"));
+        let side_mission_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("旁路任务说明"));
+        let project_name = cx.new(|cx| InputState::new(window, cx).placeholder("项目名称"));
+        let project_desc = cx.new(|cx| InputState::new(window, cx).placeholder("项目说明（可选）"));
+        let provider_name = cx.new(|cx| InputState::new(window, cx).placeholder("供应商名称"));
+        let provider_base_url = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("Base URL（如 https://api.openai.com/v1）")
+        });
+        let provider_api_key = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("API Key（可选，留空不修改）")
+                .masked(true)
+        });
+        let new_model_provider =
+            cx.new(|cx| InputState::new(window, cx).placeholder("所属供应商名称"));
+        let new_model_id =
+            cx.new(|cx| InputState::new(window, cx).placeholder("模型 ID（如 gpt-4o）"));
+        let naming_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("命名链模型 key，逗号分隔（空=跟随默认）")
+        });
+        let mcp_name_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("MCP 服务名称（如 my-mcp）"));
+        let mcp_editor =
+            cx.new(|cx| TextareaState::new(window, cx).placeholder("MCP 配置 JSON 对象"));
+        let proxy_sub_name = cx.new(|cx| InputState::new(window, cx).placeholder("订阅名称"));
+        let proxy_sub_url =
+            cx.new(|cx| InputState::new(window, cx).placeholder("订阅链接（http/https）"));
+        let proxy_import_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("直接导入节点文本（URI 逗号/空格分隔）")
+        });
+        let bacc_key_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("账号标识（字母/数字/_/-）"));
+        let bacc_name_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("显示名称（如 测试管理员）"));
+        let bacc_origin_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("网站地址（如 https://example.com）")
+        });
+        let agent_model_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("输入要指派的模型 ID（留空后点清除）")
+        });
+        let skill_editor =
+            cx.new(|cx| TextareaState::new(window, cx).placeholder("Skill 文件内容"));
+        let rename_input = cx.new(|cx| InputState::new(window, cx).placeholder("新会话标题"));
+        let session_model_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("会话首选模型（空=跟随默认）"));
+        let asset_project_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("输入项目 ID 查询资产收集任务"));
+        let asset_targets_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("目标域名/IP，逗号分隔"));
+        let intel_provider_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Provider（hunter/quake/zoomeye/aiqicha/qichacha）")
+        });
+        let intel_secret_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("API Key 或 Cookie")
+                .masked(true)
+        });
+        let merge_restore_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("已合并记录 ID（撤销用）"));
+        let experience_search_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("FTS5 检索经验（中英文关键词）"));
+        let traffic_session_input = cx.new(|cx| InputState::new(window, cx).placeholder("会话 ID"));
+        let traffic_query_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("筛选 URL / 方法 / 关键词"));
+        let api_method_input = cx.new(|cx| {
+            let mut s = InputState::new(window, cx).placeholder("GET/POST");
+            s.set_value("GET", window, cx);
+            s
+        });
+        let api_path_input = cx.new(|cx| {
+            let mut s = InputState::new(window, cx).placeholder("/api/health");
+            s.set_value("/api/health", window, cx);
+            s
+        });
+        let api_body_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("请求体 JSON（可选）"));
+        let storage_session_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("输入会话 ID 检查/清理存储"));
+        let skill_query = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("搜索 Skill 名称或关键词，Enter 查询")
+        });
+        let composer =
+            cx.new(|cx| InputState::new(window, cx).placeholder("给灵枢发消息，Enter 发送"));
+        let submit = cx.subscribe_in(&composer, window, |this, _, event, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.send_message(window, cx);
+            }
+        });
+        let skill_submit = cx.subscribe_in(&skill_query, window, |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.load_skills(cx);
+            }
+        });
+        let password_submit = cx.subscribe_in(&password, window, |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) && matches!(this.phase, Phase::Login)
+            {
+                this.login(cx);
+            }
+        });
+        let exp_submit =
+            cx.subscribe_in(&experience_search_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.search_experience(cx);
+                }
+            });
+        let traffic_q_submit =
+            cx.subscribe_in(&traffic_query_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_session_traffic(cx);
+                }
+            });
+        let traffic_s_submit =
+            cx.subscribe_in(&traffic_session_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_session_traffic(cx);
+                }
+            });
+        let asset_p_submit =
+            cx.subscribe_in(&asset_project_input, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.load_asset_campaigns(cx);
+                }
+            });
+        let mut view = Self {
+            phase: Phase::Booting("正在确认运行环境…".into()),
+            client: None,
+            section: Section::Tasks,
+            dark: false,
+            status: SidebarStatus::default(),
+            toast: None,
+            toast_seq: 0,
+            sessions: Vec::new(),
+            pages: HashMap::new(),
+            metrics: Vec::new(),
+            show_new_task: false,
+            new_task_mode: "src".to_owned(),
+            new_task_title,
+            new_task_target,
+            new_task_mission,
+            new_task_project_id,
+            new_task_model,
+            new_task_excluded,
+            new_task_no_llm: false,
+            new_task_generate_wp: false,
+            new_task_error: None,
+            creating_task: false,
+            project_name,
+            project_desc,
+            provider_name,
+            provider_base_url,
+            provider_api_key,
+            new_model_provider,
+            new_model_id,
+            providers: Vec::new(),
+            editing_provider: None,
+            naming_chain: Vec::new(),
+            naming_input,
+            editing_mcp: None,
+            mcp_name_input,
+            mcp_editor,
+            proxy_sub_name,
+            proxy_sub_url,
+            proxy_import_input,
+            proxy_version: 0,
+            bacc_key_input,
+            bacc_name_input,
+            bacc_origin_input,
+            bacc_version: 0,
+            agent_assignments: HashMap::new(),
+            agent_model_input,
+            skill_query,
+            editing_skill: None,
+            skill_preview_mode: false,
+            skill_grid_mode: true,
+            skill_editor,
+            experience_grid_mode: false,
+            viewing_experience: None,
+            rename_input,
+            session_model_input,
+            asset_project_input,
+            asset_targets_input,
+            asset_campaigns: Vec::new(),
+            asset_campaign_detail: None,
+            intel_provider_input,
+            intel_secret_input,
+            traffic_session_input,
+            traffic_query_input,
+            traffic_errors_only: false,
+            traffic_hex_mode: false,
+            traffic_records: Vec::new(),
+            traffic_raw_records: Vec::new(),
+            traffic_detail: None,
+            api_method_input,
+            api_path_input,
+            api_body_input,
+            api_response: None,
+            storage_session_input,
+            storage_result: None,
+            update_status: "尚未检查更新".into(),
+            selected: None,
+            workspace_tab: WorkspaceTab::Events,
+            workspace: WorkspaceSummary::default(),
+            workspace_tabs: HashMap::new(),
+            workspace_report: None,
+            events: Vec::new(),
+            event_sizes: Rc::new(Vec::new()),
+            events_scroll: VirtualListScrollHandle::new(),
+            stream_status: SharedString::default(),
+            stream_task: None,
+            _poll_task: None,
+            composer,
+            question_reply_input,
+            question_choices: HashMap::new(),
+            side_actor_input,
+            side_mission_input,
+            oauth_flows: HashMap::new(),
+            merge_preview_token: None,
+            merge_preview_text: None,
+            merge_candidates_ids: Vec::new(),
+            merge_candidate_groups: 0,
+            merge_restore_input,
+            experience_search_input,
+            boot_started: Instant::now(),
+            boot_elapsed: None,
+            remote_url,
+            username,
+            password,
+            login_error: None,
+            _subscriptions: vec![
+                submit,
+                skill_submit,
+                password_submit,
+                exp_submit,
+                traffic_q_submit,
+                traffic_s_submit,
+                asset_p_submit,
+            ],
+        };
+        view.dark = std::env::args().any(|arg| arg == "--dark");
+        let external = std::env::var("SPIRITSCOUT_BACKEND_URL")
+            .ok()
+            .filter(|v| !v.trim().is_empty());
+        view.boot_with(external, cx);
+        view
+    }
+
+    // ------------------------------------------------------------------ 启动与连接
+
+    fn boot_with(&mut self, external: Option<String>, cx: &mut Context<Self>) {
+        use std::sync::OnceLock;
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static BOOT_SEQ: AtomicU64 = AtomicU64::new(0);
+        static EMBEDDED_URL: OnceLock<String> = OnceLock::new();
+
+        let seq = BOOT_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+        self.boot_started = Instant::now();
+        self.phase = Phase::Booting(if external.is_some() {
+            "正在连接远程后端…".into()
+        } else {
+            "正在确认运行环境…".into()
+        });
+        self.stream_task = None;
+        self._poll_task = None;
+        self.client = None;
+        cx.notify();
+
+        cx.spawn(async move |this, cx| {
+            let started = cx
+                .background_spawn(async move {
+                    if let Some(url) = external {
+                        let client = Client::new(url);
+                        client.health().map_err(|err| err.to_string())?;
+                        return Ok(client);
+                    }
+                    // 进程内复用同一个内嵌后端实例，避免重连时重复启动 Tokio runtime 与监听端口。
+                    if let Some(url) = EMBEDDED_URL.get() {
+                        return Ok::<_, String>(Client::new(url.clone()));
+                    }
+                    let log = Arc::new(LogSink::open_in(&crate::paths::logs_dir()));
+                    let server_url = match crate::embedded_server::start(None) {
+                        Ok(url) => url,
+                        Err(err) => {
+                            log.append(&format!("内嵌后端启动失败：{err}"));
+                            return Err(err);
+                        }
+                    };
+                    let _ = EMBEDDED_URL.set(server_url.clone());
+                    log.append(&format!("内嵌后端已就绪：{server_url}"));
+                    Ok::<_, String>(Client::new(server_url))
+                })
+                .await;
+            this.update(cx, |view, cx| {
+                // 丢弃过期连接结果，防止重连/切远程竞态覆盖当前状态。
+                if BOOT_SEQ.load(Ordering::SeqCst) != seq {
+                    return;
+                }
+                match started {
+                    Ok(client) => {
+                        view.boot_elapsed = Some(view.boot_started.elapsed());
+                        view.client = Some(client);
+                        view.status.online = true;
+                        view.phase = Phase::Booting("正在加载工作区…".into());
+                        view.load_sessions(cx);
+                        view.start_status_poll(cx);
+                    }
+                    Err(err) => view.phase = Phase::Failed(err.into()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 连接输入框里填写的远程后端地址。
+    pub fn connect_remote(&mut self, cx: &mut Context<Self>) {
+        let url = self.remote_url.read(cx).value().trim().to_owned();
+        if url.is_empty() {
+            self.set_toast("请先输入远程后端地址", cx);
+            cx.notify();
+            return;
+        }
+        if !url.starts_with("http://") && !url.starts_with("https://") {
+            self.set_toast("地址需以 http:// 或 https:// 开头", cx);
+            cx.notify();
+            return;
+        }
+        self.boot_with(Some(url), cx);
+    }
+
+    /// 切回本机托管后端。
+    pub fn reconnect_local(&mut self, cx: &mut Context<Self>) {
+        self.boot_with(None, cx);
+    }
+
+    pub fn login(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        let username = self.username.read(cx).value().to_string();
+        let password = self.password.read(cx).value().to_string();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { client.login(&username, &password) })
+                .await;
+            this.update(cx, |view, cx| {
+                match result {
+                    Ok(()) => {
+                        view.login_error = None;
+                        view.load_sessions(cx);
+                    }
+                    Err(err) => view.login_error = Some(err.to_string().into()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    // ------------------------------------------------------------------ 数据
+
+    pub fn load_sessions(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_spawn(async move { client.sessions() }).await;
+            this.update(cx, |view, cx| {
+                match result {
+                    Ok(list) => {
+                        view.sessions = list.sessions;
+                        view.phase = Phase::Ready;
+                    }
+                    Err(ApiError::Unauthorized) => view.phase = Phase::Login,
+                    Err(err) => view.phase = Phase::Failed(err.to_string().into()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 周期刷新系统资源和工作区审批/提问状态。
+    fn start_status_poll(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        self._poll_task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                let probe = client.clone();
+                let (online, resources) = cx
+                    .background_spawn(async move {
+                        let online = probe.health().is_ok();
+                        (online, probe.get_value("/api/system/resources").ok())
+                    })
+                    .await;
+                let alive = this
+                    .update(cx, |view, cx| {
+                        let mut changed = view.status.online != online;
+                        view.status.online = online;
+                        if let Some(value) = resources.as_ref() {
+                            let next_cpu = number(value, &["system", "cpu_percent"]);
+                            let next_mem = number(value, &["system", "memory_percent"]);
+                            if (view.status.cpu_percent - next_cpu).abs() >= 0.5
+                                || (view.status.memory_percent - next_mem).abs() >= 0.5
+                            {
+                                changed = true;
+                            }
+                            view.status.cpu_percent = next_cpu;
+                            view.status.memory_percent = next_mem;
+                        }
+                        match view.section {
+                            Section::Settings => {
+                                if let Some(value) = resources.as_ref() {
+                                    let mut out = Vec::new();
+                                    pages::flatten(value, "", &mut out);
+                                    if !out.is_empty() && view.metrics != out {
+                                        view.metrics = out;
+                                        changed = true;
+                                    }
+                                }
+                            }
+                            Section::Dashboard => {
+                                view.load_metrics(&["/api/dashboard", "/api/system/resources"], cx);
+                            }
+                            Section::Workspace => {
+                                view.load_workspace_detail(cx);
+                            }
+                            _ => {}
+                        }
+                        if changed {
+                            cx.notify();
+                        }
+                    })
+                    .is_ok();
+                if !alive {
+                    break;
+                }
+                cx.background_executor().timer(STATUS_POLL).await;
+            }
+        }));
+    }
+
+    /// 打开某个页面并（按需）加载数据。
+    pub fn navigate(&mut self, section: Section, cx: &mut Context<Self>) {
+        self.section = section;
+        self.refresh(cx);
+        cx.notify();
+    }
+
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        match self.section {
+            Section::Tasks => self.load_sessions(cx),
+            Section::Skills => self.load_skills(cx),
+            Section::Models => {
+                self.load_page(Section::Models, cx);
+                self.load_models_extras(cx);
+            }
+            Section::Dashboard => {
+                self.load_metrics(&["/api/dashboard", "/api/system/resources"], cx)
+            }
+            Section::Settings => self.load_metrics(&["/api/system/resources"], cx),
+            Section::Workspace => {
+                self.load_workspace_detail(cx);
+                self.load_workspace_tab(self.workspace_tab, cx);
+            }
+            other => self.load_page(other, cx),
+        }
+    }
+
+    pub fn close_active_modal(&mut self, cx: &mut Context<Self>) {
+        if self.viewing_experience.take().is_some()
+            || self.editing_skill.take().is_some()
+            || self.editing_mcp.take().is_some()
+            || std::mem::take(&mut self.show_new_task)
+        {
+            self.new_task_error = None;
+            cx.notify();
+        }
+    }
+
+    fn load_page(&mut self, section: Section, cx: &mut Context<Self>) {
+        let (Some(client), Some(path)) = (self.client.clone(), section.endpoint()) else {
+            return;
+        };
+        let exp_seq = (section == Section::Experience)
+            .then(|| EXPERIENCE_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1);
+        self.pages.entry(section).or_default().loading = true;
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { client.get_value(path) })
+                .await;
+            this.update(cx, |view, cx| {
+                if let Some(seq) = exp_seq
+                    && EXPERIENCE_SEQ.load(std::sync::atomic::Ordering::SeqCst) != seq
+                {
+                    return;
+                }
+                let page = view.pages.entry(section).or_default();
+                page.loading = false;
+                match result {
+                    Ok(value) => {
+                        if section == Section::Proxies
+                            && let Some(ver) = value.get("version").and_then(Value::as_i64)
+                        {
+                            view.proxy_version = ver;
+                        }
+                        if section == Section::Agents
+                            && let Some(map) = value.get("assignments").and_then(Value::as_object)
+                        {
+                            view.agent_assignments = map
+                                .iter()
+                                .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
+                                .collect();
+                        }
+                        page.rows = Rc::new(pages::rows_from(&value));
+                        page.error = None;
+                    }
+                    Err(ApiError::Unauthorized) => view.phase = Phase::Login,
+                    Err(err) => page.error = Some(err.to_string().into()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn load_metrics(&mut self, paths: &'static [&'static str], cx: &mut Context<Self>) {
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let merged = cx
+                .background_spawn(async move {
+                    let mut out = Vec::new();
+                    for path in paths {
+                        if let Ok(value) = client.get_value(path) {
+                            pages::flatten(&value, "", &mut out);
+                        }
+                    }
+                    out
+                })
+                .await;
+            this.update(cx, |view, cx| {
+                view.metrics = merged;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    // ------------------------------------------------------------------ 主题
+
+    pub fn toggle_theme(&mut self, cx: &mut Context<Self>) {
+        self.dark = !self.dark;
+        theme::apply(self.dark, cx);
+        cx.notify();
+    }
+
+    /// 显示轻提示并在 3 秒后自动消失（避免长期遮挡底部操作）。
+    fn set_toast(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.toast_seq = self.toast_seq.wrapping_add(1);
+        let seq = self.toast_seq;
+        self.toast = Some(message.into());
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(3)).await;
+            this.update(cx, |view, cx| {
+                if view.toast_seq == seq {
+                    view.toast = None;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+/// 将后端返回的 ID 净化为安全文件名，防止路径穿越或 Windows 非法字符。
+pub(super) fn safe_export_filename(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches(|c| c == '.' || c == '_');
+    if trimmed.is_empty() {
+        "export".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+fn parse_workspace_summary(value: &Value) -> WorkspaceSummary {
+    let array_len = |key: &str| value.get(key).and_then(Value::as_array).map_or(0, Vec::len);
+    let task_rows = Rc::new(value.get("tasks").map(pages::rows_from).unwrap_or_default());
+    let finding_rows = Rc::new(
+        value
+            .get("findings")
+            .map(pages::rows_from)
+            .unwrap_or_default(),
+    );
+    let approvals = value
+        .get("pending_approvals")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+    let questions = value
+        .get("pending_questions")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+    WorkspaceSummary {
+        findings: finding_rows.len(),
+        vulnerabilities: array_len("vulnerabilities"),
+        flags: array_len("flags"),
+        task_rows,
+        finding_rows,
+        pending_approvals: approvals,
+        pending_questions: questions,
+    }
+}
+
+fn extract_report_text(value: &Value) -> String {
+    for key in ["markdown", "content", "report", "text"] {
+        if let Some(text) = value.get(key).and_then(Value::as_str)
+            && !text.trim().is_empty()
+        {
+            return text.to_owned();
+        }
+    }
+    serde_json::to_string_pretty(value).unwrap_or_default()
+}
+
+fn action_label(action: &str) -> &'static str {
+    match action {
+        "pause" => "暂停",
+        "resume" => "继续",
+        "stop" => "结束",
+        _ => "操作",
+    }
+}
+
+/// 按路径取数值，缺失时为 0。
+fn number(value: &Value, path: &[&str]) -> f32 {
+    let mut current = value;
+    for key in path {
+        match current.get(*key) {
+            Some(next) => current = next,
+            None => return 0.0,
+        }
+    }
+    current.as_f64().unwrap_or(0.0) as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn number_reads_nested_values() {
+        let value = json!({"system": {"cpu_percent": 12.5}});
+        assert_eq!(number(&value, &["system", "cpu_percent"]), 12.5);
+        assert_eq!(number(&value, &["system", "missing"]), 0.0);
+    }
+
+    #[test]
+    fn action_labels() {
+        assert_eq!(action_label("pause"), "暂停");
+        assert_eq!(action_label("stop"), "结束");
+    }
+}

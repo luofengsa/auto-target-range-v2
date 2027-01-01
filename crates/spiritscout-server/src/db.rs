@@ -74,19 +74,31 @@ pub fn configure_sqlite(conn: &Connection) {
     );
 }
 
-/// 原子写文件（先写同目录 `.tmp` 再 rename），避免异常退出产生半截 JSON。
+/// 原子写文件（先写同目录唯一临时文件再 rename），避免并发写竞争与异常退出产生半截 JSON。
 pub fn write_atomic(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, content)?;
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let tmp = path.with_file_name(format!(".{file_name}.{pid}.{seq}.tmp"));
+    if let Err(err) = std::fs::write(&tmp, content) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(err);
+    }
     if std::fs::rename(&tmp, path).is_err() {
         // Windows 下目标文件可能正在被读取，覆盖回退
         let _ = std::fs::remove_file(path);
-        std::fs::rename(&tmp, path)?;
+        if let Err(err) = std::fs::rename(&tmp, path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(err);
+        }
     }
     Ok(())
 }
@@ -133,7 +145,9 @@ impl ResourceDb {
     }
 
     fn connect(&self) -> Result<Connection, DbError> {
-        Ok(Connection::open(self.path.as_path())?)
+        let conn = Connection::open(self.path.as_path())?;
+        configure_sqlite(&conn);
+        Ok(conn)
     }
 
     pub fn list_projects(&self) -> Result<Vec<ProjectRecord>, DbError> {
@@ -244,19 +258,21 @@ impl ResourceDb {
     }
 
     pub fn delete_project(&self, project_id: &str) -> Result<bool, DbError> {
-        let conn = self.connect()?;
-        conn.execute(
+        let mut conn = self.connect()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute(
             "UPDATE observations SET project_id='' WHERE project_id=?1",
             params![project_id],
         )?;
-        conn.execute(
+        tx.execute(
             "UPDATE session_projects SET project_id='' WHERE project_id=?1",
             params![project_id],
         )?;
-        let affected = conn.execute(
+        let affected = tx.execute(
             "DELETE FROM projects WHERE project_id=?1",
             params![project_id],
         )?;
+        tx.commit()?;
         Ok(affected > 0)
     }
 }

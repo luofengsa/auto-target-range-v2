@@ -122,6 +122,39 @@ impl TaskGraph {
             .collect()
     }
 
+    /// 将所有上游依赖存在 `Failed` 或 `Skipped` 的 `Pending` 节点级联标记为 `Skipped`。
+    /// 返回本次被阻塞跳过的节点 ID 列表（直至不动点收敛）。
+    pub fn propagate_blocked(&mut self) -> Vec<String> {
+        let mut skipped_ids = Vec::new();
+        loop {
+            let blocked: HashSet<String> = self
+                .nodes
+                .iter()
+                .filter(|n| matches!(n.status, NodeStatus::Failed | NodeStatus::Skipped))
+                .map(|n| n.id.clone())
+                .collect();
+            let to_skip: Vec<String> = self
+                .nodes
+                .iter()
+                .filter(|n| n.status == NodeStatus::Pending)
+                .filter(|n| n.deps.iter().any(|d| blocked.contains(d)))
+                .map(|n| n.id.clone())
+                .collect();
+            if to_skip.is_empty() {
+                break;
+            }
+            for id in to_skip {
+                self.set_status(
+                    &id,
+                    NodeStatus::Skipped,
+                    Some("上游依赖失败或已跳过，节点已阻塞跳过".to_owned()),
+                );
+                skipped_ids.push(id);
+            }
+        }
+        skipped_ids
+    }
+
     pub fn set_status(&mut self, id: &str, status: NodeStatus, output: Option<String>) -> bool {
         if let Some(node) = self.nodes.iter_mut().find(|n| n.id == id) {
             node.status = status;
@@ -199,5 +232,36 @@ mod tests {
             TaskGraph::new(vec![node("a", &["missing"])]),
             Err(DagError::UnknownDep { .. })
         ));
+    }
+
+    #[test]
+    fn propagate_blocked_cascades_failed_and_skipped_deps() {
+        let mut dag = TaskGraph::new(vec![
+            node("recon", &[]),
+            node("scan_a", &["recon"]),
+            node("scan_b", &["recon"]),
+            node("report", &["scan_a", "scan_b"]),
+            node("final", &["report"]),
+        ])
+        .unwrap();
+
+        dag.set_status("recon", NodeStatus::Completed, None);
+        dag.set_status("scan_a", NodeStatus::Failed, Some("boom".to_owned()));
+
+        let skipped = dag.propagate_blocked();
+        assert_eq!(skipped, vec!["report", "final"]);
+        assert_eq!(
+            dag.nodes.iter().find(|n| n.id == "scan_b").unwrap().status,
+            NodeStatus::Pending
+        );
+        assert_eq!(
+            dag.nodes.iter().find(|n| n.id == "report").unwrap().status,
+            NodeStatus::Skipped
+        );
+        assert_eq!(
+            dag.nodes.iter().find(|n| n.id == "final").unwrap().status,
+            NodeStatus::Skipped
+        );
+        assert_eq!(dag.ready_nodes(), vec!["scan_b"]);
     }
 }

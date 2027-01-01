@@ -88,6 +88,53 @@ pub fn default_tools_schema() -> Value {
     ])
 }
 
+/// 回填给 LLM 的单次 MCP 工具输出最大字节数。
+const MAX_TOOL_OUTPUT_BYTES: usize = 20_000;
+
+/// 按 UTF-8 字符边界安全截断文本，避免在多字节字符中间切片触发 panic。
+fn truncate_utf8_bytes(s: String, max_bytes: usize) -> String {
+    if s.len() <= max_bytes {
+        return s;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    let omitted = s.len() - end;
+    format!("{}\n...[已截断 {omitted} 字节]", &s[..end])
+}
+
+/// 解析并校验工具参数中的 `args` 字符串数组，拒绝非字符串项以避免静默丢弃。
+fn parse_string_args(args: &Value) -> Result<Vec<String>, String> {
+    let Some(raw) = args.get("args") else {
+        return Ok(Vec::new());
+    };
+    let Some(arr) = raw.as_array() else {
+        return Err("args 参数必须是字符串数组".to_owned());
+    };
+    let mut out = Vec::with_capacity(arr.len());
+    for (idx, item) in arr.iter().enumerate() {
+        match item.as_str() {
+            Some(s) => out.push(s.to_owned()),
+            None => return Err(format!("args[{idx}] 必须是字符串")),
+        }
+    }
+    Ok(out)
+}
+
+/// 校验 `mcp_http` 的 URL 协议，仅允许 `http://` 与 `https://`。
+fn validate_mcp_http_url(url: &str) -> Result<(), String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err("缺少 url 参数".to_owned());
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if !(lower.starts_with("http://") || lower.starts_with("https://")) {
+        return Err("mcp_http url 仅允许 http:// 或 https:// 协议".to_owned());
+    }
+    Ok(())
+}
+
 /// 分发执行单个 OpenAI `tool_call`，返回可直接回填给模型的文本结果。
 async fn dispatch_tool_call(session_dir: &Path, agent: &str, call: &Value) -> String {
     let func = call.get("function").unwrap_or(&Value::Null);
@@ -110,16 +157,10 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, call: &Value) -> St
             if program.trim().is_empty() {
                 return serde_json::json!({ "error": "缺少 program 参数" }).to_string();
             }
-            let cmd_args: Vec<String> = args
-                .get("args")
-                .and_then(Value::as_array)
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default();
+            let cmd_args = match parse_string_args(&args) {
+                Ok(v) => v,
+                Err(msg) => return serde_json::json!({ "error": msg }).to_string(),
+            };
             let timeout_secs = args
                 .get("timeout_secs")
                 .and_then(Value::as_u64)
@@ -132,6 +173,9 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, call: &Value) -> St
         }
         "mcp_http" => {
             let url = args.get("url").and_then(Value::as_str).unwrap_or("");
+            if let Err(msg) = validate_mcp_http_url(url) {
+                return serde_json::json!({ "error": msg }).to_string();
+            }
             let method = args.get("method").and_then(Value::as_str).unwrap_or("");
             let params = args
                 .get("params")
@@ -151,22 +195,19 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, call: &Value) -> St
                 serde_json::json!({ "transport": "http", "url": url, "method": method, "ok": res.is_ok() }),
             );
             match res {
-                Ok(v) => v.to_string(),
+                Ok(v) => truncate_utf8_bytes(v.to_string(), MAX_TOOL_OUTPUT_BYTES),
                 Err(err) => serde_json::json!({ "error": err.to_string() }).to_string(),
             }
         }
         "mcp_stdio" => {
             let command = args.get("command").and_then(Value::as_str).unwrap_or("");
-            let cmd_args: Vec<String> = args
-                .get("args")
-                .and_then(Value::as_array)
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default();
+            if command.trim().is_empty() {
+                return serde_json::json!({ "error": "缺少 command 参数" }).to_string();
+            }
+            let cmd_args = match parse_string_args(&args) {
+                Ok(v) => v,
+                Err(msg) => return serde_json::json!({ "error": msg }).to_string(),
+            };
             let method = args.get("method").and_then(Value::as_str).unwrap_or("");
             let params = args
                 .get("params")
@@ -192,7 +233,7 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, call: &Value) -> St
                 serde_json::json!({ "transport": "stdio", "command": command, "method": method, "ok": res.is_ok() }),
             );
             match res {
-                Ok(v) => v.to_string(),
+                Ok(v) => truncate_utf8_bytes(v.to_string(), MAX_TOOL_OUTPUT_BYTES),
                 Err(err) => serde_json::json!({ "error": err.to_string() }).to_string(),
             }
         }
@@ -211,13 +252,49 @@ fn log_event(session_dir: &Path, event_type: &str, actor: &str, payload: Value) 
         "agent": actor,
         "data": payload,
     });
+    // 序列化为带换行符的单次缓冲并 write_all，避免并发写入交错撕裂 JSON 行。
+    let mut text = match serde_json::to_string(&line) {
+        Ok(s) => s,
+        Err(_) => return,
+    };
+    text.push('\n');
     if let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(session_dir.join("audit.jsonl"))
     {
-        let _ = writeln!(file, "{line}");
+        let _ = file.write_all(text.as_bytes());
     }
+}
+
+/// 在确认当前会话无活跃 runner 时，将遗留的 `Running` 节点重置为 `Pending` 并落盘。
+///
+/// 集成说明（需修改 `AppState` 时按此接入）：
+/// - 会话级并发防重入：在 `AppState` 中维护 `session_id -> Arc<tokio::sync::Mutex<()>>` 锁表，
+///   启动 `run_dag_with_context` 前先持锁，确保仅在无活跃 runner 时执行本恢复逻辑。
+/// - SRC 审批门控：高风险工具调用应在 `dispatch_tool_call` 前按会话模式接入审批回调，
+///   仅在 SRC 模式即时请示用户；CTF 与 competition 模式保持预授权并留审计日志。
+pub fn recover_orphaned_running_nodes(
+    session_dir: &Path,
+    dag: &mut TaskGraph,
+) -> Result<Vec<String>, DagError> {
+    let mut recovered = Vec::new();
+    for node in &mut dag.nodes {
+        if node.status == NodeStatus::Running {
+            node.status = NodeStatus::Pending;
+            recovered.push(node.id.clone());
+        }
+    }
+    if !recovered.is_empty() {
+        dag.save_to_session(session_dir)?;
+        log_event(
+            session_dir,
+            "task.recovered",
+            "orchestrator",
+            serde_json::json!({ "node_ids": recovered }),
+        );
+    }
+    Ok(recovered)
 }
 
 /// 检查会话是否处于暂停或已停止状态。
@@ -269,6 +346,7 @@ pub async fn run_dag_with_context(
     ctx: &RunContext,
 ) -> Result<Vec<RunStepReport>, DagError> {
     let mut reports = Vec::new();
+    recover_orphaned_running_nodes(session_dir, dag)?;
     let is_anthropic = ctx.provider_type.to_lowercase().contains("anthropic")
         || base_url.to_lowercase().contains("anthropic.com");
     while !session_paused_or_stopped(session_dir) {
@@ -371,7 +449,7 @@ pub async fn run_dag_with_context(
                                 tool_calls: Some(Value::Array(resp.tool_calls.clone())),
                                 tool_call_id: None,
                             });
-                            for call in &resp.tool_calls {
+                            for (idx, call) in resp.tool_calls.iter().enumerate() {
                                 if session_paused_or_stopped(session_dir) {
                                     paused_mid_node = true;
                                     break;
@@ -379,8 +457,9 @@ pub async fn run_dag_with_context(
                                 let call_id = call
                                     .get("id")
                                     .and_then(Value::as_str)
-                                    .unwrap_or("call_0")
-                                    .to_owned();
+                                    .filter(|s| !s.is_empty())
+                                    .map(str::to_owned)
+                                    .unwrap_or_else(|| format!("call_{idx}"));
                                 let tool_name = call
                                     .get("function")
                                     .and_then(|f| f.get("name"))
@@ -448,6 +527,7 @@ pub async fn run_dag_with_context(
                 }
                 Err(err) => {
                     dag.set_status(&node_id, NodeStatus::Failed, Some(err.clone()));
+                    let skipped = dag.propagate_blocked();
                     dag.save_to_session(session_dir)?;
                     log_event(
                         session_dir,
@@ -460,6 +540,19 @@ pub async fn run_dag_with_context(
                         status: NodeStatus::Failed,
                         output_preview: err,
                     });
+                    for sid in skipped {
+                        log_event(
+                            session_dir,
+                            "task.skipped",
+                            "orchestrator",
+                            serde_json::json!({ "node_id": sid, "reason": "upstream_blocked" }),
+                        );
+                        reports.push(RunStepReport {
+                            node_id: sid,
+                            status: NodeStatus::Skipped,
+                            output_preview: "上游依赖失败或已跳过，节点已阻塞跳过".to_owned(),
+                        });
+                    }
                 }
             }
         }
@@ -560,6 +653,63 @@ mod tests {
         assert!(dir.join("tasks.json").is_file());
         assert!(dir.join("audit.jsonl").is_file());
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn helpers_validate_truncate_and_parse_args() {
+        let s = "你好world".repeat(5);
+        let truncated = truncate_utf8_bytes(s.clone(), 8);
+        assert!(truncated.starts_with("你好"));
+        assert!(truncated.contains("[已截断"));
+        assert_eq!(truncate_utf8_bytes("ok".to_owned(), 10), "ok");
+
+        assert!(validate_mcp_http_url("http://127.0.0.1:8080/mcp").is_ok());
+        assert!(validate_mcp_http_url("https://example.com/mcp").is_ok());
+        assert!(validate_mcp_http_url("file:///etc/passwd").is_err());
+        assert!(validate_mcp_http_url("   ").is_err());
+
+        assert_eq!(
+            parse_string_args(&serde_json::json!({ "args": ["-n", "1"] })).unwrap(),
+            vec!["-n", "1"]
+        );
+        assert!(parse_string_args(&serde_json::json!({ "args": ["ok", 42] })).is_err());
+        assert!(parse_string_args(&serde_json::json!({ "args": "bad" })).is_err());
+    }
+
+    #[test]
+    fn recover_orphaned_running_nodes_resets_and_logs() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-orch-recover");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let mut dag = TaskGraph::new(vec![
+            DagNode {
+                id: "n1".to_owned(),
+                title: "t1".to_owned(),
+                agent: "web".to_owned(),
+                deps: vec![],
+                status: NodeStatus::Running,
+                output: String::new(),
+            },
+            DagNode {
+                id: "n2".to_owned(),
+                title: "t2".to_owned(),
+                agent: "web".to_owned(),
+                deps: vec![],
+                status: NodeStatus::Completed,
+                output: "ok".to_owned(),
+            },
+        ])
+        .unwrap();
+
+        let recovered = recover_orphaned_running_nodes(&dir, &mut dag).unwrap();
+        assert_eq!(recovered, vec!["n1"]);
+        assert_eq!(dag.nodes[0].status, NodeStatus::Pending);
+        assert_eq!(dag.nodes[1].status, NodeStatus::Completed);
+        let audit = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+        assert!(audit.contains("task.recovered"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

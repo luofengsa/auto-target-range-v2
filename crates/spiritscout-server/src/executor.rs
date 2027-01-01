@@ -12,6 +12,7 @@ use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 const DEFAULT_MAX_OUTPUT_BYTES: usize = 20_000;
+const PIPE_DRAIN_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ExecResult {
@@ -49,32 +50,35 @@ pub async fn run_command(
     let mut stdout_pipe = child.stdout.take();
     let mut stderr_pipe = child.stderr.take();
 
-    let read_stdout = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        if let Some(mut pipe) = stdout_pipe.take() {
-            let _ = pipe.read_to_end(&mut buf).await;
-        }
-        buf
-    });
-    let read_stderr = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        if let Some(mut pipe) = stderr_pipe.take() {
-            let _ = pipe.read_to_end(&mut buf).await;
-        }
-        buf
-    });
+    let cap = limit.saturating_add(1);
+    let mut read_stdout = tokio::spawn(async move { read_bounded(stdout_pipe.take(), cap).await });
+    let mut read_stderr = tokio::spawn(async move { read_bounded(stderr_pipe.take(), cap).await });
 
     let (status, timed_out) = match tokio::time::timeout(timeout, child.wait()).await {
         Ok(res) => (res.ok(), false),
         Err(_) => {
             let _ = child.kill().await;
-            let _ = child.wait().await;
+            let _ = tokio::time::timeout(PIPE_DRAIN_TIMEOUT, child.wait()).await;
             (None, true)
         }
     };
 
-    let raw_out = read_stdout.await.unwrap_or_default();
-    let raw_err = read_stderr.await.unwrap_or_default();
+    let raw_out = match tokio::time::timeout(PIPE_DRAIN_TIMEOUT, &mut read_stdout).await {
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(_)) => Vec::new(),
+        Err(_) => {
+            read_stdout.abort();
+            Vec::new()
+        }
+    };
+    let raw_err = match tokio::time::timeout(PIPE_DRAIN_TIMEOUT, &mut read_stderr).await {
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(_)) => Vec::new(),
+        Err(_) => {
+            read_stderr.abort();
+            Vec::new()
+        }
+    };
     let (stdout, out_trunc) = truncate_utf8(&raw_out, limit);
     let (stderr, err_trunc) = truncate_utf8(&raw_err, limit);
 
@@ -88,11 +92,33 @@ pub async fn run_command(
     })
 }
 
+async fn read_bounded<R: tokio::io::AsyncRead + Unpin>(pipe: Option<R>, cap: usize) -> Vec<u8> {
+    let Some(mut pipe) = pipe else {
+        return Vec::new();
+    };
+    let mut kept = Vec::with_capacity(cap.min(64 * 1024));
+    let mut scratch = [0u8; 8192];
+    while let Ok(n) = pipe.read(&mut scratch).await {
+        if n == 0 {
+            break;
+        }
+        if kept.len() < cap {
+            let take = (cap - kept.len()).min(n);
+            kept.extend_from_slice(&scratch[..take]);
+        }
+    }
+    kept
+}
+
 fn truncate_utf8(bytes: &[u8], limit: usize) -> (String, bool) {
     if bytes.len() <= limit {
         return (String::from_utf8_lossy(bytes).into_owned(), false);
     }
-    (String::from_utf8_lossy(&bytes[..limit]).into_owned(), true)
+    let mut end = limit;
+    while end > 0 && (bytes[end] & 0b1100_0000) == 0b1000_0000 {
+        end -= 1;
+    }
+    (String::from_utf8_lossy(&bytes[..end]).into_owned(), true)
 }
 
 #[cfg(test)]

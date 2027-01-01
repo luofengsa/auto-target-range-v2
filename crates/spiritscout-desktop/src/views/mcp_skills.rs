@@ -547,7 +547,7 @@ impl AppView {
                     }),
                 )
                 .size_full();
-                div().flex_1().min_h_0().child(list)
+                div().flex_1().min_h_0().overflow_hidden().child(list)
             }
             Some(page) => {
                 let rows = std::rc::Rc::clone(&page.rows);
@@ -705,7 +705,7 @@ impl AppView {
                     }),
                 )
                 .size_full();
-                div().flex_1().min_h_0().child(list)
+                div().flex_1().min_h_0().overflow_hidden().child(list)
             }
         };
         v_flex()

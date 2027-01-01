@@ -4,6 +4,8 @@
 //! 任务工作区：审批/提问、多标签页、SSE 虚拟事件流与消息输入栏。
 
 use gpui_kit::assets::IconName;
+use std::rc::Rc;
+
 use gpui_kit::component::{
     ActiveTheme,
     button::{Button, ButtonVariants},
@@ -174,23 +176,27 @@ impl AppView {
                     |view, range, _, cx| {
                         let theme = cx.theme();
                         range
-                            .map(|ix| {
-                                let row = &view.events[ix];
-                                h_flex()
-                                    .w_full()
-                                    .h(px(ROW_HEIGHT))
-                                    .px_3()
-                                    .gap_3()
-                                    .text_size(px(theme::FONT_SIZE_SUB))
-                                    .when(ix % 2 == 1, |el| el.bg(theme.muted))
-                                    .child(
-                                        div()
-                                            .w(px(48.))
-                                            .text_color(theme.muted_foreground)
-                                            .child(format!("{}", ix + 1)),
-                                    )
-                                    .child(div().w(px(180.)).truncate().child(row.kind.clone()))
-                                    .child(div().flex_1().truncate().child(row.summary.clone()))
+                            .filter_map(|ix| {
+                                let row = view.events.get(ix)?;
+                                Some(
+                                    h_flex()
+                                        .w_full()
+                                        .h(px(ROW_HEIGHT))
+                                        .px_3()
+                                        .gap_3()
+                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                        .when(ix % 2 == 1, |el| el.bg(theme.muted))
+                                        .child(
+                                            div()
+                                                .w(px(48.))
+                                                .text_color(theme.muted_foreground)
+                                                .child(format!("{}", ix + 1)),
+                                        )
+                                        .child(div().w(px(180.)).truncate().child(row.kind.clone()))
+                                        .child(
+                                            div().flex_1().truncate().child(row.summary.clone()),
+                                        ),
+                                )
                             })
                             .collect()
                     },
@@ -235,7 +241,7 @@ impl AppView {
                         .gap(px(8.))
                         .child(summary)
                         .child(div().flex_1().min_h_0().child(self.render_rows(
-                            &self.workspace.task_rows,
+                            Rc::clone(&self.workspace.task_rows),
                             "wtasks",
                             cx,
                         )))
@@ -246,7 +252,7 @@ impl AppView {
                     card(cx).child(empty_hint("暂无发现记录", cx))
                 } else {
                     div().flex_1().min_h_0().child(self.render_rows(
-                        &self.workspace.finding_rows,
+                        Rc::clone(&self.workspace.finding_rows),
                         "wfindings",
                         cx,
                     ))
@@ -408,7 +414,7 @@ impl AppView {
                     return card(cx).child(empty_hint("暂无数据", cx));
                 }
                 div().flex_1().min_h_0().child(self.render_rows(
-                    &state.rows,
+                    Rc::clone(&state.rows),
                     &format!("wtab-{tab:?}"),
                     cx,
                 ))
