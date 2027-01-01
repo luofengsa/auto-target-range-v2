@@ -1,7 +1,23 @@
 # 更新日志
 
-项目采用 `主版本.次版本.修订号`。当前版本为 **2.0.2**，版本唯一来源是
+项目采用 `主版本.次版本.修订号`。当前版本为 **2.1.0**，版本唯一来源是
 根目录 `Cargo.toml` 的 `[workspace.package].version`；桌面端、内嵌后端与 Windows 打包脚本共用该值。
+
+## [2.1.0] - 2027-01-01
+
+**闭环 SRC 模式审批门禁，完成 PR #16 架构边界收敛、认证/网关安全加固、异步热路径改造与桌面端竞态修复。**
+
+- **安全加固**：
+  - `gateway.rs`：收敛为共享 `reqwest::Client` 连接池，统一校验出站 HTTP(S) URL，禁止跨源重定向并限制响应体上限。
+  - `auth.rs` / `lib.rs`：会话 nonce 升级为 CSPRNG，新增登录失败限流，状态变更请求校验同源 `Origin` 防本机跨端口 CSRF，`scrypt` 验证异步化并对 `KeyIo` 错误脱敏。
+  - `executor.rs` / `settings.rs`：修复 `read_bounded` 输出上限（`limit + 1`）与管道排空超时；加固 Chromium CDP 绑定参数与目录哈希。
+- **编排与并发**：
+  - `orchestrator.rs` / `sessions_mgr.rs`：落地 SRC 模式高风险工具审批门禁与批准/拒绝放行闭环。
+  - `lib.rs` / `sessions_mgr.rs`：新增 `SessionRunGuard` 每会话 DAG 运行互斥守卫，防止并发重入；会话 ID 改用原子序号避免碰撞。
+  - `db.rs` / `auth.rs` / `lib.rs`：新增 `db::run_blocking` 与异步 SQLite 阻塞封装，中间件与登录热路径切换为 `has_admins_async`。
+- **架构边界与桌面端**：
+  - `spiritscout-server` / `spiritscout-desktop`：内嵌后端启动边界收敛为 `spiritscout_server::spawn_embedded`，移除桌面端直接 `tokio` 依赖。
+  - `app/mcp_skills.rs` / `app/assets_ops.rs`：补齐 `SKILLS_SEQ` 与 `TRAFFIC_SEQ` 序列号守卫，防止快速切换时旧请求覆盖新结果。
 
 ## [2.0.2] - 2027-01-01
 
