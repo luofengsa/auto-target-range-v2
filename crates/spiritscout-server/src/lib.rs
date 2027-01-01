@@ -25,6 +25,9 @@ pub mod system_resources;
 pub mod traffic_proxy;
 pub mod updates;
 
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+
 use axum::{
     Json, Router,
     extract::Request,
@@ -83,7 +86,43 @@ pub struct AppState {
     pub workspace: Option<queries::WorkspaceReader>,
     pub resources: system_resources::ResourceMonitor,
     pub traffic_proxies: traffic_proxy::ProxyRegistry,
+    /// 当前正在执行 DAG 的会话集合，配合 [`SessionRunGuard`] 防止同会话并发重入。
+    pub active_runs: Arc<Mutex<HashSet<String>>>,
     pub enforce_loopback_host: bool,
+}
+
+/// 会话运行互斥守卫：持有期间标记对应会话正在执行，离开作用域或 panic 时自动移除。
+pub struct SessionRunGuard {
+    active_runs: Arc<Mutex<HashSet<String>>>,
+    session_id: String,
+}
+
+impl Drop for SessionRunGuard {
+    fn drop(&mut self) {
+        let mut guard = self
+            .active_runs
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        guard.remove(&self.session_id);
+    }
+}
+
+impl AppState {
+    /// 尝试获取指定会话的运行互斥守卫；若该会话已在执行则返回 `None`。
+    pub fn try_acquire_run(&self, session_id: &str) -> Option<SessionRunGuard> {
+        let mut guard = self
+            .active_runs
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        if guard.insert(session_id.to_owned()) {
+            Some(SessionRunGuard {
+                active_runs: Arc::clone(&self.active_runs),
+                session_id: session_id.to_owned(),
+            })
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -187,6 +226,7 @@ pub fn build_router(config: &ServerConfig) -> Result<Router, proxy::ProxyError> 
         workspace: workspace_reader,
         resources: system_resources::ResourceMonitor::new(),
         traffic_proxies: traffic_proxy::ProxyRegistry::new(),
+        active_runs: Arc::new(Mutex::new(HashSet::new())),
         enforce_loopback_host: config.enforce_loopback_host,
     };
     let mut router = Router::new()
@@ -851,5 +891,33 @@ mod tests {
         assert_eq!(deleted.status(), 200);
 
         let _ = std::fs::remove_file(&tmp_db);
+    }
+
+    #[test]
+    fn session_run_guard_prevents_concurrent_runs_and_releases_on_drop() {
+        let state = AppState {
+            proxy: None,
+            db: None,
+            settings: None,
+            auth: None,
+            workspace: None,
+            resources: system_resources::ResourceMonitor::new(),
+            traffic_proxies: traffic_proxy::ProxyRegistry::new(),
+            active_runs: Arc::new(Mutex::new(HashSet::new())),
+            enforce_loopback_host: true,
+        };
+        let first = state.try_acquire_run("sess_a");
+        assert!(first.is_some(), "首次获取会话运行守卫应成功");
+        assert!(
+            state.try_acquire_run("sess_a").is_none(),
+            "同会话并发获取应返回 None"
+        );
+        let other = state.try_acquire_run("sess_b");
+        assert!(other.is_some(), "不同会话应可独立获取运行守卫");
+        drop(first);
+        assert!(
+            state.try_acquire_run("sess_a").is_some(),
+            "守卫 Drop 后同会话应可重新获取"
+        );
     }
 }

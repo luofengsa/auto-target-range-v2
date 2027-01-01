@@ -797,6 +797,13 @@ pub async fn trigger_dag_run(
         Ok(d) => d,
         Err(resp) => return resp,
     };
+    let Some(_run_guard) = state.try_acquire_run(&session_id) else {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "detail": "当前会话已有任务正在运行" })),
+        )
+            .into_response();
+    };
     let req = payload.map(|Json(p)| p).unwrap_or(RunDagPayload {
         base_url: String::new(),
         api_key: String::new(),
