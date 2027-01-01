@@ -29,6 +29,8 @@ pub enum DbError {
     Conflict(String),
     #[error("项目不存在：{0}")]
     NotFound(String),
+    #[error("异步数据库任务失败：{0}")]
+    Blocking(String),
 }
 
 #[derive(Debug, Clone)]
@@ -72,6 +74,17 @@ pub fn configure_sqlite(conn: &Connection) {
          PRAGMA busy_timeout = 5000;
          PRAGMA foreign_keys = ON;",
     );
+}
+
+/// 在 Tokio 阻塞线程池中执行同步数据库操作，避免阻塞异步 worker 线程。
+pub async fn run_blocking<T, F>(f: F) -> Result<T, DbError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, DbError> + Send + 'static,
+{
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|err| DbError::Blocking(err.to_string()))?
 }
 
 /// 原子写文件（先写同目录唯一临时文件再 rename），避免并发写竞争与异常退出产生半截 JSON。
@@ -168,6 +181,12 @@ impl ResourceDb {
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(rows)
+    }
+
+    /// 在阻塞线程池中执行 [`Self::list_projects`]，避免阻塞 Tokio worker 线程。
+    pub async fn list_projects_async(&self) -> Result<Vec<ProjectRecord>, DbError> {
+        let db = self.clone();
+        run_blocking(move || db.list_projects()).await
     }
 
     pub fn create_project(&self, name: &str, description: &str) -> Result<ProjectRecord, DbError> {
@@ -289,7 +308,7 @@ fn db_error_response(err: DbError) -> Response {
         DbError::EmptyName => StatusCode::UNPROCESSABLE_ENTITY,
         DbError::Conflict(_) => StatusCode::CONFLICT,
         DbError::NotFound(_) => StatusCode::NOT_FOUND,
-        DbError::Sqlite(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        DbError::Sqlite(_) | DbError::Blocking(_) => StatusCode::INTERNAL_SERVER_ERROR,
     };
     (
         status,
@@ -387,5 +406,69 @@ pub async fn delete_project(
         Ok(true) => Json(serde_json::json!({ "deleted": project_id })).into_response(),
         Ok(false) => db_error_response(DbError::NotFound(project_id)),
         Err(err) => db_error_response(err),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn snapshot(projects: &[ProjectRecord]) -> Vec<(String, String, String, u64, u64)> {
+        projects
+            .iter()
+            .map(|p| {
+                (
+                    p.project_id.clone(),
+                    p.name.clone(),
+                    p.description.clone(),
+                    p.created_at.to_bits(),
+                    p.updated_at.to_bits(),
+                )
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn list_projects_async_matches_sync() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-db-async");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = ResourceDb::open(dir.join("resources.db")).unwrap();
+
+        let sync_empty = db.list_projects().unwrap();
+        let async_empty = db.list_projects_async().await.unwrap();
+        assert!(sync_empty.is_empty());
+        assert_eq!(snapshot(&async_empty), snapshot(&sync_empty));
+
+        let p1 = db.create_project("Alpha", "第一个项目").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let p2 = db.create_project("Beta", "第二个项目").unwrap();
+
+        let sync_list = db.list_projects().unwrap();
+        let async_list = db.list_projects_async().await.unwrap();
+        assert_eq!(sync_list.len(), 2);
+        assert_eq!(snapshot(&async_list), snapshot(&sync_list));
+        assert_eq!(async_list[0].project_id, p2.project_id);
+        assert_eq!(async_list[1].project_id, p1.project_id);
+
+        assert!(db.delete_project(&p2.project_id).unwrap());
+        let sync_after = db.list_projects().unwrap();
+        let async_after = db.list_projects_async().await.unwrap();
+        assert_eq!(snapshot(&async_after), snapshot(&sync_after));
+        assert_eq!(async_after.len(), 1);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn run_blocking_propagates_error_and_panic() {
+        let err = run_blocking::<(), _>(|| Err(DbError::EmptyName))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DbError::EmptyName));
+
+        let panic_err = run_blocking::<(), _>(|| panic!("boom")).await.unwrap_err();
+        assert!(matches!(panic_err, DbError::Blocking(_)));
     }
 }

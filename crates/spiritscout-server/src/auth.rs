@@ -132,6 +132,8 @@ pub enum AuthError {
     KeyIo(String),
     #[error("会话密钥文件损坏")]
     InvalidKey,
+    #[error("异步任务执行失败：{0}")]
+    Blocking(String),
 }
 
 #[derive(Debug, Clone)]
@@ -179,6 +181,14 @@ impl AdminStore {
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(false),
             Err(err) => Err(AuthError::Sqlite(err)),
         }
+    }
+
+    /// 在阻塞线程池中执行 [`Self::has_admins`]，避免阻塞 Tokio worker 线程。
+    pub async fn has_admins_async(&self) -> Result<bool, AuthError> {
+        let store = self.clone();
+        tokio::task::spawn_blocking(move || store.has_admins())
+            .await
+            .map_err(|err| AuthError::Blocking(err.to_string()))?
     }
 
     fn hash_for(&self, username: &str) -> Option<String> {
@@ -564,5 +574,39 @@ mod tests {
             limiter.check_locked("bob", t0 + 10 + LOGIN_LOCKOUT_SECS),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn has_admins_async_matches_sync() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-auth-async");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("admin.db");
+        let key_file = dir.join("auth.key");
+        std::fs::write(&key_file, hex::encode([3u8; 32])).unwrap();
+
+        let store = AdminStore::open(&db, &key_file).unwrap();
+        assert!(!store.has_admins().unwrap());
+        assert_eq!(
+            store.has_admins_async().await.unwrap(),
+            store.has_admins().unwrap()
+        );
+
+        let hash = hash_password("test-secret", b"0123456789abcdef");
+        let conn = Connection::open(&db).unwrap();
+        conn.execute(
+            "INSERT INTO admins(username, password_hash, created_at, updated_at) VALUES(?1,?2,0,0)",
+            params!["admin", hash],
+        )
+        .unwrap();
+        assert!(store.has_admins().unwrap());
+        assert_eq!(
+            store.has_admins_async().await.unwrap(),
+            store.has_admins().unwrap()
+        );
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
