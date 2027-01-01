@@ -331,6 +331,7 @@ pub async fn decide_approval(
         Err(resp) => return resp,
     };
     let mut meta = read_meta(&dir);
+    let mut approved_sig: Option<String> = None;
     let mut removed = false;
     if let Some(arr) = meta
         .get_mut("pending_approvals")
@@ -343,7 +344,21 @@ pub async fn decide_approval(
                 .or_else(|| item.get("id"))
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            id != approval_id
+            if id == approval_id {
+                let sig = item
+                    .get("signature")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+                    .or_else(|| {
+                        let tool = item.get("tool").and_then(Value::as_str)?;
+                        let args = item.get("args").unwrap_or(&Value::Null);
+                        Some(crate::orchestrator::approval_signature(tool, args))
+                    });
+                approved_sig = sig;
+                false
+            } else {
+                true
+            }
         });
         removed = arr.len() < before;
     }
@@ -353,6 +368,19 @@ pub async fn decide_approval(
             Json(serde_json::json!({ "detail": format!("审批项不存在：{approval_id}") })),
         )
             .into_response();
+    }
+    if payload.allow
+        && let Some(sig) = approved_sig
+        && let Some(obj) = meta.as_object_mut()
+    {
+        let entry = obj
+            .entry("approved_tools".to_owned())
+            .or_insert_with(|| Value::Array(Vec::new()));
+        if let Some(arr) = entry.as_array_mut()
+            && !arr.iter().any(|item| item.as_str() == Some(sig.as_str()))
+        {
+            arr.push(Value::String(sig));
+        }
     }
     if let Err(resp) = write_meta(&dir, &meta) {
         return resp;
@@ -834,9 +862,15 @@ pub async fn trigger_dag_run(
         .or_else(|| meta.get("title"))
         .and_then(Value::as_str)
         .unwrap_or("");
+    let mode = meta
+        .get("mode")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
     let ctx = crate::orchestrator::RunContext {
         provider_type,
         extra_context: build_resource_context(&state, mission_hint),
+        mode,
     };
     match crate::orchestrator::run_dag_with_context(
         &dir, &mut dag, &base_url, &api_key, &model, &ctx,
@@ -871,4 +905,77 @@ fn dir_size_bytes(path: &Path) -> u64 {
         }
     }
     total
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::queries::WorkspaceReader;
+
+    #[tokio::test]
+    async fn decide_approval_allow_records_approved_tools_and_audits() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-sessions-mgr-approval");
+        let _ = std::fs::remove_dir_all(&root);
+        let session_id = "sess_appr_test";
+        let dir = root.join("sessions").join(session_id);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sig = r#"run_command:{"program":"echo"}"#;
+        std::fs::write(
+            dir.join("session.json"),
+            serde_json::json!({
+                "session_id": session_id,
+                "mode": "src",
+                "pending_approvals": [{
+                    "approval_id": "appr_1",
+                    "tool": "run_command",
+                    "args": r#"{"program":"echo"}"#,
+                    "signature": sig,
+                    "created_at": 1.0
+                }]
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let state = AppState {
+            proxy: None,
+            db: None,
+            settings: None,
+            auth: None,
+            workspace: Some(WorkspaceReader::new(root.clone())),
+            resources: crate::system_resources::ResourceMonitor::new(),
+            traffic_proxies: crate::traffic_proxy::ProxyRegistry::new(),
+            active_runs: std::sync::Arc::new(std::sync::Mutex::new(
+                std::collections::HashSet::new(),
+            )),
+            enforce_loopback_host: true,
+        };
+        let resp = decide_approval(
+            State(state),
+            AxumPath((session_id.to_owned(), "appr_1".to_owned())),
+            Json(ApprovalDecisionPayload { allow: true }),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let meta = read_meta(&dir);
+        assert!(
+            meta.get("pending_approvals")
+                .and_then(Value::as_array)
+                .unwrap()
+                .is_empty()
+        );
+        let approved = meta
+            .get("approved_tools")
+            .and_then(Value::as_array)
+            .unwrap();
+        assert_eq!(approved.len(), 1);
+        assert_eq!(approved[0].as_str(), Some(sig));
+
+        let audit = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+        assert!(audit.contains("approval.decided"));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

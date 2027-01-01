@@ -135,8 +135,98 @@ fn validate_mcp_http_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// 判断工具是否属于 SRC 模式下需用户审批的高风险动作。
+fn is_high_risk_tool(name: &str) -> bool {
+    matches!(name, "run_command" | "mcp_stdio" | "mcp_http")
+}
+
+/// 判断会话模式是否为 SRC 模式（大小写不敏感）。
+fn is_src_mode(mode: &str) -> bool {
+    mode.trim().eq_ignore_ascii_case("src")
+}
+
+/// 生成稳定的工具调用审批签名（用于匹配用户已批准记录）。
+pub(crate) fn approval_signature(tool: &str, args: &Value) -> String {
+    let args_json = serde_json::to_string(args).unwrap_or_else(|_| "{}".to_owned());
+    format!("{tool}:{args_json}")
+}
+
+/// 从会话目录的 `session.json` 读取 `mode`，缺失时返回空字符串。
+fn read_session_mode(session_dir: &Path) -> String {
+    std::fs::read_to_string(session_dir.join("session.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v.get("mode").and_then(Value::as_str).map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// 检查 `session.json` 的 `approved_tools` 是否已批准指定工具调用签名。
+fn is_tool_approved(session_dir: &Path, signature: &str) -> bool {
+    let Ok(text) = std::fs::read_to_string(session_dir.join("session.json")) else {
+        return false;
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&text) else {
+        return false;
+    };
+    let Some(arr) = val.get("approved_tools").and_then(Value::as_array) else {
+        return false;
+    };
+    arr.iter().any(|item| {
+        item.as_str() == Some(signature)
+            || item.get("signature").and_then(Value::as_str) == Some(signature)
+    })
+}
+
+/// 向 `session.json` 的 `pending_approvals` 原子追加一条待审批记录，返回 `approval_id`。
+fn enqueue_pending_approval(
+    session_dir: &Path,
+    tool: &str,
+    args: &Value,
+    signature: &str,
+) -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static APPR_SEQ: AtomicU64 = AtomicU64::new(0);
+    let seq = APPR_SEQ.fetch_add(1, Ordering::Relaxed);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let created_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
+    let approval_id = format!("appr_{nanos}_{seq}");
+    let args_summary = truncate_utf8_bytes(
+        serde_json::to_string(args).unwrap_or_else(|_| "{}".to_owned()),
+        500,
+    );
+
+    let session_path = session_dir.join("session.json");
+    let mut meta: Value = std::fs::read_to_string(&session_path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+    if let Some(obj) = meta.as_object_mut() {
+        let entry = obj
+            .entry("pending_approvals".to_owned())
+            .or_insert_with(|| Value::Array(Vec::new()));
+        if let Some(arr) = entry.as_array_mut() {
+            arr.push(serde_json::json!({
+                "approval_id": approval_id,
+                "tool": tool,
+                "args": args_summary,
+                "signature": signature,
+                "created_at": created_at,
+            }));
+        }
+    }
+    let text = serde_json::to_string_pretty(&meta).unwrap_or_else(|_| meta.to_string());
+    let _ = crate::db::write_atomic(&session_path, text.as_bytes());
+    approval_id
+}
+
 /// 分发执行单个 OpenAI `tool_call`，返回可直接回填给模型的文本结果。
-async fn dispatch_tool_call(session_dir: &Path, agent: &str, call: &Value) -> String {
+async fn dispatch_tool_call(session_dir: &Path, agent: &str, mode: &str, call: &Value) -> String {
     let func = call.get("function").unwrap_or(&Value::Null);
     let name = func.get("name").and_then(Value::as_str).unwrap_or("");
     let raw_args = func
@@ -150,6 +240,40 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, call: &Value) -> St
                 .to_string();
         }
     };
+
+    if is_src_mode(mode) && is_high_risk_tool(name) {
+        let signature = approval_signature(name, &args);
+        if is_tool_approved(session_dir, &signature) {
+            log_event(
+                session_dir,
+                "approval.allowed",
+                agent,
+                serde_json::json!({ "tool": name, "signature": signature }),
+            );
+        } else {
+            let approval_id = enqueue_pending_approval(session_dir, name, &args, &signature);
+            let args_summary = truncate_utf8_bytes(
+                serde_json::to_string(&args).unwrap_or_else(|_| "{}".to_owned()),
+                500,
+            );
+            log_event(
+                session_dir,
+                "approval.requested",
+                agent,
+                serde_json::json!({
+                    "approval_id": approval_id,
+                    "tool": name,
+                    "args": args_summary,
+                }),
+            );
+            return serde_json::json!({
+                "error": "approval_required",
+                "approval_id": approval_id,
+                "detail": "SRC 模式高风险动作需先经用户审批",
+            })
+            .to_string();
+        }
+    }
 
     match name {
         "run_command" => {
@@ -310,11 +434,12 @@ fn session_paused_or_stopped(session_dir: &Path) -> bool {
     paused || matches!(status, "stopped" | "completed" | "failed")
 }
 
-/// 编排执行上下文（可选的协议类型与注入给模型的资源摘要）。
+/// 编排执行上下文（可选的协议类型、注入给模型的资源摘要与会话模式）。
 #[derive(Debug, Clone, Default)]
 pub struct RunContext {
     pub provider_type: String,
     pub extra_context: String,
+    pub mode: String,
 }
 
 /// 执行会话 DAG 中所有就绪节点，并在每步落盘 `tasks.json` 与 `audit.jsonl`。
@@ -347,6 +472,11 @@ pub async fn run_dag_with_context(
 ) -> Result<Vec<RunStepReport>, DagError> {
     let mut reports = Vec::new();
     recover_orphaned_running_nodes(session_dir, dag)?;
+    let session_mode = if ctx.mode.trim().is_empty() {
+        read_session_mode(session_dir)
+    } else {
+        ctx.mode.trim().to_owned()
+    };
     let is_anthropic = ctx.provider_type.to_lowercase().contains("anthropic")
         || base_url.to_lowercase().contains("anthropic.com");
     while !session_paused_or_stopped(session_dir) {
@@ -471,7 +601,9 @@ pub async fn run_dag_with_context(
                                     &agent,
                                     serde_json::json!({ "node_id": node_id, "call_id": call_id, "tool": tool_name }),
                                 );
-                                let output = dispatch_tool_call(session_dir, &agent, call).await;
+                                let output =
+                                    dispatch_tool_call(session_dir, &agent, &session_mode, call)
+                                        .await;
                                 messages.push(ChatMessage {
                                     role: "tool".to_owned(),
                                     content: Some(output),
@@ -710,6 +842,153 @@ mod tests {
         assert_eq!(dag.nodes[1].status, NodeStatus::Completed);
         let audit = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
         assert!(audit.contains("task.recovered"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn make_echo_tool_call() -> Value {
+        let (program, args) = if cfg!(windows) {
+            ("cmd", serde_json::json!(["/C", "echo", "hello-src"]))
+        } else {
+            ("echo", serde_json::json!(["hello-src"]))
+        };
+        let raw_args = serde_json::json!({
+            "program": program,
+            "args": args,
+        })
+        .to_string();
+        serde_json::json!({
+            "id": "call_1",
+            "type": "function",
+            "function": {
+                "name": "run_command",
+                "arguments": raw_args,
+            }
+        })
+    }
+
+    #[tokio::test]
+    async fn ctf_and_competition_modes_execute_run_command_without_approval() {
+        for mode in ["ctf", "competition"] {
+            let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("../../resources/test-orch-mode-{mode}"));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(
+                dir.join("session.json"),
+                serde_json::json!({ "mode": mode, "status": "running", "paused": false })
+                    .to_string(),
+            )
+            .unwrap();
+
+            let out = dispatch_tool_call(&dir, "web", mode, &make_echo_tool_call()).await;
+            let parsed: Value = serde_json::from_str(&out).unwrap();
+            assert_eq!(parsed.get("exit_code").and_then(Value::as_i64), Some(0));
+            assert!(
+                parsed
+                    .get("stdout")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .contains("hello-src")
+            );
+            let meta: Value =
+                serde_json::from_str(&std::fs::read_to_string(dir.join("session.json")).unwrap())
+                    .unwrap();
+            assert!(meta.get("pending_approvals").is_none());
+            let audit = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+            assert!(audit.contains("tool.executed"));
+
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[tokio::test]
+    async fn src_mode_blocks_unapproved_and_allows_after_approval() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-orch-src-approval");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("session.json"),
+            r#"{"mode":"src","status":"running","paused":false}"#,
+        )
+        .unwrap();
+
+        let call = make_echo_tool_call();
+        // 未审批时拦截（大小写不敏感）
+        let blocked = dispatch_tool_call(&dir, "web", "SRC", &call).await;
+        let blocked_val: Value = serde_json::from_str(&blocked).unwrap();
+        assert_eq!(
+            blocked_val.get("error").and_then(Value::as_str),
+            Some("approval_required")
+        );
+        let approval_id = blocked_val
+            .get("approval_id")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_owned();
+        assert!(!approval_id.is_empty());
+
+        let meta_after_block: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("session.json")).unwrap())
+                .unwrap();
+        let pending = meta_after_block
+            .get("pending_approvals")
+            .and_then(Value::as_array)
+            .unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(
+            pending[0].get("approval_id").and_then(Value::as_str),
+            Some(approval_id.as_str())
+        );
+        assert_eq!(
+            pending[0].get("tool").and_then(Value::as_str),
+            Some("run_command")
+        );
+        assert!(pending[0].get("created_at").is_some());
+        let sig = pending[0]
+            .get("signature")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_owned();
+
+        let audit_after_block = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+        assert!(audit_after_block.contains("approval.requested"));
+        assert!(!audit_after_block.contains("tool.executed"));
+
+        // 模拟用户批准后写入 approved_tools
+        let mut updated = meta_after_block;
+        updated
+            .as_object_mut()
+            .unwrap()
+            .insert("pending_approvals".to_owned(), serde_json::json!([]));
+        updated
+            .as_object_mut()
+            .unwrap()
+            .insert("approved_tools".to_owned(), serde_json::json!([sig]));
+        std::fs::write(
+            dir.join("session.json"),
+            serde_json::to_string_pretty(&updated).unwrap(),
+        )
+        .unwrap();
+
+        // 再次调用应放行执行
+        let allowed = dispatch_tool_call(&dir, "web", "src", &call).await;
+        let allowed_val: Value = serde_json::from_str(&allowed).unwrap();
+        assert_eq!(
+            allowed_val.get("exit_code").and_then(Value::as_i64),
+            Some(0)
+        );
+        assert!(
+            allowed_val
+                .get("stdout")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .contains("hello-src")
+        );
+        let audit_after_allow = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+        assert!(audit_after_allow.contains("approval.allowed"));
+        assert!(audit_after_allow.contains("tool.executed"));
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
