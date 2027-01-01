@@ -651,6 +651,19 @@ fn kill_pid_best_effort(pid: u32) {
     }
 }
 
+/// 将浏览器账号键名映射为安全的目录名；若发生字符替换，追加原始键名的短 SHA-256 后缀避免碰撞。
+fn browser_profile_dir_name(key: &str) -> String {
+    let sanitized = key.replace(['/', '\\', '.'], "_");
+    if sanitized == key {
+        sanitized
+    } else {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(key.as_bytes());
+        let suffix = &hex::encode(digest)[..8];
+        format!("{sanitized}_{suffix}")
+    }
+}
+
 /// 浏览器账号生命周期操作（`POST /api/browser-accounts/{key}/{action}`：
 /// `open` / `capture` / `close` / `clear` / `delete`）。
 pub async fn browser_account_action(
@@ -695,7 +708,7 @@ pub async fn browser_account_action(
     let profile_dir = state.workspace.as_ref().map(|w| {
         w.root()
             .join("browser-accounts")
-            .join(key.replace(['/', '\\', '.'], "_"))
+            .join(browser_profile_dir_name(&key))
     });
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -715,7 +728,8 @@ pub async fn browser_account_action(
                     .arg("--no-first-run")
                     .arg("--no-default-browser-check");
                 if let Some(port) = cdp_port {
-                    cmd.arg(format!("--remote-debugging-port={port}"));
+                    cmd.arg("--remote-debugging-address=127.0.0.1")
+                        .arg(format!("--remote-debugging-port={port}"));
                 }
                 if let Some(url) = data
                     .get("url")
@@ -1312,5 +1326,15 @@ mod tests {
         assert!(!is_safe_relative_path(""));
         assert_eq!(sanitize_zip_key("a/b\r\n\"c"), "a_b___c");
         assert_eq!(sanitize_zip_key(".."), "skill");
+    }
+
+    #[test]
+    fn browser_profile_dir_name_avoids_collisions() {
+        assert_eq!(browser_profile_dir_name("default"), "default");
+        let dotted = browser_profile_dir_name("a.b");
+        let underscored = browser_profile_dir_name("a_b");
+        assert_eq!(underscored, "a_b");
+        assert_ne!(dotted, underscored);
+        assert!(dotted.starts_with("a_b_"));
     }
 }

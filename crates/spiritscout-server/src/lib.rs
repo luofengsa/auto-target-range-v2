@@ -515,6 +515,23 @@ async fn security_middleware(
                 )
                     .into_response();
             }
+            let is_state_changing = matches!(
+                request.method(),
+                &axum::http::Method::POST
+                    | &axum::http::Method::PUT
+                    | &axum::http::Method::PATCH
+                    | &axum::http::Method::DELETE
+            );
+            if is_state_changing
+                && let Some(origin) = request.headers().get(header::ORIGIN)
+                && !origin_matches_host(origin, request.headers().get(header::HOST))
+            {
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(serde_json::json!({ "detail": "拒绝跨源状态变更请求" })),
+                )
+                    .into_response();
+            }
         }
     }
 
@@ -545,6 +562,69 @@ fn is_loopback_host(value: &HeaderValue) -> bool {
     matches!(host, "127.0.0.1" | "localhost" | "::1")
 }
 
+fn split_authority_host_port(authority: &str, default_port: u16) -> Option<(&str, u16)> {
+    let trimmed = authority.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(rest) = trimmed.strip_prefix('[') {
+        let (host, after) = rest.split_once(']')?;
+        if host.is_empty() {
+            return None;
+        }
+        if after.is_empty() {
+            return Some((host, default_port));
+        }
+        let port = after.strip_prefix(':')?.parse::<u16>().ok()?;
+        return Some((host, port));
+    }
+    if let Some((host, port_str)) = trimmed.rsplit_once(':')
+        && !host.contains(':')
+    {
+        let port = port_str.parse::<u16>().ok()?;
+        if host.is_empty() {
+            return None;
+        }
+        return Some((host, port));
+    }
+    Some((trimmed, default_port))
+}
+
+fn origin_matches_host(origin: &HeaderValue, host: Option<&HeaderValue>) -> bool {
+    let Ok(origin_raw) = origin.to_str() else {
+        return false;
+    };
+    let Some(host_val) = host else {
+        return false;
+    };
+    let Ok(host_raw) = host_val.to_str() else {
+        return false;
+    };
+    let origin_trimmed = origin_raw.trim();
+    let (default_port, rest) = if let Some(r) = origin_trimmed
+        .strip_prefix("http://")
+        .or_else(|| origin_trimmed.strip_prefix("HTTP://"))
+    {
+        (80u16, r)
+    } else if let Some(r) = origin_trimmed
+        .strip_prefix("https://")
+        .or_else(|| origin_trimmed.strip_prefix("HTTPS://"))
+    {
+        (443u16, r)
+    } else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let Some((origin_host, origin_port)) = split_authority_host_port(authority, default_port)
+    else {
+        return false;
+    };
+    let Some((req_host, req_port)) = split_authority_host_port(host_raw, default_port) else {
+        return false;
+    };
+    origin_host.eq_ignore_ascii_case(req_host) && origin_port == req_port
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -565,6 +645,38 @@ mod tests {
         for bad in ["evil.example", "evil.example:8010", "127.0.0.1.evil.com"] {
             assert!(!is_loopback_host(&HeaderValue::from_static(bad)), "{bad}");
         }
+    }
+
+    #[test]
+    fn origin_host_csrf_check() {
+        assert!(origin_matches_host(
+            &HeaderValue::from_static("http://127.0.0.1:8010"),
+            Some(&HeaderValue::from_static("127.0.0.1:8010"))
+        ));
+        assert!(origin_matches_host(
+            &HeaderValue::from_static("http://localhost:8010"),
+            Some(&HeaderValue::from_static("LOCALHOST:8010"))
+        ));
+        assert!(origin_matches_host(
+            &HeaderValue::from_static("http://[::1]:8010"),
+            Some(&HeaderValue::from_static("[::1]:8010"))
+        ));
+        assert!(!origin_matches_host(
+            &HeaderValue::from_static("http://127.0.0.1:9999"),
+            Some(&HeaderValue::from_static("127.0.0.1:8010"))
+        ));
+        assert!(!origin_matches_host(
+            &HeaderValue::from_static("http://evil.example:8010"),
+            Some(&HeaderValue::from_static("127.0.0.1:8010"))
+        ));
+        assert!(!origin_matches_host(
+            &HeaderValue::from_static("null"),
+            Some(&HeaderValue::from_static("127.0.0.1:8010"))
+        ));
+        assert!(!origin_matches_host(
+            &HeaderValue::from_static("http://127.0.0.1:8010"),
+            None
+        ));
     }
 
     #[tokio::test]

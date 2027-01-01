@@ -17,6 +17,28 @@ use serde_json::Value;
 
 use crate::AppState;
 
+const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+async fn read_response_text_bounded(
+    mut resp: reqwest::Response,
+    max_bytes: usize,
+) -> Result<String, String> {
+    if let Some(len) = resp.content_length()
+        && len > max_bytes as u64
+    {
+        return Err(format!("响应体过大（超过 {max_bytes} 字节上限）"));
+    }
+    let mut buf = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        if buf.len().saturating_add(chunk.len()) > max_bytes {
+            return Err(format!("响应体过大（超过 {max_bytes} 字节上限）"));
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
 #[derive(Debug, Deserialize)]
 pub struct ModelTestPayload {
     #[serde(default)]
@@ -49,7 +71,12 @@ pub async fn probe_openai_compatible(payload: &ModelTestPayload) -> ModelTestRes
         };
     }
     let url = format!("{base}/chat/completions");
-    let client = match Client::builder().timeout(Duration::from_secs(20)).build() {
+    let client = match Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .timeout(Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+    {
         Ok(c) => c,
         Err(err) => {
             return ModelTestResult {
@@ -81,7 +108,17 @@ pub async fn probe_openai_compatible(payload: &ModelTestPayload) -> ModelTestRes
         Ok(resp) => {
             let latency_ms = start.elapsed().as_millis() as u64;
             let status = resp.status();
-            let text = resp.text().await.unwrap_or_default();
+            let text = match read_response_text_bounded(resp, MAX_RESPONSE_BYTES).await {
+                Ok(t) => t,
+                Err(err) => {
+                    return ModelTestResult {
+                        ok: false,
+                        latency_ms,
+                        reply: None,
+                        error: Some(err),
+                    };
+                }
+            };
             if !status.is_success() {
                 return ModelTestResult {
                     ok: false,
@@ -219,7 +256,9 @@ pub async fn chat_with_tools(
     }
     let url = format!("{base}/chat/completions");
     let client = Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
         .timeout(Duration::from_secs(120))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| e.to_string())?;
     let mut body = serde_json::json!({
@@ -239,7 +278,7 @@ pub async fn chat_with_tools(
     }
     let resp = req.send().await.map_err(|e| e.to_string())?;
     let status = resp.status();
-    let text = resp.text().await.map_err(|e| e.to_string())?;
+    let text = read_response_text_bounded(resp, MAX_RESPONSE_BYTES).await?;
     if !status.is_success() {
         return Err(format!(
             "HTTP {}: {}",
@@ -296,7 +335,9 @@ pub async fn chat_anthropic(
     }
     let url = format!("{base}/messages");
     let client = Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
         .timeout(Duration::from_secs(120))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| e.to_string())?;
     let mut body = serde_json::json!({
@@ -317,7 +358,7 @@ pub async fn chat_anthropic(
         .await
         .map_err(|e| e.to_string())?;
     let status = resp.status();
-    let text = resp.text().await.map_err(|e| e.to_string())?;
+    let text = read_response_text_bounded(resp, MAX_RESPONSE_BYTES).await?;
     if !status.is_success() {
         return Err(format!(
             "HTTP {}: {}",
@@ -382,5 +423,104 @@ mod tests {
         .await;
         assert!(result.ok);
         assert_eq!(result.reply.as_deref(), Some("pong"));
+    }
+
+    #[tokio::test]
+    async fn does_not_follow_redirects_for_probe_or_anthropic() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+
+        let leaked = Arc::new(AtomicBool::new(false));
+        let leaked_flag = leaked.clone();
+        let target_app = Router::new().route(
+            "/leak",
+            post(move || {
+                leaked_flag.store(true, Ordering::SeqCst);
+                async { Json(serde_json::json!({ "ok": true })) }
+            }),
+        );
+        let target_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let target_addr = target_listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(target_listener, target_app).await;
+        });
+
+        let redirect_url = format!("http://{target_addr}/leak");
+        let redirect_url_a = redirect_url.clone();
+        let redirect_app = Router::new()
+            .route(
+                "/v1/chat/completions",
+                post(move || {
+                    let loc = redirect_url.clone();
+                    async move {
+                        (
+                            StatusCode::FOUND,
+                            [(axum::http::header::LOCATION, loc)],
+                            "redirect",
+                        )
+                    }
+                }),
+            )
+            .route(
+                "/messages",
+                post(move || {
+                    let loc = redirect_url_a.clone();
+                    async move {
+                        (
+                            StatusCode::FOUND,
+                            [(axum::http::header::LOCATION, loc)],
+                            "redirect",
+                        )
+                    }
+                }),
+            );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, redirect_app).await;
+        });
+
+        let res = probe_openai_compatible(&ModelTestPayload {
+            base_url: format!("http://{addr}/v1"),
+            api_key: "sk-secret".to_owned(),
+            model: "demo".to_owned(),
+        })
+        .await;
+        assert!(!res.ok);
+        assert!(res.error.as_deref().unwrap_or("").contains("HTTP 302"));
+        assert!(!leaked.load(Ordering::SeqCst));
+
+        let err = chat_anthropic(
+            &format!("http://{addr}"),
+            "sk-ant-secret",
+            "claude",
+            "",
+            "hi",
+            16,
+        )
+        .await
+        .unwrap_err();
+        assert!(err.contains("HTTP 302"), "{err}");
+        assert!(!leaked.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn rejects_oversized_response_body() {
+        let big = "a".repeat(256);
+        let app = Router::new().route("/big", axum::routing::get(move || async move { big }));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let resp = Client::new()
+            .get(format!("http://{addr}/big"))
+            .send()
+            .await
+            .unwrap();
+        let err = read_response_text_bounded(resp, 64).await.unwrap_err();
+        assert!(err.contains("响应体过大"), "{err}");
     }
 }

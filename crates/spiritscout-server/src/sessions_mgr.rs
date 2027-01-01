@@ -465,7 +465,16 @@ pub async fn create_side_session(
             .into_response();
     };
     let now = now_secs();
-    let side_id = format!("side_{}", (now * 1_000_000.0) as u64);
+    let seq = {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SIDE_SESS_SEQ: AtomicU64 = AtomicU64::new(0);
+        SIDE_SESS_SEQ.fetch_add(1, Ordering::Relaxed)
+    };
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let side_id = format!("side_{nanos}_{seq}");
     let dir = reader.root().join("sessions").join(&side_id);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         return (
