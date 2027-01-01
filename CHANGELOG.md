@@ -1,7 +1,18 @@
 # 更新日志
 
-项目采用 `主版本.次版本.修订号`。当前版本为 **2.0.1**，版本唯一来源是
+项目采用 `主版本.次版本.修订号`。当前版本为 **2.0.2**，版本唯一来源是
 根目录 `Cargo.toml` 的 `[workspace.package].version`；桌面端、内嵌后端与 Windows 打包脚本共用该值。
+
+## [2.0.2] - 2027-01-01
+
+**修复事件流分块截断与经验候选计数错位等稳定性问题，并汇总 PR #14 以来的云母界面、虚拟滚动、新品牌图标与并行化 CI 升级。**
+
+- **Bug 修复**：
+  - `queries.rs`（`read_event_lines`）：读取 `audit.jsonl` 未到文件末尾时仅推进到最后一个 `\n` 换行边界，修复 64 KiB 分块可能截断半行 JSONL 或多字节 UTF-8 字符的问题。
+  - `app.rs` / `views/settings.rs`：新增 `merge_candidate_groups`，修复经验页顶部「相似候选 N 组」误显示首组条数而非实际候选组数的问题。
+  - `views/settings.rs` / `views/mcp_skills.rs`：为 `uniform_list` 外层容器补齐 `.overflow_hidden()`，避免滚动回弹时溢出裁剪不全。
+  - `shell.rs`（`rgba_hex`）：改用 `.get(i..i+2)` 安全切片，防止异常十六进制颜色字符串触发 panic。
+- **界面与性能（PR #14）**：Windows 11 原生 DWM 云母背景与无边框悬浮 `TitleBar`、全新深靛蓝盾徽图标（`icon.ico` / `icon.png` / `docs/images/logo.png`）、Skill/经验/任务/通用列表 `uniform_list` 虚拟滚动与 `Rc<Vec<Row>>` 零拷贝、586 条经验全量可见、Skill/经验「卡片 / 列表」双视图与全文详情弹窗、编队 3 列网格、全局快捷键（`Esc` / `F5` / `Ctrl+R`）与 `Enter` 提交、并行化发布 CI。
 
 ## [2.0.1] - 2026-12-22
 

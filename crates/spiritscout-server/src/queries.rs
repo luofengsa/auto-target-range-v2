@@ -690,8 +690,18 @@ impl WorkspaceReader {
         file.seek(SeekFrom::Start(offset)).ok()?;
         let mut buf = Vec::with_capacity((len - offset).min(65536) as usize);
         file.take(65536).read_to_end(&mut buf).ok()?;
-        let text = String::from_utf8_lossy(&buf);
-        let consumed = buf.len() as u64;
+        let at_eof = offset + (buf.len() as u64) >= len;
+        let slice = if at_eof {
+            &buf[..]
+        } else {
+            // 未到文件末尾时只消费到最后一个换行符，防止截断半行 JSONL 或多字节 UTF-8 字符
+            match buf.iter().rposition(|&b| b == b'\n') {
+                Some(pos) => &buf[..=pos],
+                None => return Some((Vec::new(), offset)),
+            }
+        };
+        let text = String::from_utf8_lossy(slice);
+        let consumed = slice.len() as u64;
         let lines: Vec<String> = text
             .lines()
             .filter(|l| !l.trim().is_empty())

@@ -232,6 +232,7 @@ pub struct AppView {
     pub merge_preview_token: Option<String>,
     pub merge_preview_text: Option<SharedString>,
     pub merge_candidates_ids: Vec<String>,
+    pub merge_candidate_groups: usize,
     pub merge_restore_input: Entity<InputState>,
     pub experience_search_input: Entity<InputState>,
 
@@ -487,6 +488,7 @@ impl AppView {
             merge_preview_token: None,
             merge_preview_text: None,
             merge_candidates_ids: Vec::new(),
+            merge_candidate_groups: 0,
             merge_restore_input,
             experience_search_input,
             boot_started: Instant::now(),
@@ -1660,6 +1662,7 @@ impl AppView {
 
     pub fn clear_experience_merge_candidates(&mut self, cx: &mut Context<Self>) {
         self.merge_candidates_ids.clear();
+        self.merge_candidate_groups = 0;
         self.merge_preview_token = None;
         self.merge_preview_text = None;
         self.set_toast("已退出相似候选模式", cx);
@@ -2729,6 +2732,7 @@ impl AppView {
                             })
                             .unwrap_or_default();
                         view.merge_candidates_ids = first_ids;
+                        view.merge_candidate_groups = count;
                         view.merge_preview_token = None;
                         view.merge_preview_text = if count > 0 {
                             Some(format!("发现 {count} 组相似候选，可点击「预览首组合并」").into())
@@ -2819,6 +2823,7 @@ impl AppView {
                         view.merge_preview_token = None;
                         view.merge_preview_text = None;
                         view.merge_candidates_ids.clear();
+                        view.merge_candidate_groups = 0;
                         view.load_page(Section::Experience, cx);
                         view.set_toast("经验合并已执行", cx);
                     }

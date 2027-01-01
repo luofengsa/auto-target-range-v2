@@ -336,7 +336,7 @@ impl AppView {
             .get(&Section::Experience)
             .map_or(0, |p| p.rows.len());
         let is_exp_grid = self.experience_grid_mode;
-        let candidate_count = self.merge_candidates_ids.len();
+        let candidate_count = self.merge_candidate_groups;
         let has_preview = self.merge_preview_token.is_some();
         let stats_row = h_flex()
             .flex_shrink_0()
@@ -634,7 +634,7 @@ impl AppView {
                     }),
                 )
                 .size_full();
-                div().flex_1().min_h_0().child(list)
+                div().flex_1().min_h_0().overflow_hidden().child(list)
             }
             Some(page) => {
                 let rows = std::rc::Rc::clone(&page.rows);
@@ -715,7 +715,7 @@ impl AppView {
                     }),
                 )
                 .size_full();
-                div().flex_1().min_h_0().child(list)
+                div().flex_1().min_h_0().overflow_hidden().child(list)
             }
         };
         v_flex()
