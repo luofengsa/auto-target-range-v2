@@ -484,28 +484,37 @@ async fn security_middleware(
         path,
         "/api/health" | "/api/auth/login" | "/api/auth/logout" | "/api/updates/health"
     );
-    if !is_public
-        && let Some(auth_store) = &state.auth
-        && auth_store.has_admins()
-    {
-        let cookie_ok = request
-            .headers()
-            .get(header::COOKIE)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|raw| {
-                raw.split(';').find_map(|pair| {
-                    let (k, v) = pair.trim().split_once('=')?;
-                    (k == auth::SESSION_COOKIE).then_some(v)
+    if !is_public && let Some(auth_store) = &state.auth {
+        let has_admins = match auth_store.has_admins() {
+            Ok(v) => v,
+            Err(_) => {
+                return (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(serde_json::json!({ "detail": "认证数据库暂时不可用" })),
+                )
+                    .into_response();
+            }
+        };
+        if has_admins {
+            let cookie_ok = request
+                .headers()
+                .get(header::COOKIE)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|raw| {
+                    raw.split(';').find_map(|pair| {
+                        let (k, v) = pair.trim().split_once('=')?;
+                        (k == auth::SESSION_COOKIE).then_some(v)
+                    })
                 })
-            })
-            .and_then(|tok| auth_store.verify_session(tok))
-            .is_some();
-        if !cookie_ok {
-            return (
-                StatusCode::UNAUTHORIZED,
-                Json(serde_json::json!({ "detail": "需要管理员登录" })),
-            )
-                .into_response();
+                .and_then(|tok| auth_store.verify_session(tok))
+                .is_some();
+            if !cookie_ok {
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    Json(serde_json::json!({ "detail": "需要管理员登录" })),
+                )
+                    .into_response();
+            }
         }
     }
 

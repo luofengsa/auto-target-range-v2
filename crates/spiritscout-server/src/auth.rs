@@ -66,6 +66,7 @@ impl AdminStore {
             let _ = std::fs::create_dir_all(parent);
         }
         let conn = Connection::open(&db_path)?;
+        crate::db::configure_sqlite(&conn);
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS admins (
                 username TEXT PRIMARY KEY,
@@ -80,16 +81,19 @@ impl AdminStore {
         })
     }
 
-    pub fn has_admins(&self) -> bool {
-        let Ok(conn) = Connection::open(self.db_path.as_path()) else {
-            return false;
-        };
-        conn.query_row("SELECT 1 FROM admins LIMIT 1", [], |_| Ok(true))
-            .unwrap_or(false)
+    pub fn has_admins(&self) -> Result<bool, AuthError> {
+        let conn = Connection::open(self.db_path.as_path())?;
+        crate::db::configure_sqlite(&conn);
+        match conn.query_row("SELECT 1 FROM admins LIMIT 1", [], |_| Ok(true)) {
+            Ok(v) => Ok(v),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(false),
+            Err(err) => Err(AuthError::Sqlite(err)),
+        }
     }
 
     fn hash_for(&self, username: &str) -> Option<String> {
         let conn = Connection::open(self.db_path.as_path()).ok()?;
+        crate::db::configure_sqlite(&conn);
         conn.query_row(
             "SELECT password_hash FROM admins WHERE username=?1",
             params![username],
@@ -256,12 +260,22 @@ pub async fn login(State(state): State<AppState>, Json(payload): Json<LoginPaylo
         )
             .into_response();
     };
-    if !auth.has_admins() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "detail": "未配置管理员凭据" })),
-        )
-            .into_response();
+    match auth.has_admins() {
+        Ok(true) => {}
+        Ok(false) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "detail": "未配置管理员凭据" })),
+            )
+                .into_response();
+        }
+        Err(_) => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "detail": "认证数据库暂时不可用" })),
+            )
+                .into_response();
+        }
     }
     let username = payload.username.trim();
     if username.is_empty()

@@ -203,7 +203,7 @@ impl SettingsStore {
         expected_version: i64,
     ) -> Result<i64, SettingsError> {
         let mut conn = self.connect()?;
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let current = tx.query_row(
             "SELECT version FROM settings WHERE kind=?1 AND id=?2",
             params![kind, id],
@@ -237,7 +237,7 @@ impl SettingsStore {
 
     pub fn delete(&self, kind: &str, id: &str, expected_version: i64) -> Result<(), SettingsError> {
         let mut conn = self.connect()?;
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let current = tx.query_row(
             "SELECT version FROM settings WHERE kind=?1 AND id=?2",
             params![kind, id],
@@ -501,6 +501,19 @@ pub async fn browser_account_save(
             .into_response();
     };
     let mut data = payload.data.as_object().cloned().unwrap_or_default();
+    // 禁止客户端伪造服务端托管的浏览器运行时字段（避免任意 PID 查杀与本机 CDP SSRF）。
+    for field in ["pid", "cdp_port", "browser_path"] {
+        data.remove(field);
+    }
+    if let Ok(Some(existing)) = store.get("browser_account", &key)
+        && let Some(old_obj) = existing.data.as_object()
+    {
+        for field in ["pid", "cdp_port", "browser_path"] {
+            if let Some(val) = old_obj.get(field) {
+                data.insert(field.to_owned(), val.clone());
+            }
+        }
+    }
     data.insert("id".to_owned(), Value::String(key.clone()));
     match store.save(
         "browser_account",
@@ -707,9 +720,10 @@ pub async fn browser_account_action(
                 if let Some(url) = data
                     .get("url")
                     .and_then(Value::as_str)
-                    .filter(|s| !s.trim().is_empty())
+                    .map(str::trim)
+                    .filter(|s| s.starts_with("http://") || s.starts_with("https://"))
                 {
-                    cmd.arg(url.trim());
+                    cmd.arg("--").arg(url);
                 }
                 cmd.stdout(std::process::Stdio::null())
                     .stderr(std::process::Stdio::null());

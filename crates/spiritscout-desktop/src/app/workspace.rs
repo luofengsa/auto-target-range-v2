@@ -395,12 +395,17 @@ impl AppView {
         let Some(path) = tab.endpoint(&session_id) else {
             return;
         };
+        let target_session = session_id.clone();
         self.workspace_tabs.entry(tab).or_default().loading = true;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.get_value(&path) })
                 .await;
             this.update(cx, |view, cx| {
+                // 丢弃已切换或已关闭会话的过期响应，防止旧数据覆盖当前工作区。
+                if view.selected.as_deref() != Some(target_session.as_str()) {
+                    return;
+                }
                 let state = view.workspace_tabs.entry(tab).or_default();
                 state.loading = false;
                 match result {
@@ -434,11 +439,15 @@ impl AppView {
         let (Some(client), Some(id)) = (self.client.clone(), self.selected.clone()) else {
             return;
         };
+        let target_session = id.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.session_detail(&id) })
                 .await;
             this.update(cx, |view, cx| {
+                if view.selected.as_deref() != Some(target_session.as_str()) {
+                    return;
+                }
                 if let Ok(value) = result {
                     view.workspace = parse_workspace_summary(&value);
                     cx.notify();
@@ -450,15 +459,28 @@ impl AppView {
     }
 
     fn apply_batch(&mut self, batch: Vec<StreamMessage>) {
+        const MAX_EVENTS: usize = 5000;
+        let mut added = 0usize;
         for message in batch {
             match message {
-                StreamMessage::Event(row) => self.events.push(row),
+                StreamMessage::Event(row) => {
+                    self.events.push(row);
+                    added += 1;
+                }
                 StreamMessage::Status(status) => self.stream_status = status.into(),
                 StreamMessage::Finished => self.stream_status = "事件流已结束".into(),
             }
         }
-        let row = size(px(1000.), px(ROW_HEIGHT));
-        self.event_sizes = Rc::new(vec![row; self.events.len()]);
+        if self.events.len() > MAX_EVENTS {
+            let overflow = self.events.len() - MAX_EVENTS;
+            self.events.drain(0..overflow);
+            let row = size(px(1000.), px(ROW_HEIGHT));
+            self.event_sizes = Rc::new(vec![row; self.events.len()]);
+        } else if added > 0 {
+            let row = size(px(1000.), px(ROW_HEIGHT));
+            let sizes = Rc::make_mut(&mut self.event_sizes);
+            sizes.resize(self.events.len(), row);
+        }
         if self.stream_status.as_ref() != "事件流已结束" {
             self.stream_status = format!("已接收 {} 条事件", self.events.len()).into();
         }
@@ -619,7 +641,7 @@ impl AppView {
         .detach();
     }
 
-    /// 给灵枢发消息并清空输入框。
+    /// 给灵枢发消息，仅在发送成功后清空输入框，避免失败丢失输入内容。
     pub fn send_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.composer.read(cx).value().trim().to_owned();
         let (Some(client), Some(id)) = (self.client.clone(), self.selected.clone()) else {
@@ -628,16 +650,18 @@ impl AppView {
         if text.is_empty() {
             return;
         }
-        self.composer
-            .update(cx, |state, cx| state.set_value("", window, cx));
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let content = text.clone();
             let result = cx
                 .background_spawn(async move { client.post_message(&id, &content) })
                 .await;
-            this.update(cx, |view, cx| {
+            this.update_in(cx, |view, window, cx| {
                 match result {
-                    Ok(_) => view.set_toast("消息已发送", cx),
+                    Ok(_) => {
+                        view.composer
+                            .update(cx, |state, cx| state.set_value("", window, cx));
+                        view.set_toast("消息已发送", cx);
+                    }
                     Err(err) => view.set_toast(format!("发送失败：{err}"), cx),
                 }
                 cx.notify();

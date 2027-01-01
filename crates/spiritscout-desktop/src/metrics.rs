@@ -101,7 +101,7 @@ pub(crate) fn localize_metric(key: &str, raw: &str) -> (String, String) {
             .parse::<u64>()
             .map(|count| format!("{count} 个进程"))
             .unwrap_or_else(|_| raw.to_owned()),
-        "application.partial" => localized_bool(raw, "是", "否"),
+        "application.partial" => localized_bool(raw, "否", "是"),
         _ => raw.to_owned(),
     };
     (label.to_owned(), value)
@@ -151,7 +151,7 @@ mod tests {
         );
         assert_eq!(
             localize_metric("application.partial", "否"),
-            ("灵枢资源统计完整".to_owned(), "否".to_owned())
+            ("灵枢资源统计完整".to_owned(), "是".to_owned())
         );
     }
 

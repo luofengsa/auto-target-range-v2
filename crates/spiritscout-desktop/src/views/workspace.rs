@@ -174,23 +174,27 @@ impl AppView {
                     |view, range, _, cx| {
                         let theme = cx.theme();
                         range
-                            .map(|ix| {
-                                let row = &view.events[ix];
-                                h_flex()
-                                    .w_full()
-                                    .h(px(ROW_HEIGHT))
-                                    .px_3()
-                                    .gap_3()
-                                    .text_size(px(theme::FONT_SIZE_SUB))
-                                    .when(ix % 2 == 1, |el| el.bg(theme.muted))
-                                    .child(
-                                        div()
-                                            .w(px(48.))
-                                            .text_color(theme.muted_foreground)
-                                            .child(format!("{}", ix + 1)),
-                                    )
-                                    .child(div().w(px(180.)).truncate().child(row.kind.clone()))
-                                    .child(div().flex_1().truncate().child(row.summary.clone()))
+                            .filter_map(|ix| {
+                                let row = view.events.get(ix)?;
+                                Some(
+                                    h_flex()
+                                        .w_full()
+                                        .h(px(ROW_HEIGHT))
+                                        .px_3()
+                                        .gap_3()
+                                        .text_size(px(theme::FONT_SIZE_SUB))
+                                        .when(ix % 2 == 1, |el| el.bg(theme.muted))
+                                        .child(
+                                            div()
+                                                .w(px(48.))
+                                                .text_color(theme.muted_foreground)
+                                                .child(format!("{}", ix + 1)),
+                                        )
+                                        .child(div().w(px(180.)).truncate().child(row.kind.clone()))
+                                        .child(
+                                            div().flex_1().truncate().child(row.summary.clone()),
+                                        ),
+                                )
                             })
                             .collect()
                     },

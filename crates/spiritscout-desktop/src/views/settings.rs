@@ -380,7 +380,7 @@ impl AppView {
                                 div()
                                     .text_size(px(theme::FONT_SIZE))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(if candidate_count >= 2 {
+                                    .text_color(if candidate_count >= 1 {
                                         cx.theme().primary
                                     } else {
                                         cx.theme().foreground

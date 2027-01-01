@@ -419,6 +419,9 @@ pub async fn campaign_events(
         (store, campaign_id, None::<(String, i64)>),
         |(store, id, last_state)| async move {
             loop {
+                if last_state.as_ref().is_some_and(|(s, _)| s == "__done__") {
+                    return None;
+                }
                 let snapshot = store.get(KIND_CAMPAIGN, &id).ok().flatten();
                 let Some(row) = snapshot else {
                     let data = serde_json::json!({ "campaign_id": id, "status": "deleted" });
@@ -429,9 +432,6 @@ pub async fn campaign_events(
                         (store, id, Some(("__done__".to_owned(), -1))),
                     ));
                 };
-                if last_state.as_ref().is_some_and(|(s, _)| s == "__done__") {
-                    return None;
-                }
                 let status = row
                     .data
                     .get("status")

@@ -152,15 +152,21 @@ pub async fn test_model(
                 providers.first()
             };
             if let Some(p) = chosen {
-                if payload.base_url.trim().is_empty() {
-                    payload.base_url = p
-                        .data
-                        .get("base_url")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .to_owned();
+                let provider_base_url = p
+                    .data
+                    .get("base_url")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                let caller_base_url = payload.base_url.trim();
+                let same_target = caller_base_url.is_empty()
+                    || caller_base_url.trim_end_matches('/')
+                        == provider_base_url.trim_end_matches('/');
+                if caller_base_url.is_empty() {
+                    payload.base_url = provider_base_url.to_owned();
                 }
-                if payload.api_key.trim().is_empty() {
+                // 仅在未自定义 base_url 或与该供应商一致时回填密钥，防止将已保存 API Key 泄漏给任意第三方 URL。
+                if payload.api_key.trim().is_empty() && same_target {
                     payload.api_key = p
                         .data
                         .get("api_key")

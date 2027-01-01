@@ -24,7 +24,11 @@ $packagingDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $packagingDir
 $rustDir = $repoRoot
 $versionFile = Join-Path $rustDir 'Cargo.toml'
-$version = (Select-String -Path $versionFile -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+$versionMatch = [regex]::Match((Get-Content -Raw -LiteralPath $versionFile), '(?m)^version\s*=\s*"([^"]+)"')
+if (-not $versionMatch.Success) {
+    throw "无法从 $versionFile 读取版本号"
+}
+$version = $versionMatch.Groups[1].Value
 
 if (-not $OutputDir) {
     $OutputDir = Join-Path $repoRoot 'dist\windows\desktop-rust'
@@ -60,9 +64,10 @@ Copy-Item -LiteralPath $exe -Destination (Join-Path $packageRoot 'SpiritScout.ex
 $resOutDir = Join-Path $packageRoot 'resources'
 New-Item -ItemType Directory -Force -Path $resOutDir | Out-Null
 $knowledgeDb = Join-Path $rustDir 'resources\knowledge.db'
-if (Test-Path -LiteralPath $knowledgeDb) {
-    Copy-Item -LiteralPath $knowledgeDb -Destination (Join-Path $resOutDir 'knowledge.db') -Force
+if (-not (Test-Path -LiteralPath $knowledgeDb)) {
+    throw "缺少知识库文件：$knowledgeDb"
 }
+Copy-Item -LiteralPath $knowledgeDb -Destination (Join-Path $resOutDir 'knowledge.db') -Force
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 $zipPath = Join-Path $OutputDir "SpiritScout-$version-windows-x64-rust.zip"
@@ -76,5 +81,15 @@ $compression = if ($Fast) {
 } else {
     [System.IO.Compression.CompressionLevel]::Optimal
 }
-[System.IO.Compression.ZipFile]::CreateFromDirectory($packageRoot, $zipPath, $compression, $false)
+# 显式使用 '/' 作为 ZIP 条目路径分隔符，兼容跨平台解压工具与 PowerShell 5.1 (.NET Framework 4.x)。
+$zipArchive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    $baseLen = $packageRoot.TrimEnd('\', '/').Length + 1
+    Get-ChildItem -LiteralPath $packageRoot -Recurse -File | ForEach-Object {
+        $entryName = $_.FullName.Substring($baseLen) -replace '\\', '/'
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipArchive, $_.FullName, $entryName, $compression)
+    }
+} finally {
+    $zipArchive.Dispose()
+}
 Write-Ok "打包完成：$zipPath"

@@ -51,6 +51,9 @@ impl Client {
     pub fn new(base_url: impl Into<String>) -> Self {
         let config = ureq::Agent::config_builder()
             .timeout_connect(Some(Duration::from_secs(3)))
+            .timeout_recv_response(Some(Duration::from_secs(30)))
+            .timeout_recv_body(Some(Duration::from_secs(60)))
+            .timeout_global(Some(Duration::from_secs(60)))
             // 业务错误由我们自己根据状态码解析，不让 ureq 把 4xx/5xx 变成 Err。
             .http_status_as_error(false)
             .build();
@@ -376,7 +379,8 @@ impl Client {
         let response = self.agent.get(&self.url(&path)).call().map_err(transport)?;
         let status = response.status().as_u16();
         if !(200..300).contains(&status) {
-            return Err(status_error(status, String::new()));
+            let body = response.into_body().read_to_string().unwrap_or_default();
+            return Err(status_error(status, body));
         }
         response
             .into_body()
@@ -515,7 +519,8 @@ impl Client {
         let response = self.agent.get(&self.url(&path)).call().map_err(transport)?;
         let status = response.status().as_u16();
         if !(200..300).contains(&status) {
-            return Err(status_error(status, String::new()));
+            let body = response.into_body().read_to_string().unwrap_or_default();
+            return Err(status_error(status, body));
         }
         response
             .into_body()
@@ -723,7 +728,11 @@ impl Client {
 
     /// 会话控制：`pause` / `resume` / `stop`。
     pub fn control_session(&self, session_id: &str, action: &str) -> ApiResult<Value> {
-        let path = format!("/api/sessions/{}/{action}", urlencoding::encode(session_id));
+        let path = format!(
+            "/api/sessions/{}/{}",
+            urlencoding::encode(session_id),
+            encode_path_segment(action)
+        );
         self.post_json(&path, &serde_json::json!({}))
     }
 
@@ -844,7 +853,8 @@ impl Client {
             .map_err(transport)?;
         let status = response.status().as_u16();
         if status != 200 {
-            return Err(status_error(status, String::new()));
+            let body = response.into_body().read_to_string().unwrap_or_default();
+            return Err(status_error(status, body));
         }
         let reader = BufReader::new(response.into_body().into_reader());
         let mut parser = SseParser::new();
