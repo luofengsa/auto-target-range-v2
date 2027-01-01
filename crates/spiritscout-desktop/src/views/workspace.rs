@@ -4,6 +4,8 @@
 //! 任务工作区：审批/提问、多标签页、SSE 虚拟事件流与消息输入栏。
 
 use gpui_kit::assets::IconName;
+use std::rc::Rc;
+
 use gpui_kit::component::{
     ActiveTheme,
     button::{Button, ButtonVariants},
@@ -239,7 +241,7 @@ impl AppView {
                         .gap(px(8.))
                         .child(summary)
                         .child(div().flex_1().min_h_0().child(self.render_rows(
-                            &self.workspace.task_rows,
+                            Rc::clone(&self.workspace.task_rows),
                             "wtasks",
                             cx,
                         )))
@@ -250,7 +252,7 @@ impl AppView {
                     card(cx).child(empty_hint("暂无发现记录", cx))
                 } else {
                     div().flex_1().min_h_0().child(self.render_rows(
-                        &self.workspace.finding_rows,
+                        Rc::clone(&self.workspace.finding_rows),
                         "wfindings",
                         cx,
                     ))
@@ -412,7 +414,7 @@ impl AppView {
                     return card(cx).child(empty_hint("暂无数据", cx));
                 }
                 div().flex_1().min_h_0().child(self.render_rows(
-                    &state.rows,
+                    Rc::clone(&state.rows),
                     &format!("wtab-{tab:?}"),
                     cx,
                 ))

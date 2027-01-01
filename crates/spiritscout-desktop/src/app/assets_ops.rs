@@ -605,6 +605,13 @@ impl AppView {
                 match result {
                     Ok(value) => {
                         view.traffic_records = pages::rows_from(&value);
+                        view.traffic_raw_records = pages::find_items(&value)
+                            .into_iter()
+                            .map(|item| {
+                                serde_json::to_string_pretty(item)
+                                    .unwrap_or_else(|_| item.to_string())
+                            })
+                            .collect();
                         view.traffic_detail = None;
                         view.set_toast(
                             format!("已加载 {} 条流量记录", view.traffic_records.len()),

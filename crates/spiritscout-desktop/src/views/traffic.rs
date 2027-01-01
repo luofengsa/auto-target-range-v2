@@ -69,7 +69,11 @@ impl AppView {
                 .overflow_y_scroll()
                 .gap(px(6.));
             for (index, row) in self.traffic_records.iter().enumerate() {
-                let detail = row.subtitle.clone();
+                let detail = self
+                    .traffic_raw_records
+                    .get(index)
+                    .cloned()
+                    .unwrap_or_else(|| row.subtitle.clone());
                 let mut tags = h_flex().gap(px(6.));
                 for text in &row.tags {
                     tags = tags.child(tag(text.clone(), cx));
@@ -112,7 +116,7 @@ impl AppView {
                         raw.to_string()
                     }
                 })
-                .unwrap_or_else(|| "点击上方任意一条流量记录查看摘要详情".to_owned());
+                .unwrap_or_else(|| "点击上方任意一条流量记录查看详情".to_owned());
             let detail_pane = card(cx).h(px(180.)).p(px(12.)).child(
                 v_flex()
                     .id("traffic-detail-scroll")

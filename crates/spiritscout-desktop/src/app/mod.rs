@@ -111,14 +111,18 @@ impl WorkspaceTab {
     }
 }
 
+/// 经验列表加载/检索共用单调序号，防止慢响应覆盖新结果。
+pub(super) static EXPERIENCE_SEQ: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
 /// 任务工作区快照摘要（`GET /api/sessions/{id}`）。
 #[derive(Default)]
 pub struct WorkspaceSummary {
     pub findings: usize,
     pub vulnerabilities: usize,
     pub flags: usize,
-    pub task_rows: Vec<Row>,
-    pub finding_rows: Vec<Row>,
+    pub task_rows: Rc<Vec<Row>>,
+    pub finding_rows: Rc<Vec<Row>>,
     pub pending_approvals: Vec<PendingApproval>,
     pub pending_questions: Vec<PendingQuestion>,
 }
@@ -202,6 +206,8 @@ pub struct AppView {
     pub traffic_errors_only: bool,
     pub traffic_hex_mode: bool,
     pub traffic_records: Vec<Row>,
+    /// 与 `traffic_records` 一一对应的完整原始 JSON 文本（供详情面板完整展示）。
+    pub traffic_raw_records: Vec<String>,
     pub traffic_detail: Option<SharedString>,
     pub api_method_input: Entity<InputState>,
     pub api_path_input: Entity<InputState>,
@@ -463,6 +469,7 @@ impl AppView {
             traffic_errors_only: false,
             traffic_hex_mode: false,
             traffic_records: Vec::new(),
+            traffic_raw_records: Vec::new(),
             traffic_detail: None,
             api_method_input,
             api_path_input,
@@ -760,12 +767,19 @@ impl AppView {
         let (Some(client), Some(path)) = (self.client.clone(), section.endpoint()) else {
             return;
         };
+        let exp_seq = (section == Section::Experience)
+            .then(|| EXPERIENCE_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1);
         self.pages.entry(section).or_default().loading = true;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.get_value(path) })
                 .await;
             this.update(cx, |view, cx| {
+                if let Some(seq) = exp_seq
+                    && EXPERIENCE_SEQ.load(std::sync::atomic::Ordering::SeqCst) != seq
+                {
+                    return;
+                }
                 let page = view.pages.entry(section).or_default();
                 page.loading = false;
                 match result {
@@ -870,11 +884,13 @@ pub(super) fn safe_export_filename(raw: &str) -> String {
 
 fn parse_workspace_summary(value: &Value) -> WorkspaceSummary {
     let array_len = |key: &str| value.get(key).and_then(Value::as_array).map_or(0, Vec::len);
-    let task_rows = value.get("tasks").map(pages::rows_from).unwrap_or_default();
-    let finding_rows = value
-        .get("findings")
-        .map(pages::rows_from)
-        .unwrap_or_default();
+    let task_rows = Rc::new(value.get("tasks").map(pages::rows_from).unwrap_or_default());
+    let finding_rows = Rc::new(
+        value
+            .get("findings")
+            .map(pages::rows_from)
+            .unwrap_or_default(),
+    );
     let approvals = value
         .get("pending_approvals")
         .and_then(|v| serde_json::from_value(v.clone()).ok())

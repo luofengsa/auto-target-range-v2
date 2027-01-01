@@ -103,6 +103,7 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
+        let seq = super::EXPERIENCE_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         let query = self
             .experience_search_input
             .read(cx)
@@ -119,6 +120,10 @@ impl AppView {
                 .background_spawn(async move { client.search_experience(&query) })
                 .await;
             this.update(cx, |view, cx| {
+                // 丢弃过期检索响应，防止慢检索覆盖新列表或新检索结果。
+                if super::EXPERIENCE_SEQ.load(std::sync::atomic::Ordering::SeqCst) != seq {
+                    return;
+                }
                 let toast = {
                     let page = view.pages.entry(Section::Experience).or_default();
                     page.loading = false;
