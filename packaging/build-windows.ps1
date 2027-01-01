@@ -4,12 +4,15 @@
 
 <#
 .SYNOPSIS
-    构建 Windows 纯 Rust 单体桌面端便携包（`SpiritScout.exe` + `bundled/`）。
+    构建 Windows 纯 Rust 单体桌面端便携包（`SpiritScout.exe` + `resources/knowledge.db`）。
+.PARAMETER Fast
+    使用 `release-fast` 配置（关闭 LTO、开启增量编译）快速构建本地测试包；正式发版请勿使用。
 #>
 
 [CmdletBinding()]
 param(
-    [string]$OutputDir = ''
+    [string]$OutputDir = '',
+    [switch]$Fast
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,16 +31,21 @@ if (-not $OutputDir) {
 }
 $OutputDir = [System.IO.Path]::GetFullPath($OutputDir)
 
-Write-Step "构建 SpiritScout Rust 单体桌面端 v$version (release)"
+$profileName = if ($Fast) { 'release-fast' } else { 'release' }
+Write-Step "构建 SpiritScout Rust 单体桌面端 v$version ($profileName)"
 Push-Location $rustDir
 try {
-    cargo build --release --locked -p spiritscout-desktop
+    if ($Fast) {
+        cargo build --profile release-fast --locked -p spiritscout-desktop
+    } else {
+        cargo build --release --locked -p spiritscout-desktop
+    }
     if ($LASTEXITCODE -ne 0) { throw "cargo build 失败（退出码 $LASTEXITCODE）" }
 } finally {
     Pop-Location
 }
 
-$exe = Join-Path $rustDir 'target\release\spiritscout-desktop.exe'
+$exe = Join-Path $rustDir "target\$profileName\spiritscout-desktop.exe"
 if (-not (Test-Path -LiteralPath $exe)) {
     throw "未找到构建产物：$exe"
 }

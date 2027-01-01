@@ -45,3 +45,10 @@ debug = 0
 lto = "thin"
 codegen-units = 16
 strip = "symbols"
+
+[profile.release-fast]
+# 本地快速测试打包配置：关闭 LTO、开启增量与更多 codegen-units，显著缩短链接耗时
+inherits = "release"
+lto = "off"
+codegen-units = 32
+incremental = true
