@@ -14,6 +14,9 @@ use crate::pages;
 
 use super::{AppView, Phase};
 
+static OPEN_MCP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static OPEN_SKILL_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 impl AppView {
     /// 自动翻页拉取全部 Skill（支持关键词过滤）。
     pub fn load_skills(&mut self, cx: &mut Context<Self>) {
@@ -68,6 +71,7 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
+        let seq = OPEN_MCP_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         self.set_toast(format!("正在读取 MCP {name} 配置…"), cx);
         cx.spawn_in(window, async move |this, cx| {
             let target = name.clone();
@@ -75,6 +79,10 @@ impl AppView {
                 .background_spawn(async move { client.mcp_config(&target) })
                 .await;
             this.update_in(cx, |view, window, cx| {
+                // 丢弃已切换或已关闭弹窗的过期响应。
+                if OPEN_MCP_SEQ.load(std::sync::atomic::Ordering::SeqCst) != seq {
+                    return;
+                }
                 match result {
                     Ok(detail) => {
                         let version = detail.get("version").and_then(Value::as_i64).unwrap_or(0);
@@ -99,6 +107,7 @@ impl AppView {
     }
 
     pub fn close_mcp_editor(&mut self, cx: &mut Context<Self>) {
+        OPEN_MCP_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.editing_mcp = None;
         cx.notify();
     }
@@ -313,6 +322,7 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
+        let seq = OPEN_SKILL_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         self.set_toast("正在读取 Skill 内容…", cx);
         cx.spawn_in(window, async move |this, cx| {
             let target = skill_id.clone();
@@ -320,6 +330,9 @@ impl AppView {
                 .background_spawn(async move { client.skill_detail(&target) })
                 .await;
             this.update_in(cx, |view, window, cx| {
+                if OPEN_SKILL_SEQ.load(std::sync::atomic::Ordering::SeqCst) != seq {
+                    return;
+                }
                 match result {
                     Ok(detail) => {
                         let version = detail.get("version").and_then(Value::as_i64).unwrap_or(0);
@@ -360,6 +373,7 @@ impl AppView {
     }
 
     pub fn close_skill_editor(&mut self, cx: &mut Context<Self>) {
+        OPEN_SKILL_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.editing_skill = None;
         cx.notify();
     }
