@@ -7,8 +7,9 @@
 //! - 会话密钥：`auth.key`（至少 32 字节十六进制文本）
 //! - 会话令牌：`v1.<b64url_nopad(json)>.<b64url_nopad(hmac_sha256)>`
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::{
@@ -33,6 +34,95 @@ pub const SESSION_COOKIE: &str = "ss_session";
 pub const SESSION_TTL_SECONDS: u64 = 7 * 24 * 3600;
 const MAX_USERNAME_LEN: usize = 128;
 const MAX_PASSWORD_LEN: usize = 4096;
+/// 登录限流：同一用户名连续失败阈值
+const LOGIN_MAX_FAILURES: usize = 5;
+/// 登录限流：滑动窗口与锁定时长（秒）
+const LOGIN_LOCKOUT_SECS: u64 = 60;
+/// 登录限流表软上限，超出时顺手清理已过期记录
+const LOGIN_MAX_TRACKED_USERS: usize = 1024;
+
+#[derive(Debug, Default)]
+struct LoginAttempt {
+    failures: usize,
+    first_failure_at: u64,
+    locked_until: u64,
+}
+
+#[derive(Debug, Default)]
+struct LoginRateLimiter {
+    entries: HashMap<String, LoginAttempt>,
+}
+
+impl LoginRateLimiter {
+    /// 检查指定用户名是否处于锁定期；若已锁定返回剩余秒数（至少 1 秒）。
+    fn check_locked(&mut self, username: &str, now: u64) -> Option<u64> {
+        let entry = self.entries.get(username)?;
+        if entry.locked_until > now {
+            return Some(entry.locked_until - now);
+        }
+        if entry.locked_until > 0
+            || now.saturating_sub(entry.first_failure_at) >= LOGIN_LOCKOUT_SECS
+        {
+            self.entries.remove(username);
+        }
+        None
+    }
+
+    /// 记录一次登录失败；若本次恰好触发锁定则返回锁定时长（秒）。
+    fn record_failure(&mut self, username: &str, now: u64) -> Option<u64> {
+        if self.entries.len() >= LOGIN_MAX_TRACKED_USERS {
+            self.entries.retain(|_, entry| {
+                entry.locked_until > now
+                    || (entry.locked_until == 0
+                        && now.saturating_sub(entry.first_failure_at) < LOGIN_LOCKOUT_SECS)
+            });
+        }
+        let entry = self.entries.entry(username.to_owned()).or_default();
+        if entry.failures == 0
+            || entry.locked_until > 0
+            || now.saturating_sub(entry.first_failure_at) >= LOGIN_LOCKOUT_SECS
+        {
+            entry.failures = 0;
+            entry.first_failure_at = now;
+            entry.locked_until = 0;
+        }
+        entry.failures += 1;
+        if entry.failures >= LOGIN_MAX_FAILURES {
+            entry.locked_until = now.saturating_add(LOGIN_LOCKOUT_SECS);
+            return Some(LOGIN_LOCKOUT_SECS);
+        }
+        None
+    }
+
+    /// 登录成功后清除该用户名的失败计数与锁定状态。
+    fn record_success(&mut self, username: &str) {
+        self.entries.remove(username);
+    }
+}
+
+fn login_rate_limiter() -> &'static Mutex<LoginRateLimiter> {
+    static LIMITER: OnceLock<Mutex<LoginRateLimiter>> = OnceLock::new();
+    LIMITER.get_or_init(|| Mutex::new(LoginRateLimiter::default()))
+}
+
+fn too_many_requests_response(retry_after: u64) -> Response {
+    let mut resp = (
+        StatusCode::TOO_MANY_REQUESTS,
+        Json(serde_json::json!({ "detail": "登录失败次数过多，请稍后再试" })),
+    )
+        .into_response();
+    if let Ok(val) = HeaderValue::from_str(&retry_after.max(1).to_string()) {
+        resp.headers_mut().insert(header::RETRY_AFTER, val);
+    }
+    resp
+}
+
+/// 复用 `fernet::Fernet::generate_key()`（CSPRNG）生成会话随机 nonce（32 位十六进制字符）。
+fn generate_nonce() -> String {
+    let random_key = fernet::Fernet::generate_key();
+    let digest = Sha256::digest(random_key.as_bytes());
+    hex::encode(digest)[..32].to_owned()
+}
 
 #[derive(Debug, Error)]
 pub enum AuthError {
@@ -135,7 +225,7 @@ impl AdminStore {
     pub fn issue_session(&self, username: &str) -> Result<String, AuthError> {
         let now = now_secs();
         let pv = self.password_fingerprint(username).unwrap_or_default();
-        let nonce = format!("{:x}", (now as u128) ^ (std::process::id() as u128));
+        let nonce = generate_nonce();
         let payload = serde_json::json!({
             "u": username,
             "iat": now,
@@ -287,18 +377,36 @@ pub async fn login(State(state): State<AppState>, Json(payload): Json<LoginPaylo
         )
             .into_response();
     }
+    if let Some(retry_after) = login_rate_limiter()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .check_locked(&username, now_secs())
+    {
+        return too_many_requests_response(retry_after);
+    }
     let auth_clone = auth.clone();
     let user_clone = username.clone();
     let verified = tokio::task::spawn_blocking(move || auth_clone.verify(&user_clone, &password))
         .await
         .unwrap_or(false);
     if !verified {
+        if let Some(retry_after) = login_rate_limiter()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .record_failure(&username, now_secs())
+        {
+            return too_many_requests_response(retry_after);
+        }
         return (
             StatusCode::UNAUTHORIZED,
             Json(serde_json::json!({ "detail": "用户名或密码错误" })),
         )
             .into_response();
     }
+    login_rate_limiter()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .record_success(&username);
     match auth.issue_session(&username) {
         Ok(token) => {
             let mut resp =
@@ -369,5 +477,92 @@ mod tests {
         assert_eq!(text, "读取会话密钥失败");
         assert!(!text.contains("auth.key"));
         assert!(!text.contains("permission"));
+    }
+
+    #[test]
+    fn session_nonce_is_csprng_and_unique() {
+        use std::collections::HashSet;
+
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-auth-nonce");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("admin.db");
+        let key_file = dir.join("auth.key");
+        std::fs::write(&key_file, hex::encode([9u8; 32])).unwrap();
+
+        let store = AdminStore::open(&db, &key_file).unwrap();
+        let mut nonces = HashSet::new();
+        let pid = std::process::id() as u128;
+        for _ in 0..16 {
+            let token = store.issue_session("spiritscout").unwrap();
+            let parts: Vec<&str> = token.split('.').collect();
+            assert_eq!(parts.len(), 3);
+            let decoded = URL_SAFE_NO_PAD.decode(parts[1]).unwrap();
+            let payload: serde_json::Value = serde_json::from_slice(&decoded).unwrap();
+            let nonce = payload.get("n").unwrap().as_str().unwrap();
+            let iat = payload.get("iat").unwrap().as_u64().unwrap() as u128;
+            let legacy = format!("{:x}", iat ^ pid);
+            assert_eq!(nonce.len(), 32);
+            assert!(nonce.chars().all(|c| c.is_ascii_hexdigit()));
+            assert_ne!(nonce, legacy);
+            assert!(nonces.insert(nonce.to_owned()), "nonce 出现重复");
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn login_rate_limiter_locks_and_resets_on_success() {
+        let mut limiter = LoginRateLimiter::default();
+        let t0 = 1_700_000_000u64;
+
+        // 连续失败 4 次不锁定
+        for i in 0..4 {
+            assert_eq!(limiter.record_failure("alice", t0 + i), None);
+            assert_eq!(limiter.check_locked("alice", t0 + i), None);
+        }
+
+        // 第 5 次连续失败触发 60 秒锁定
+        assert_eq!(
+            limiter.record_failure("alice", t0 + 4),
+            Some(LOGIN_LOCKOUT_SECS)
+        );
+        assert_eq!(
+            limiter.check_locked("alice", t0 + 4),
+            Some(LOGIN_LOCKOUT_SECS)
+        );
+        assert_eq!(
+            limiter.check_locked("alice", t0 + 34),
+            Some(LOGIN_LOCKOUT_SECS - 30)
+        );
+        // 其他用户不受影响
+        assert_eq!(limiter.check_locked("bob", t0 + 4), None);
+
+        // 锁定期满后自动解除
+        assert_eq!(
+            limiter.check_locked("alice", t0 + 4 + LOGIN_LOCKOUT_SECS),
+            None
+        );
+
+        // 失败 3 次后成功登录应清零，再连续失败 4 次不锁定
+        for i in 0..3 {
+            assert_eq!(limiter.record_failure("bob", t0 + i), None);
+        }
+        limiter.record_success("bob");
+        for i in 0..4 {
+            assert_eq!(limiter.record_failure("bob", t0 + 10 + i), None);
+            assert_eq!(limiter.check_locked("bob", t0 + 10 + i), None);
+        }
+
+        // 滑动窗口过期后重新计数，不提前锁定
+        assert_eq!(
+            limiter.record_failure("bob", t0 + 10 + LOGIN_LOCKOUT_SECS),
+            None
+        );
+        assert_eq!(
+            limiter.check_locked("bob", t0 + 10 + LOGIN_LOCKOUT_SECS),
+            None
+        );
     }
 }
