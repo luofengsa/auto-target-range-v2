@@ -321,7 +321,7 @@ pub async fn list_projects(State(state): State<AppState>, req: axum::extract::Re
     let Some(db) = state.db.clone() else {
         return crate::proxy::forward_handler(State(state), req).await;
     };
-    match db.list_projects() {
+    match db.list_projects_async().await {
         Ok(projects) => {
             let count = projects.len();
             Json(serde_json::json!({
