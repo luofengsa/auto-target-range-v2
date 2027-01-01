@@ -41,7 +41,7 @@ impl SseParser {
     /// 喂入一行（不含行尾换行；容忍残留的 `\r`）。
     pub fn feed_line(&mut self, raw: &str) -> Option<SseEvent> {
         let line = raw.strip_suffix('\r').unwrap_or(raw);
-        if line.trim().is_empty() {
+        if line.is_empty() {
             return self.dispatch();
         }
         if let Some(value) = field(line, "event") {

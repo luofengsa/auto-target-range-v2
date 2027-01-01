@@ -49,7 +49,7 @@ pub async fn call_http(
     let resp = client
         .post(url)
         .header("content-type", "application/json")
-        .header("accept", "application/json, text/event-stream")
+        .header("accept", "application/json")
         .body(body.to_string())
         .send()
         .await

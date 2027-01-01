@@ -283,10 +283,20 @@ pub async fn save_intel_provider(
         Ok(s) => s,
         Err(resp) => return resp,
     };
-    let secret = payload
-        .api_key_value
-        .or(payload.cookie_value)
-        .unwrap_or_default();
+    let secret = match payload.api_key_value.or(payload.cookie_value) {
+        Some(v) => v,
+        None => store
+            .get(KIND_INTEL, &provider)
+            .ok()
+            .flatten()
+            .and_then(|r| {
+                r.data
+                    .get("secret")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .unwrap_or_default(),
+    };
     let data = serde_json::json!({
         "enabled": payload.enabled,
         "secret": secret,

@@ -188,17 +188,28 @@ pub async fn update_provider(
     } else {
         payload.name.trim().to_owned()
     };
-    let data = serde_json::json!({
-        "name": next_name,
-        "provider": payload.provider.trim(),
-        "base_url": payload.base_url.trim().trim_end_matches('/'),
-        "api_key": next_key,
-    });
-    if next_name != name {
-        let _ = delete_latest(store, KIND_PROVIDER, &name);
-    }
-    match save_latest(store, KIND_PROVIDER, &next_name, &data) {
-        Ok(_) => Json(providers_view(store)).into_response(),
+    let mut data = existing
+        .as_ref()
+        .and_then(|r| r.data.as_object())
+        .cloned()
+        .unwrap_or_default();
+    data.insert("name".to_owned(), Value::String(next_name.clone()));
+    data.insert(
+        "provider".to_owned(),
+        Value::String(payload.provider.trim().to_owned()),
+    );
+    data.insert(
+        "base_url".to_owned(),
+        Value::String(payload.base_url.trim().trim_end_matches('/').to_owned()),
+    );
+    data.insert("api_key".to_owned(), Value::String(next_key));
+    match save_latest(store, KIND_PROVIDER, &next_name, &Value::Object(data)) {
+        Ok(_) => {
+            if next_name != name {
+                let _ = delete_latest(store, KIND_PROVIDER, &name);
+            }
+            Json(providers_view(store)).into_response()
+        }
         Err(err) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "detail": err })),
@@ -885,7 +896,7 @@ pub async fn oauth_poll(
         Ok(resp) => {
             let status_code = resp.status().as_u16();
             let text = resp.text().await.unwrap_or_default();
-            if text.contains("authorization_pending") || status_code == 400 {
+            if text.contains("authorization_pending") || text.contains("slow_down") {
                 Json(serde_json::json!({
                     "ok": false,
                     "provider": name,

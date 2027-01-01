@@ -333,16 +333,11 @@ pub fn record_exchange_to_sqlite(db_path: &Path, rec: &ExchangeRecord) -> rusqli
     Ok(())
 }
 
-/// 生成 32 字节（64 位十六进制）随机代理认证密钥。
+/// 生成 32 字节（64 位十六进制）CSPRNG 代理认证密钥。
 fn generate_secret() -> String {
     let mut hasher = Sha256::new();
-    let ts = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    hasher.update(ts.to_le_bytes());
+    hasher.update(fernet::Fernet::generate_key().as_bytes());
     hasher.update(KEY_SEQ.fetch_add(1, Ordering::Relaxed).to_le_bytes());
-    hasher.update(std::process::id().to_le_bytes());
     hex::encode(hasher.finalize())
 }
 

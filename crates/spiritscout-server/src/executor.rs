@@ -50,18 +50,10 @@ pub async fn run_command(
     let mut stderr_pipe = child.stderr.take();
 
     let read_stdout = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        if let Some(mut pipe) = stdout_pipe.take() {
-            let _ = pipe.read_to_end(&mut buf).await;
-        }
-        buf
+        read_bounded(stdout_pipe.take(), DEFAULT_MAX_OUTPUT_BYTES + 1).await
     });
     let read_stderr = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        if let Some(mut pipe) = stderr_pipe.take() {
-            let _ = pipe.read_to_end(&mut buf).await;
-        }
-        buf
+        read_bounded(stderr_pipe.take(), DEFAULT_MAX_OUTPUT_BYTES + 1).await
     });
 
     let (status, timed_out) = match tokio::time::timeout(timeout, child.wait()).await {
@@ -86,6 +78,24 @@ pub async fn run_command(
         stderr,
         truncated: out_trunc || err_trunc,
     })
+}
+
+async fn read_bounded<R: tokio::io::AsyncRead + Unpin>(pipe: Option<R>, cap: usize) -> Vec<u8> {
+    let Some(mut pipe) = pipe else {
+        return Vec::new();
+    };
+    let mut kept = Vec::with_capacity(cap.min(64 * 1024));
+    let mut scratch = [0u8; 8192];
+    while let Ok(n) = pipe.read(&mut scratch).await {
+        if n == 0 {
+            break;
+        }
+        if kept.len() < cap {
+            let take = (cap - kept.len()).min(n);
+            kept.extend_from_slice(&scratch[..take]);
+        }
+    }
+    kept
 }
 
 fn truncate_utf8(bytes: &[u8], limit: usize) -> (String, bool) {
