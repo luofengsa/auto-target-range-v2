@@ -12,6 +12,8 @@ use crate::pages;
 
 use super::AppView;
 
+static TRAFFIC_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 impl AppView {
     pub fn create_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(client) = self.client.clone() else {
@@ -597,11 +599,16 @@ impl AppView {
         }
         let query = self.traffic_query_input.read(cx).value().to_string();
         let errors_only = self.traffic_errors_only;
+        let seq = TRAFFIC_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.session_traffic(&sid, &query, errors_only) })
                 .await;
             this.update(cx, |view, cx| {
+                // 丢弃快速切换会话 ID 或过滤条件后的过期响应。
+                if TRAFFIC_SEQ.load(std::sync::atomic::Ordering::SeqCst) != seq {
+                    return;
+                }
                 match result {
                     Ok(value) => {
                         view.traffic_records = pages::rows_from(&value);
