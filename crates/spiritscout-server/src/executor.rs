@@ -92,7 +92,11 @@ fn truncate_utf8(bytes: &[u8], limit: usize) -> (String, bool) {
     if bytes.len() <= limit {
         return (String::from_utf8_lossy(bytes).into_owned(), false);
     }
-    (String::from_utf8_lossy(&bytes[..limit]).into_owned(), true)
+    let mut end = limit;
+    while end > 0 && (bytes[end] & 0b1100_0000) == 0b1000_0000 {
+        end -= 1;
+    }
+    (String::from_utf8_lossy(&bytes[..end]).into_owned(), true)
 }
 
 #[cfg(test)]

@@ -521,6 +521,13 @@ impl AppView {
     // ------------------------------------------------------------------ 启动与连接
 
     fn boot_with(&mut self, external: Option<String>, cx: &mut Context<Self>) {
+        use std::sync::OnceLock;
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static BOOT_SEQ: AtomicU64 = AtomicU64::new(0);
+        static EMBEDDED_URL: OnceLock<String> = OnceLock::new();
+
+        let seq = BOOT_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
         self.boot_started = Instant::now();
         self.phase = Phase::Booting(if external.is_some() {
             "正在连接远程后端…".into()
@@ -540,7 +547,10 @@ impl AppView {
                         client.health().map_err(|err| err.to_string())?;
                         return Ok(client);
                     }
-                    // 纯 Rust 前后端一体化：直接在进程内启动 spiritscout-server（零外部进程）。
+                    // 进程内复用同一个内嵌后端实例，避免重连时重复启动 Tokio runtime 与监听端口。
+                    if let Some(url) = EMBEDDED_URL.get() {
+                        return Ok::<_, String>(Client::new(url.clone()));
+                    }
                     let log = Arc::new(LogSink::open_in(&crate::paths::logs_dir()));
                     let server_url = match crate::embedded_server::start(None) {
                         Ok(url) => url,
@@ -549,12 +559,16 @@ impl AppView {
                             return Err(err);
                         }
                     };
+                    let _ = EMBEDDED_URL.set(server_url.clone());
                     log.append(&format!("内嵌后端已就绪：{server_url}"));
-                    let client = Client::new(server_url);
-                    Ok::<_, String>(client)
+                    Ok::<_, String>(Client::new(server_url))
                 })
                 .await;
             this.update(cx, |view, cx| {
+                // 丢弃过期连接结果，防止重连/切远程竞态覆盖当前状态。
+                if BOOT_SEQ.load(Ordering::SeqCst) != seq {
+                    return;
+                }
                 match started {
                     Ok(client) => {
                         view.boot_elapsed = Some(view.boot_started.elapsed());
@@ -831,6 +845,26 @@ impl AppView {
             .ok();
         })
         .detach();
+    }
+}
+
+/// 将后端返回的 ID 净化为安全文件名，防止路径穿越或 Windows 非法字符。
+pub(super) fn safe_export_filename(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches(|c| c == '.' || c == '_');
+    if trimmed.is_empty() {
+        "export".to_owned()
+    } else {
+        trimmed.to_owned()
     }
 }
 

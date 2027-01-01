@@ -534,6 +534,7 @@ impl WorkspaceReader {
             return Err("经验库不存在".to_owned());
         }
         let mut conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+        crate::db::configure_sqlite(&conn);
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS experience_merge_archives (
                 merged_id TEXT PRIMARY KEY,
@@ -543,13 +544,17 @@ impl WorkspaceReader {
         )
         .map_err(|e| e.to_string())?;
 
-        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let mut seen = std::collections::HashSet::new();
+        let unique_ids: Vec<&String> = ids.iter().filter(|id| seen.insert(id.as_str())).collect();
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
         let mut sources = Vec::new();
         let mut max_conf = 0.0f64;
         let mut first_ctx = String::new();
         let mut texts = Vec::new();
 
-        for id in ids {
+        for id in unique_ids {
             let mut stmt = tx
                 .prepare(
                     "SELECT insight_id, insight, context, confidence, created_at
@@ -687,9 +692,19 @@ impl WorkspaceReader {
         if offset >= len {
             return Some((Vec::new(), len));
         }
-        file.seek(SeekFrom::Start(offset)).ok()?;
-        let mut buf = Vec::with_capacity((len - offset).min(65536) as usize);
-        file.take(65536).read_to_end(&mut buf).ok()?;
+        const INITIAL_WINDOW: u64 = 65_536;
+        const MAX_WINDOW: u64 = 4 * 1024 * 1024;
+        let mut window = INITIAL_WINDOW;
+        let buf = loop {
+            file.seek(SeekFrom::Start(offset)).ok()?;
+            let mut chunk = Vec::with_capacity((len - offset).min(window) as usize);
+            file.by_ref().take(window).read_to_end(&mut chunk).ok()?;
+            let at_eof = offset + (chunk.len() as u64) >= len;
+            if at_eof || chunk.contains(&b'\n') || window >= MAX_WINDOW {
+                break chunk;
+            }
+            window = (window * 2).min(MAX_WINDOW);
+        };
         let at_eof = offset + (buf.len() as u64) >= len;
         let slice = if at_eof {
             &buf[..]
@@ -697,7 +712,10 @@ impl WorkspaceReader {
             // 未到文件末尾时只消费到最后一个换行符，防止截断半行 JSONL 或多字节 UTF-8 字符
             match buf.iter().rposition(|&b| b == b'\n') {
                 Some(pos) => &buf[..=pos],
-                None => return Some((Vec::new(), offset)),
+                None => {
+                    // 单行超过 MAX_WINDOW，跳过该超长片段避免 SSE 永远停在同一偏移量卡死
+                    return Some((Vec::new(), offset + (buf.len() as u64)));
+                }
             }
         };
         let text = String::from_utf8_lossy(slice);

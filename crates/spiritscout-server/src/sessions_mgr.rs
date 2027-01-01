@@ -186,6 +186,7 @@ pub async fn delete_session(
         Ok(d) => d,
         Err(resp) => return resp,
     };
+    state.traffic_proxies.stop(&session_id);
     match std::fs::remove_dir_all(&dir) {
         Ok(()) => Json(serde_json::json!({ "deleted": session_id })).into_response(),
         Err(e) => (

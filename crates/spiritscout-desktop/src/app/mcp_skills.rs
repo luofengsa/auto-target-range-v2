@@ -411,7 +411,7 @@ impl AppView {
                     let dir = crate::paths::resources_dir().join("exports");
                     std::fs::create_dir_all(&dir)
                         .map_err(|e| ApiError::Transport(e.to_string()))?;
-                    let target = dir.join(format!("{sid}.zip"));
+                    let target = dir.join(format!("{}.zip", super::safe_export_filename(&sid)));
                     std::fs::write(&target, bytes)
                         .map_err(|e| ApiError::Transport(e.to_string()))?;
                     Ok::<String, ApiError>(target.display().to_string())
