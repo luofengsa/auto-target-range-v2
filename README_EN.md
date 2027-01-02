@@ -279,7 +279,7 @@ spiritscout/
 
 | Profile | Target Use | Key Settings |
 | :--- | :--- | :--- |
-| `release` | Official portable releases | `opt-level = 2` · `lto = "off"` · `codegen-units = 16` · `strip = "symbols"` · `build-override` `opt-level = 0` |
+| `release` | Official portable releases | `opt-level = 2` · `lto = "off"` · `codegen-units = 16` · `debug = false` · `strip = "symbols"` · `build-override` `opt-level = 0` |
 | `release-fast` | Fast local `-Fast` test builds | `opt-level = 1` · `incremental = true` · `codegen-units = 32` |
 | `test` / `dev` | Daily development & test runs | `test` `debug = 0`; `dev` `debug = "line-tables-only"` for faster Windows PDB writes |
 
@@ -304,8 +304,8 @@ spiritscout/
 
 | Workflow | Triggers | Responsibilities |
 | :--- | :--- | :--- |
-| [`ci.yml`](.github/workflows/ci.yml) | PRs, pushes to `main`, manual | Pre-cache `fmt` check → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast` (**~1.5–3 min**) |
-| [`windows-release.yml`](.github/workflows/windows-release.yml) | `v*` tag push, manual on `main` | Parallel `gate` + `build` → desktop-only binary + zero-copy direct ZIP + archive & `SHA256SUMS.txt` verification → auto-extracted `CHANGELOG.md` GitHub Release |
+| [`ci.yml`](.github/workflows/ci.yml) | PRs, pushes to `main`, manual | Pre-installed Rust toolchain + pre-cache Defender exclusions → fast `fmt` check → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast` (**~1.5 min** on PRs); `main` pushes also warm the `v3-rust-release` dependency cache in parallel (skipped on exact hit) |
+| [`windows-release.yml`](.github/workflows/windows-release.yml) | `v*` tag push, manual on `main` | Parallel `gate` (`fmt` / `clippy` / tests / headless `probe`) + `build` sharing byte-identical `CARGO_*` env vars to hit `main`'s warm caches, with `save-if` skipping dead tag cache uploads → desktop-only binary + zero-copy direct ZIP + archive & `SHA256SUMS.txt` verification → auto-extracted `CHANGELOG.md` GitHub Release (**~2 min** warm) |
 
 ---
 

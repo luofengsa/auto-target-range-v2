@@ -19,6 +19,8 @@ concurrency:
 permissions:
   contents: read
 
+# 与 windows-release.yml 保持 100% 字节级一致的 CARGO_* 环境变量，
+# 确保 Swatinem/rust-cache@v2 计算出完全相同的 env_hash 实现跨工作流缓存命中。
 env:
   CARGO_TERM_COLOR: always
   CARGO_TERM_PROGRESS_WHEN: "never"
@@ -37,23 +39,70 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
+
+      - name: 校验预装 Rust 工具链并禁用 Defender 实时扫描
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome, $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          } catch {}
+          rustc --version
+          cargo --version
+          if (-not (rustup component list --installed | Select-String '^clippy')) { rustup component add clippy }
+          if (-not (rustup component list --installed | Select-String '^rustfmt')) { rustup component add rustfmt }
+
       - name: 格式检查（缓存前快速失败）
         run: cargo fmt --all --check
+
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
           shared-key: windows-rust
+          cache-bin: false
           cache-on-failure: true
+
       - name: 静态检查（clippy -D warnings）
-        shell: pwsh
-        run: |
-          try {
-            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
-            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome -ErrorAction SilentlyContinue
-          } catch {}
-          cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
       - name: 单元测试
         run: cargo test --workspace --locked --no-fail-fast
+
+  # 仅在 main 推送或手动触发时并行预热 Release 依赖缓存（不拖慢 PR）：
+  # GitHub Actions 允许 tag 触发的 windows-release.yml 读取 refs/heads/main 作用域缓存，
+  # 从而消除每次打 tag 发版都从零冷编 350+ 第三方依赖的 8 分钟瓶颈。
+  release-cache:
+    name: 预热 Release 依赖缓存（仅 main）
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: 校验预装 Rust 工具链并禁用 Defender 实时扫描
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome, $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          } catch {}
+          rustc --version
+
+      - id: cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+          prefix-key: v3-rust-release
+          shared-key: windows-rust-release
+          cache-bin: false
+          cache-on-failure: false
+
+      - name: 仅在精确缓存未命中时预热 Release 第三方依赖
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo build --release --locked -p spiritscout-desktop --bin spiritscout-desktop

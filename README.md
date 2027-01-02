@@ -279,7 +279,7 @@ spiritscout/
 
 | Profile | 适用场景 | 关键参数 |
 | :--- | :--- | :--- |
-| `release` | 正式发版便携包 | `opt-level = 2` · `lto = "off"` · `codegen-units = 16` · `strip = "symbols"` · `build-override` `opt-level = 0` |
+| `release` | 正式发版便携包 | `opt-level = 2` · `lto = "off"` · `codegen-units = 16` · `debug = false` · `strip = "symbols"` · `build-override` `opt-level = 0` |
 | `release-fast` | 本地 `-Fast` 快速测试打包 | `opt-level = 1` · `incremental = true` · `codegen-units = 32` |
 | `test` / `dev` | 日常开发与单测回归 | `test` `debug = 0`；`dev` `debug = "line-tables-only"`，显著缩短 Windows PDB 写入耗时 |
 
@@ -304,8 +304,8 @@ spiritscout/
 
 | 工作流 | 触发条件 | 流水线职责 |
 | :--- | :--- | :--- |
-| [`ci.yml`](.github/workflows/ci.yml) | PR、`main` 推送、手动触发 | 缓存前快速 `fmt` 校验 → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast`（典型耗时 **~1.5–3 分钟**） |
-| [`windows-release.yml`](.github/workflows/windows-release.yml) | `v*` 标签推送、在 `main` 上手动触发 | `gate` 门禁与 `build` 并行执行 → 仅构建主桌面端二进制 + 零拷贝直写 ZIP + 产物完整度与 `SHA256SUMS.txt` 校验 → 自动提取 `CHANGELOG.md` 发布 GitHub Release |
+| [`ci.yml`](.github/workflows/ci.yml) | PR、`main` 推送、手动触发 | 复用预装 Rust 工具链 + 前置 Defender 排除 → 缓存前快速 `fmt` → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast`（PR **~1.5 分钟**）；`main` 推送时额外并行预热 `v3-rust-release` 第三方依赖缓存（精确命中直接跳过） |
+| [`windows-release.yml`](.github/workflows/windows-release.yml) | `v*` 标签推送、在 `main` 上手动触发 | `gate`（`fmt` / `clippy` / 单测 / 无头 `probe` 冒烟）与 `build` 并行执行，与 `ci.yml` 保持字节级一致的 `CARGO_*` 环境变量直读 `main` 预热缓存，tag 触发跳过无效缓存回写 → 零拷贝直写 ZIP 与 `SHA256SUMS.txt` 校验 → 自动提取 `CHANGELOG.md` 发布 GitHub Release（预热命中后全程 **~2 分钟**） |
 
 ---
 
