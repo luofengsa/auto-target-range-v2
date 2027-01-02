@@ -527,11 +527,12 @@ pub async fn get_traffic_capabilities() -> Response {
 }
 
 pub async fn get_dashboard(State(state): State<AppState>) -> Response {
-    let session_count = state
-        .workspace
-        .as_ref()
-        .map(|w| w.list_sessions().len())
-        .unwrap_or(0);
+    let session_count = match state.workspace.clone() {
+        Some(w) => crate::db::run_blocking(move || Ok(w.list_sessions().len()))
+            .await
+            .unwrap_or(0),
+        None => 0,
+    };
     let project_count = match state.db.as_ref() {
         Some(d) => d.list_projects_async().await.map(|v| v.len()).unwrap_or(0),
         None => 0,

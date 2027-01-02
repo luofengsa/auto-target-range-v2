@@ -26,7 +26,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 const CHAT_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// 进程级共享 HTTP 客户端，复用连接池与 TLS 会话并统一禁用自动重定向。
-fn shared_client() -> Result<&'static Client, String> {
+pub(crate) fn shared_client() -> Result<&'static Client, String> {
     static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
@@ -41,7 +41,7 @@ fn shared_client() -> Result<&'static Client, String> {
 }
 
 /// 校验出站 HTTP(S) 基础地址，仅允许 `http://` 与 `https://` 且拒绝空白与控制字符。
-fn validate_http_url(raw: &str) -> Result<String, String> {
+pub(crate) fn validate_http_url(raw: &str) -> Result<String, String> {
     if raw.chars().any(char::is_control) {
         return Err("base_url 包含非法控制字符".to_owned());
     }

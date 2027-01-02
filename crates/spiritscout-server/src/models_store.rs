@@ -9,7 +9,6 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use reqwest::Client;
 use serde::Deserialize;
 use serde_json::Value;
 use std::time::Duration;
@@ -270,17 +269,22 @@ pub async fn fetch_provider_models(
         .to_lowercase();
     let is_anthropic =
         provider_type.contains("anthropic") || base_url.to_lowercase().contains("anthropic.com");
-    let url = format!("{base_url}/models");
-    let client = match Client::builder().timeout(Duration::from_secs(15)).build() {
-        Ok(c) => c,
+    let base_url = match crate::gateway::validate_http_url(base_url) {
+        Ok(u) => u,
         Err(err) => {
-            return Json(
-                serde_json::json!({ "ok": false, "error": err.to_string(), "models": [] }),
-            )
-            .into_response();
+            return Json(serde_json::json!({ "ok": false, "error": err, "models": [] }))
+                .into_response();
         }
     };
-    let mut req = client.get(&url);
+    let url = format!("{base_url}/models");
+    let client = match crate::gateway::shared_client() {
+        Ok(c) => c,
+        Err(err) => {
+            return Json(serde_json::json!({ "ok": false, "error": err, "models": [] }))
+                .into_response();
+        }
+    };
+    let mut req = client.get(&url).timeout(Duration::from_secs(15));
     if !api_key.is_empty() {
         if is_anthropic {
             req = req
@@ -561,19 +565,31 @@ pub async fn provider_quota(
         }))
         .into_response();
     };
-    let client = match Client::builder().timeout(Duration::from_secs(12)).build() {
+    let url = match crate::gateway::validate_http_url(&url) {
+        Ok(u) => u,
+        Err(err) => {
+            return Json(serde_json::json!({
+                "provider": name,
+                "status": "error",
+                "message": err,
+            }))
+            .into_response();
+        }
+    };
+    let client = match crate::gateway::shared_client() {
         Ok(c) => c,
         Err(err) => {
             return Json(serde_json::json!({
                 "provider": name,
                 "status": "error",
-                "message": err.to_string(),
+                "message": err,
             }))
             .into_response();
         }
     };
     match client
         .get(&url)
+        .timeout(Duration::from_secs(12))
         .header("authorization", format!("Bearer {api_key}"))
         .send()
         .await
@@ -698,18 +714,29 @@ pub async fn oauth_start(
         .get("oauth_client_id")
         .and_then(Value::as_str)
         .unwrap_or("spiritscout");
-    let client = match Client::builder().timeout(Duration::from_secs(15)).build() {
+    let device_url = match crate::gateway::validate_http_url(&device_url) {
+        Ok(u) => u,
+        Err(err) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "ok": false, "detail": err })),
+            )
+                .into_response();
+        }
+    };
+    let client = match crate::gateway::shared_client() {
         Ok(c) => c,
         Err(err) => {
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "ok": false, "detail": err.to_string() })),
+                Json(serde_json::json!({ "ok": false, "detail": err })),
             )
                 .into_response();
         }
     };
     match client
         .post(&device_url)
+        .timeout(Duration::from_secs(15))
         .form(&[("client_id", client_id)])
         .send()
         .await
@@ -844,18 +871,29 @@ pub async fn oauth_poll(
         .get("oauth_client_id")
         .and_then(Value::as_str)
         .unwrap_or("spiritscout");
-    let client = match Client::builder().timeout(Duration::from_secs(15)).build() {
+    let token_url = match crate::gateway::validate_http_url(&token_url) {
+        Ok(u) => u,
+        Err(err) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "ok": false, "detail": err })),
+            )
+                .into_response();
+        }
+    };
+    let client = match crate::gateway::shared_client() {
         Ok(c) => c,
         Err(err) => {
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "ok": false, "detail": err.to_string() })),
+                Json(serde_json::json!({ "ok": false, "detail": err })),
             )
                 .into_response();
         }
     };
     match client
         .post(&token_url)
+        .timeout(Duration::from_secs(15))
         .form(&[
             ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
             ("device_code", device_code),
