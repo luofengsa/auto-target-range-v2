@@ -26,6 +26,7 @@ pub use experience::*;
 #[derive(Debug, Clone)]
 pub struct WorkspaceReader {
     root: Arc<PathBuf>,
+    knowledge_db: Arc<std::sync::Mutex<Option<crate::db::SqliteHandle>>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -105,7 +106,32 @@ impl WorkspaceReader {
     pub fn new(root: impl AsRef<Path>) -> Self {
         Self {
             root: Arc::new(root.as_ref().to_path_buf()),
+            knowledge_db: Arc::new(std::sync::Mutex::new(None)),
         }
+    }
+
+    /// 懒加载并复用工作区 `knowledge.db` 的持久化 `SqliteHandle`；
+    /// 文件被外部删除且 `create_if_missing == false` 时自动清空缓存并返回 `Ok(None)`。
+    pub(super) fn knowledge_handle(
+        &self,
+        create_if_missing: bool,
+    ) -> Result<Option<crate::db::SqliteHandle>, String> {
+        let db_path = self.root.join("knowledge.db");
+        let exists = db_path.is_file();
+        let mut guard = self.knowledge_db.lock().unwrap_or_else(|e| e.into_inner());
+        if !exists && !create_if_missing {
+            *guard = None;
+            return Ok(None);
+        }
+        if let Some(handle) = guard.as_ref() {
+            return Ok(Some(handle.clone()));
+        }
+        if create_if_missing && !exists {
+            let _ = std::fs::create_dir_all(self.root.as_path());
+        }
+        let handle = crate::db::SqliteHandle::open(&db_path).map_err(|e| e.to_string())?;
+        *guard = Some(handle.clone());
+        Ok(Some(handle))
     }
 
     pub fn root(&self) -> &Path {
@@ -647,6 +673,30 @@ mod tests {
             reader.search_experience("traversal", 5)[0]["insight_id"],
             "e1"
         );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn knowledge_handle_reuses_connection_and_evicts_on_delete() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-queries-knowledge-handle");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let reader = WorkspaceReader::new(&dir);
+        assert!(reader.knowledge_handle(false).unwrap().is_none());
+
+        let first = reader.knowledge_handle(true).unwrap().unwrap();
+        let second = reader.knowledge_handle(false).unwrap().unwrap();
+        assert!(first.ptr_eq(&second));
+
+        // 释放缓存句柄并删除文件后，非创建模式应返回 None（Windows 下打开的 SQLite 句柄会阻止直接删文件）
+        drop(first);
+        drop(second);
+        *reader.knowledge_db.lock().unwrap() = None;
+        std::fs::remove_file(dir.join("knowledge.db")).unwrap();
+        assert!(reader.knowledge_handle(false).unwrap().is_none());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

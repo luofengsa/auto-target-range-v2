@@ -20,7 +20,7 @@ use axum::{
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, Mac};
-use rusqlite::{Connection, params};
+use rusqlite::params;
 use scrypt::{Params as ScryptParams, scrypt};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -138,7 +138,7 @@ pub enum AuthError {
 
 #[derive(Debug, Clone)]
 pub struct AdminStore {
-    db_path: Arc<PathBuf>,
+    handle: crate::db::SqliteHandle,
     key_path: Arc<PathBuf>,
 }
 
@@ -150,16 +150,9 @@ pub struct LoginPayload {
 
 impl AdminStore {
     pub fn open(db_path: impl AsRef<Path>, key_path: impl AsRef<Path>) -> Result<Self, AuthError> {
-        let db_path = db_path.as_ref().to_path_buf();
         let key_path = key_path.as_ref().to_path_buf();
-        if let Some(parent) = db_path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let conn = Connection::open(&db_path)?;
-        crate::db::configure_sqlite(&conn);
-        conn.execute_batch(
+        let handle = crate::db::SqliteHandle::open(db_path)?;
+        handle.lock().execute_batch(
             "CREATE TABLE IF NOT EXISTS admins (
                 username TEXT PRIMARY KEY,
                 password_hash TEXT NOT NULL,
@@ -168,14 +161,13 @@ impl AdminStore {
             );",
         )?;
         Ok(Self {
-            db_path: Arc::new(db_path),
+            handle,
             key_path: Arc::new(key_path),
         })
     }
 
     pub fn has_admins(&self) -> Result<bool, AuthError> {
-        let conn = Connection::open(self.db_path.as_path())?;
-        crate::db::configure_sqlite(&conn);
+        let conn = self.handle.lock();
         match conn.query_row("SELECT 1 FROM admins LIMIT 1", [], |_| Ok(true)) {
             Ok(v) => Ok(v),
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(false),
@@ -192,8 +184,7 @@ impl AdminStore {
     }
 
     fn hash_for(&self, username: &str) -> Option<String> {
-        let conn = Connection::open(self.db_path.as_path()).ok()?;
-        crate::db::configure_sqlite(&conn);
+        let conn = self.handle.lock();
         conn.query_row(
             "SELECT password_hash FROM admins WHERE username=?1",
             params![username],
@@ -466,7 +457,7 @@ mod tests {
         std::fs::write(&key_file, hex::encode([7u8; 32])).unwrap();
 
         let store = AdminStore::open(&db, &key_file).unwrap();
-        let conn = Connection::open(&db).unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
         conn.execute(
             "INSERT INTO admins(username, password_hash, created_at, updated_at) VALUES(?1,?2,0,0)",
             params!["spiritscout", hash],
@@ -594,7 +585,7 @@ mod tests {
         );
 
         let hash = hash_password("test-secret", b"0123456789abcdef");
-        let conn = Connection::open(&db).unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
         conn.execute(
             "INSERT INTO admins(username, password_hash, created_at, updated_at) VALUES(?1,?2,0,0)",
             params!["admin", hash],
