@@ -25,8 +25,16 @@ impl AppView {
         let create_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(div().w(px(220.)).child(Input::new(&self.project_name)))
-                .child(div().flex_1().child(Input::new(&self.project_desc)))
+                .child(
+                    div()
+                        .w(px(220.))
+                        .child(Input::new(&self.projects.read(cx).name)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .child(Input::new(&self.projects.read(cx).desc)),
+                )
                 .child(
                     Button::new("create-project")
                         .primary()

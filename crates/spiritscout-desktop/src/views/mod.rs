@@ -271,7 +271,7 @@ impl Render for AppView {
             }))
             .child(div().flex_1().min_h_0().overflow_hidden().child(content))
             .child(self.render_title_bar(cx))
-            .when(is_ready && self.show_new_task, |el| {
+            .when(is_ready && self.new_task.read(cx).open, |el| {
                 el.child(self.render_new_task_modal(cx))
             })
             .when(

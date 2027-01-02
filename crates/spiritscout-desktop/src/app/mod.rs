@@ -212,6 +212,28 @@ pub struct WorkspaceState {
     pub side_mission_input: Entity<InputState>,
 }
 
+/// 新建任务弹窗独立状态实体。
+pub struct NewTaskState {
+    pub open: bool,
+    pub mode: String,
+    pub title: Entity<InputState>,
+    pub target: Entity<InputState>,
+    pub mission: Entity<InputState>,
+    pub project_id: Entity<InputState>,
+    pub model: Entity<InputState>,
+    pub excluded: Entity<InputState>,
+    pub no_llm: bool,
+    pub generate_wp: bool,
+    pub error: Option<SharedString>,
+    pub creating: bool,
+}
+
+/// 项目快捷创建表单独立状态实体。
+pub struct ProjectsState {
+    pub name: Entity<InputState>,
+    pub desc: Entity<InputState>,
+}
+
 /// 经验列表加载/检索共用单调序号，防止慢响应覆盖新结果。
 pub(super) static EXPERIENCE_SEQ: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
@@ -243,23 +265,10 @@ pub struct AppView {
     /// 仪表盘 / 设置的键值数据。
     pub metrics: Vec<(String, String)>,
 
-    // 新建任务弹窗
-    pub show_new_task: bool,
-    pub new_task_mode: String,
-    pub new_task_title: Entity<InputState>,
-    pub new_task_target: Entity<InputState>,
-    pub new_task_mission: Entity<InputState>,
-    pub new_task_project_id: Entity<InputState>,
-    pub new_task_model: Entity<InputState>,
-    pub new_task_excluded: Entity<InputState>,
-    pub new_task_no_llm: bool,
-    pub new_task_generate_wp: bool,
-    pub new_task_error: Option<SharedString>,
-    pub creating_task: bool,
-
-    // 专用业务页输入与状态
-    pub project_name: Entity<InputState>,
-    pub project_desc: Entity<InputState>,
+    /// 新建任务弹窗独立状态实体。
+    pub new_task: Entity<NewTaskState>,
+    /// 项目快捷创建表单独立状态实体。
+    pub projects: Entity<ProjectsState>,
     /// 模型、供应商、命名链与智能体指派独立状态实体。
     pub models: Entity<ModelsState>,
     /// MCP 与 Skill 管理页面独立状态实体。
@@ -649,6 +658,24 @@ impl AppView {
             side_actor_input: workspace.side_actor_input,
             side_mission_input: workspace.side_mission_input,
         });
+        let new_task_state = cx.new(|_| NewTaskState {
+            open: false,
+            mode: "src".to_owned(),
+            title: new_task.title,
+            target: new_task.target,
+            mission: new_task.mission,
+            project_id: new_task.project_id,
+            model: new_task.model,
+            excluded: new_task.excluded,
+            no_llm: false,
+            generate_wp: false,
+            error: None,
+            creating: false,
+        });
+        let projects = cx.new(|_| ProjectsState {
+            name: resources.project_name,
+            desc: resources.project_desc,
+        });
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -660,20 +687,8 @@ impl AppView {
             sessions: Vec::new(),
             pages: HashMap::new(),
             metrics: Vec::new(),
-            show_new_task: false,
-            new_task_mode: "src".to_owned(),
-            new_task_title: new_task.title,
-            new_task_target: new_task.target,
-            new_task_mission: new_task.mission,
-            new_task_project_id: new_task.project_id,
-            new_task_model: new_task.model,
-            new_task_excluded: new_task.excluded,
-            new_task_no_llm: false,
-            new_task_generate_wp: false,
-            new_task_error: None,
-            creating_task: false,
-            project_name: resources.project_name,
-            project_desc: resources.project_desc,
+            new_task: new_task_state,
+            projects,
             models,
             mcp_skills,
             network,
@@ -952,8 +967,15 @@ impl AppView {
             }
             had_skill || had_mcp
         });
-        if closed_exp || closed_ms || std::mem::take(&mut self.show_new_task) {
-            self.new_task_error = None;
+        let closed_new_task = self.new_task.update(cx, |nt, cx| {
+            let had = std::mem::take(&mut nt.open);
+            if had {
+                nt.error = None;
+                cx.notify();
+            }
+            had
+        });
+        if closed_exp || closed_ms || closed_new_task {
             cx.notify();
         }
     }

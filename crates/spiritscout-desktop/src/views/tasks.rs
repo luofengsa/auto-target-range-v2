@@ -28,6 +28,34 @@ use super::common::{card, empty_hint, tag};
 impl AppView {
     pub(crate) fn render_new_task_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme();
+        let (
+            mode,
+            title_input,
+            target_input,
+            mission_input,
+            project_id_input,
+            model_input,
+            excluded_input,
+            no_llm,
+            generate_wp,
+            error,
+            creating,
+        ) = {
+            let nt = self.new_task.read(cx);
+            (
+                nt.mode.clone(),
+                nt.title.clone(),
+                nt.target.clone(),
+                nt.mission.clone(),
+                nt.project_id.clone(),
+                nt.model.clone(),
+                nt.excluded.clone(),
+                nt.no_llm,
+                nt.generate_wp,
+                nt.error.clone(),
+                nt.creating,
+            )
+        };
         let modes = [
             ("src", "SRC 漏洞挖掘"),
             ("ctf", "CTF 解题"),
@@ -35,7 +63,7 @@ impl AppView {
         ];
         let mut mode_row = h_flex().w_full().gap(px(8.));
         for (value, label) in modes {
-            let active = self.new_task_mode == value;
+            let active = mode == value;
             let button = if active {
                 Button::new(SharedString::from(format!("mode-{value}")))
                     .primary()
@@ -119,19 +147,19 @@ impl AppView {
                                 v_flex()
                                     .gap(px(6.))
                                     .child(field_label("任务标题（可选）", cx))
-                                    .child(Input::new(&self.new_task_title)),
+                                    .child(Input::new(&title_input)),
                             )
                             .child(
                                 v_flex()
                                     .gap(px(6.))
                                     .child(field_label("目标地址", cx))
-                                    .child(Input::new(&self.new_task_target)),
+                                    .child(Input::new(&target_input)),
                             )
                             .child(
                                 v_flex()
                                     .gap(px(6.))
                                     .child(field_label("任务目标与规则说明", cx))
-                                    .child(Input::new(&self.new_task_mission)),
+                                    .child(Input::new(&mission_input)),
                             )
                             .child(
                                 h_flex()
@@ -142,7 +170,7 @@ impl AppView {
                                             .min_w_0()
                                             .gap(px(6.))
                                             .child(field_label("归属项目 ID（可选）", cx))
-                                            .child(Input::new(&self.new_task_project_id)),
+                                            .child(Input::new(&project_id_input)),
                                     )
                                     .child(
                                         v_flex()
@@ -150,14 +178,14 @@ impl AppView {
                                             .min_w_0()
                                             .gap(px(6.))
                                             .child(field_label("首选模型 Key（可选）", cx))
-                                            .child(Input::new(&self.new_task_model)),
+                                            .child(Input::new(&model_input)),
                                     ),
                             )
                             .child(
                                 v_flex()
                                     .gap(px(6.))
                                     .child(field_label("排除资产（逗号分隔，可选）", cx))
-                                    .child(Input::new(&self.new_task_excluded)),
+                                    .child(Input::new(&excluded_input)),
                             ),
                     )
                     .child(
@@ -182,7 +210,7 @@ impl AppView {
                                     .flex_shrink_0()
                                     .gap(px(8.))
                                     .child(
-                                        if self.new_task_no_llm {
+                                        if no_llm {
                                             Button::new("toggle-new-task-nollm")
                                                 .primary()
                                                 .label("无模型：开")
@@ -196,7 +224,7 @@ impl AppView {
                                         ),
                                     )
                                     .child(
-                                        if self.new_task_generate_wp {
+                                        if generate_wp {
                                             Button::new("toggle-new-task-wp")
                                                 .primary()
                                                 .label("自动生成 WP：开")
@@ -212,7 +240,7 @@ impl AppView {
                                     ),
                             ),
                     )
-                    .when_some(self.new_task_error.clone(), |el, err| {
+                    .when_some(error, |el, err| {
                         el.child(
                             div()
                                 .text_size(px(theme::FONT_SIZE_SUB))
@@ -235,7 +263,7 @@ impl AppView {
                             .child(
                                 Button::new("submit-new-task")
                                     .primary()
-                                    .label(if self.creating_task {
+                                    .label(if creating {
                                         "创建中…"
                                     } else {
                                         "创建任务"

@@ -19,8 +19,13 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let name = self.project_name.read(cx).value().trim().to_owned();
-        let desc = self.project_desc.read(cx).value().trim().to_owned();
+        let (name, desc) = {
+            let p = self.projects.read(cx);
+            (
+                p.name.read(cx).value().trim().to_owned(),
+                p.desc.read(cx).value().trim().to_owned(),
+            )
+        };
         if name.is_empty() {
             self.set_toast("请先输入项目名称", cx);
             cx.notify();
@@ -33,10 +38,12 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.project_name
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.project_desc
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let (pn, pd) = {
+                            let p = view.projects.read(cx);
+                            (p.name.clone(), p.desc.clone())
+                        };
+                        pn.update(cx, |s, cx| s.set_value("", window, cx));
+                        pd.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Projects, cx);
                         view.set_toast("项目已创建", cx);
                     }
