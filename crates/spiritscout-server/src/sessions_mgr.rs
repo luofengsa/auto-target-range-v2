@@ -107,7 +107,8 @@ fn append_audit(dir: &Path, event_type: &str, actor: &str, payload: Value) {
         .append(true)
         .open(path)
     {
-        let _ = writeln!(file, "{record}");
+        let line = format!("{record}\n");
+        let _ = file.write_all(line.as_bytes());
     }
 }
 
