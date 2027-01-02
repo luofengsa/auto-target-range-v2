@@ -5,6 +5,7 @@
 
 mod assets;
 mod common;
+mod experience;
 mod mcp_skills;
 mod models;
 mod network;
