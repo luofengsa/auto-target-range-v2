@@ -10,8 +10,10 @@
 | `in_process_resources_avg_ms` | `GET /api/system/resources` 20 次直调平均耗时（毫秒） | `1.98 ms` | `benchmark_baseline` |
 | `fts5_search_avg_ms` / `fts5_hit_rate` | 捆绑 `resources/knowledge.db`（副本）的 FTS5 + 中文回退检索耗时与命中率 | `47.3 ms` / `6/6 (1.0)` | `benchmark_baseline` |
 | `probe_startup_ms` | 桌面端 `probe` 零端口进程内启动端到端耗时（毫秒） | `~350 ms` | `run-baseline.ps1` |
-| `src_approval_gate_verified` | SRC 审批门禁拦截与放行单测通过 | `true` | `spiritscout-server` 单测 |
-| `ctf_preauth_verified` | CTF / 智能体竞赛预授权直通单测通过 | `true` | `spiritscout-server` 单测 |
+| `mock_multi_turn_dag_ok` / `mock_multi_turn_tokens` | 纯离线 Mock LLM 多轮工具调用 DAG 编排与 Token 精确累加 | `true` / `95` | `benchmark_baseline` |
+| `src_approval_gate_hit_rate` | SRC 高风险工具确定性审批拦截命中率 | `1.0` | `benchmark_baseline` |
+| `cancel_latency_ms` | 阻塞中 LLM 收到取消信号后的实际中断耗时（毫秒） | `~70 ms` | `benchmark_baseline` |
+| `report_export_ok` | 会话 Markdown 交付报告动态合成与导出校验 | `true` | `benchmark_baseline` |
 
 ## 一键运行（Windows PowerShell）
 

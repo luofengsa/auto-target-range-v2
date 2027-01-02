@@ -286,9 +286,11 @@ impl WorkspaceReader {
         let tasks_val = std::fs::read_to_string(dir.join("tasks.json"))
             .ok()
             .and_then(|t| serde_json::from_str::<Value>(&t).ok());
-        let nodes = tasks_val
-            .as_ref()
-            .and_then(|v| v.get("nodes").and_then(Value::as_array).or_else(|| v.as_array()));
+        let nodes = tasks_val.as_ref().and_then(|v| {
+            v.get("nodes")
+                .and_then(Value::as_array)
+                .or_else(|| v.as_array())
+        });
         if let Some(arr) = nodes
             && !arr.is_empty()
         {
@@ -302,7 +304,9 @@ impl WorkspaceReader {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .trim();
-                md.push_str(&format!("### [{nstatus}] `{nid}` · {ntitle}（{agent}）\n\n"));
+                md.push_str(&format!(
+                    "### [{nstatus}] `{nid}` · {ntitle}（{agent}）\n\n"
+                ));
                 if !output.is_empty() {
                     md.push_str(output);
                     md.push_str("\n\n");
@@ -331,7 +335,9 @@ impl WorkspaceReader {
         if audit_count == 0 {
             md.push_str("_暂无审计事件。_\n");
         } else {
-            md.push_str(&format!("\n> 共记录 {audit_count} 条审计事件（上方最多展示最近 30 条）。\n"));
+            md.push_str(&format!(
+                "\n> 共记录 {audit_count} 条审计事件（上方最多展示最近 30 条）。\n"
+            ));
         }
         Some(md)
     }

@@ -1020,10 +1020,16 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(80)).await;
             let _ = tx.send(true);
         });
-        let reports =
-            run_dag_with_context(&dir, &mut dag, &format!("http://{addr}/v1"), "sk-x", "m", &ctx)
-                .await
-                .unwrap();
+        let reports = run_dag_with_context(
+            &dir,
+            &mut dag,
+            &format!("http://{addr}/v1"),
+            "sk-x",
+            "m",
+            &ctx,
+        )
+        .await
+        .unwrap();
         let _ = cancel_task.await;
         assert!(reports.is_empty());
         assert_eq!(dag.nodes[0].status, NodeStatus::Pending);

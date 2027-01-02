@@ -502,7 +502,9 @@ impl Client {
             "/api/sessions/{}/report.md",
             encode_path_segment(session_id)
         );
-        let response = self.transport.request("GET", &path, None, "text/markdown")?;
+        let response = self
+            .transport
+            .request("GET", &path, None, "text/markdown")?;
         read_bytes(response)
     }
 

@@ -105,10 +105,19 @@ fn offline_baseline_metrics() {
         rt.block_on(run_mock_agent_benchmark());
 
     assert!(multi_turn_ok, "Mock 多轮工具调用 DAG 应顺利完成");
-    assert_eq!(multi_turn_tokens, 95, "多轮 Token 累加应与 Mock 响应精确一致");
+    assert_eq!(
+        multi_turn_tokens, 95,
+        "多轮 Token 累加应与 Mock 响应精确一致"
+    );
     assert!((src_gate_hit_rate - 1.0).abs() < f64::EPSILON);
-    assert!(cancel_ms < 2_000, "取消延迟应远小于阻塞超时，实际 {cancel_ms}ms");
-    assert!(report_export_ok, "会话 Markdown 报告导出应包含目标与节点结论");
+    assert!(
+        cancel_ms < 2_000,
+        "取消延迟应远小于阻塞超时，实际 {cancel_ms}ms"
+    );
+    assert!(
+        report_export_ok,
+        "会话 Markdown 报告导出应包含目标与节点结论"
+    );
 
     let metrics = serde_json::json!({
         "in_process_health_p50_us": health_p50,
