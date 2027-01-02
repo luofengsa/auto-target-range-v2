@@ -1,8 +1,10 @@
-name: ci
+name: CI 与 Windows 发布
 
 on:
   push:
     branches: [main]
+    tags:
+      - "v*"
     paths-ignore:
       - "**.md"
       - "docs/**"
@@ -11,16 +13,25 @@ on:
       - "**.md"
       - "docs/**"
   workflow_dispatch:
+    inputs:
+      release:
+        description: 手动执行 Windows 正式发布（仅限 main 分支）
+        type: boolean
+        required: false
+        default: false
+      prerelease:
+        description: 标记为预发布版（Prerelease，仅在勾选发布时生效）
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && !(github.event_name == 'workflow_dispatch' && inputs.release) }}
 
 permissions:
   contents: read
 
-# 与 windows-release.yml 保持 100% 字节级一致的 CARGO_* 环境变量，
-# 确保 Swatinem/rust-cache@v2 计算出完全相同的 env_hash 实现跨工作流缓存命中。
 env:
   CARGO_TERM_COLOR: always
   CARGO_TERM_PROGRESS_WHEN: "never"
@@ -31,8 +42,11 @@ env:
   CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
-  rust:
-    name: Windows 检查与测试 / Rust 工作区
+  # PR / main 推送 / 默认手动触发：统一执行格式、clippy、全量单测与无头零端口冒烟。
+  # 打 v* tag 或手动勾选发布时跳过，避免对同一提交重复跑三遍门禁。
+  check:
+    name: Windows 检查与测试
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') && !(github.event_name == 'workflow_dispatch' && inputs.release) }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -70,12 +84,15 @@ jobs:
       - name: 单元测试
         run: cargo test --workspace --locked --no-fail-fast
 
-  # 仅在 main 推送或手动触发时并行预热 Release 依赖缓存（不拖慢 PR）：
-  # GitHub Actions 允许 tag 触发的 windows-release.yml 读取 refs/heads/main 作用域缓存，
-  # 从而消除每次打 tag 发版都从零冷编 350+ 第三方依赖的 8 分钟瓶颈。
+      - name: 无头进程内零端口冒烟（probe）
+        run: cargo run -p spiritscout-desktop --bin probe --locked
+
+  # 仅在 main 推送或默认手动触发时并行预热 Release 第三方依赖缓存（不拖慢 PR）：
+  # GitHub Actions 允许 v* tag 发布的 release 任务直接读取 refs/heads/main 作用域缓存，
+  # 彻底消除每次发版冷编 350+ 第三方依赖的瓶颈；依赖未变时精确命中直接跳过。
   release-cache:
     name: 预热 Release 依赖缓存（仅 main）
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.release)) }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -106,3 +123,126 @@ jobs:
       - name: 仅在精确缓存未命中时预热 Release 第三方依赖
         if: steps.cache.outputs.cache-hit != 'true'
         run: cargo build --release --locked -p spiritscout-desktop --bin spiritscout-desktop
+
+  # v* tag 推送或在 main 上勾选 release 手动触发：
+  # 单 Job 直接复用 main 预热缓存完成构建、ZIP 完整度与 SHA256 校验，并一步发布 GitHub Release，
+  # 无需重复跑门禁，也无需二次启停 Linux Runner 与中转 artifact。
+  release:
+    name: 构建并发布 Windows 单体便携包
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: 校验发布来源、tag 与版本
+        id: ver
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $content = Get-Content -Raw -LiteralPath 'Cargo.toml'
+          $match = [regex]::Match($content, '(?m)^version\s*=\s*"([^"]+)"')
+          if (-not $match.Success) { throw '无法读取 Cargo.toml 的版本号' }
+          $version = $match.Groups[1].Value
+
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+          } elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_REF -eq 'refs/heads/main') {
+            $tag = "v$version"
+          } else {
+            throw 'Windows 发布只能由 v* tag 推送触发，或在 main 上手动勾选发布触发。'
+          }
+          if ($tag -ne "v$version") {
+            throw "tag $tag 与源码版本 v$version 不一致，先升版本号或改用正确的 tag。"
+          }
+
+          $isPre = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and '${{ inputs.prerelease }}' -eq 'true') { 'true' } else { 'false' }
+          Write-Host "发布 $tag（prerelease=$isPre）"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "prerelease=$isPre" >> $env:GITHUB_OUTPUT
+
+      - name: 校验预装 Rust 工具链并禁用 Defender 实时扫描
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome, $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          } catch {}
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+          prefix-key: v3-rust-release
+          shared-key: windows-rust-release
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: false
+
+      - name: 构建 Windows 纯 Rust 便携包
+        shell: pwsh
+        run: ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust
+
+      - name: 校验产物完整性、生成 SHA256 并提取发布说明
+        id: pkg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.ver.outputs.version }}'
+          $tag = '${{ steps.ver.outputs.tag }}'
+          $zip = Get-ChildItem dist/windows/desktop-rust -Filter "SpiritScout-$version-windows-x64-rust.zip" | Select-Object -First 1
+          if (-not $zip) { throw '没有生成 Windows Rust 桌面 ZIP' }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          $entries = @{}
+          foreach ($e in $archive.Entries) {
+            $entries[($e.FullName -replace '\\','/')] = $e.Length
+          }
+          $archive.Dispose()
+
+          if (-not $entries.ContainsKey('SpiritScout.exe') -or $entries['SpiritScout.exe'] -lt 5MB) {
+            throw '便携包缺少有效的 SpiritScout.exe'
+          }
+          if (-not $entries.ContainsKey('resources/knowledge.db') -or $entries['resources/knowledge.db'] -lt 100KB) {
+            throw '便携包缺少有效的 resources/knowledge.db'
+          }
+
+          $hash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sums = 'dist/windows/desktop-rust/SHA256SUMS.txt'
+          "$hash  $($zip.Name)" | Set-Content -LiteralPath $sums -Encoding ascii
+          Write-Host "发布文件：$($zip.Name)（$([math]::Round($zip.Length / 1MB, 2)) MB）"
+          Write-Host "SHA256：$hash"
+
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-$version.md"
+          $changelog = Get-Content -Raw -LiteralPath 'CHANGELOG.md' -Encoding UTF8
+          $pattern = "(?ms)^## \[$([regex]::Escape($version))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+          $notesMatch = [regex]::Match($changelog, $pattern)
+          if ($notesMatch.Success) {
+            $notesMatch.Groups[1].Value.Trim() | Set-Content -LiteralPath $notesFile -Encoding UTF8
+          } else {
+            "SpiritScout $tag — 纯 Rust Windows 单体桌面版" | Set-Content -LiteralPath $notesFile -Encoding UTF8
+          }
+          "notes_path=$notesFile" >> $env:GITHUB_OUTPUT
+
+      - name: 发布到 GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: SpiritScout ${{ steps.ver.outputs.tag }}
+          body_path: ${{ steps.pkg.outputs.notes_path }}
+          files: |
+            dist/windows/desktop-rust/SpiritScout-${{ steps.ver.outputs.version }}-windows-x64-rust.zip
+            dist/windows/desktop-rust/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          draft: false
+          prerelease: ${{ steps.ver.outputs.prerelease }}
