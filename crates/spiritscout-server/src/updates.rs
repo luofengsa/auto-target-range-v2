@@ -10,7 +10,6 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use reqwest::Client;
 use serde_json::Value;
 
 pub const REPOSITORY: &str = "luofengsa/auto-target-range-v2";
@@ -49,7 +48,7 @@ pub async fn health() -> impl IntoResponse {
 /// 向固定仓库 GitHub Releases API 查询最新版本（`POST /api/updates/check`）。
 pub async fn check() -> Response {
     let url = format!("https://api.github.com/repos/{REPOSITORY}/releases/latest");
-    let client = match Client::builder().timeout(Duration::from_secs(12)).build() {
+    let client = match crate::gateway::shared_client() {
         Ok(c) => c,
         Err(err) => {
             return (
@@ -58,7 +57,7 @@ pub async fn check() -> Response {
                     "ok": false,
                     "current_version": crate::VERSION,
                     "update_available": false,
-                    "detail": err.to_string(),
+                    "detail": err,
                 })),
             )
                 .into_response();
@@ -66,6 +65,7 @@ pub async fn check() -> Response {
     };
     match client
         .get(&url)
+        .timeout(Duration::from_secs(12))
         .header("user-agent", format!("SpiritScout/{}", crate::VERSION))
         .header("accept", "application/vnd.github+json")
         .send()
