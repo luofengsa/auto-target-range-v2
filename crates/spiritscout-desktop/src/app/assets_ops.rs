@@ -172,14 +172,19 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let name = self.proxy_sub_name.read(cx).value().trim().to_owned();
-        let url = self.proxy_sub_url.read(cx).value().trim().to_owned();
+        let (name, url, version) = {
+            let n = self.network.read(cx);
+            (
+                n.proxy_sub_name.read(cx).value().trim().to_owned(),
+                n.proxy_sub_url.read(cx).value().trim().to_owned(),
+                n.proxy_version,
+            )
+        };
         if name.is_empty() || url.is_empty() {
             self.set_toast("请填写订阅名称和链接", cx);
             cx.notify();
             return;
         }
-        let version = self.proxy_version;
         cx.spawn_in(window, async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.proxy_subscribe(&name, &url, version) })
@@ -187,10 +192,12 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.proxy_sub_name
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.proxy_sub_url
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let (sub_name, sub_url) = {
+                            let n = view.network.read(cx);
+                            (n.proxy_sub_name.clone(), n.proxy_sub_url.clone())
+                        };
+                        sub_name.update(cx, |s, cx| s.set_value("", window, cx));
+                        sub_url.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Proxies, cx);
                         view.set_toast("代理订阅已添加", cx);
                     }
@@ -227,9 +234,15 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let key = self.bacc_key_input.read(cx).value().trim().to_owned();
-        let name = self.bacc_name_input.read(cx).value().trim().to_owned();
-        let origins_raw = self.bacc_origin_input.read(cx).value().to_string();
+        let (key, name, origins_raw, version) = {
+            let n = self.network.read(cx);
+            (
+                n.bacc_key_input.read(cx).value().trim().to_owned(),
+                n.bacc_name_input.read(cx).value().trim().to_owned(),
+                n.bacc_origin_input.read(cx).value().to_string(),
+                n.bacc_version,
+            )
+        };
         let origins: Vec<String> = origins_raw
             .split([',', '，'])
             .map(str::trim)
@@ -241,7 +254,6 @@ impl AppView {
             cx.notify();
             return;
         }
-        let version = self.bacc_version;
         let data = serde_json::json!({ "name": name, "origins": origins });
         cx.spawn_in(window, async move |this, cx| {
             let result = cx
@@ -250,13 +262,18 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.bacc_version = 0;
-                        view.bacc_key_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.bacc_name_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.bacc_origin_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let (bk, bn, bo) = view.network.update(cx, |n, cx| {
+                            n.bacc_version = 0;
+                            cx.notify();
+                            (
+                                n.bacc_key_input.clone(),
+                                n.bacc_name_input.clone(),
+                                n.bacc_origin_input.clone(),
+                            )
+                        });
+                        bk.update(cx, |s, cx| s.set_value("", window, cx));
+                        bn.update(cx, |s, cx| s.set_value("", window, cx));
+                        bo.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::BrowserAccounts, cx);
                         view.set_toast("浏览器账号已保存", cx);
                     }
@@ -308,11 +325,13 @@ impl AppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.bacc_version = version;
-        self.bacc_key_input
-            .update(cx, |s, cx| s.set_value(key, window, cx));
-        self.bacc_name_input
-            .update(cx, |s, cx| s.set_value(name, window, cx));
+        let (bk, bn) = self.network.update(cx, |n, cx| {
+            n.bacc_version = version;
+            cx.notify();
+            (n.bacc_key_input.clone(), n.bacc_name_input.clone())
+        });
+        bk.update(cx, |s, cx| s.set_value(key, window, cx));
+        bn.update(cx, |s, cx| s.set_value(name, window, cx));
         self.set_toast("已回填账号标识与名称，补充网站地址后保存", cx);
         cx.notify();
     }
@@ -512,13 +531,18 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let text = self.proxy_import_input.read(cx).value().trim().to_owned();
+        let (text, version) = {
+            let n = self.network.read(cx);
+            (
+                n.proxy_import_input.read(cx).value().trim().to_owned(),
+                n.proxy_version,
+            )
+        };
         if text.is_empty() {
             self.set_toast("请输入要导入的代理节点 URI", cx);
             cx.notify();
             return;
         }
-        let version = self.proxy_version;
         cx.spawn_in(window, async move |this, cx| {
             let body = serde_json::json!({ "text": text, "version": version });
             let result = cx
@@ -527,8 +551,8 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.proxy_import_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.network.read(cx).proxy_import_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Proxies, cx);
                         view.set_toast("代理节点已导入", cx);
                     }
@@ -865,7 +889,7 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let version = self.proxy_version;
+        let version = self.network.read(cx).proxy_version;
         self.set_toast(format!("正在执行代理操作：{op}…"), cx);
         cx.notify();
         cx.spawn(async move |this, cx| {

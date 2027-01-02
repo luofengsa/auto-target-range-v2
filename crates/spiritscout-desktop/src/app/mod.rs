@@ -188,6 +188,30 @@ pub struct McpSkillsState {
     pub skill_editor: Entity<TextareaState>,
 }
 
+/// 代理池与浏览器账号页面独立状态实体。
+pub struct NetworkState {
+    pub proxy_sub_name: Entity<InputState>,
+    pub proxy_sub_url: Entity<InputState>,
+    pub proxy_import_input: Entity<InputState>,
+    pub proxy_version: i64,
+    pub bacc_key_input: Entity<InputState>,
+    pub bacc_name_input: Entity<InputState>,
+    pub bacc_origin_input: Entity<InputState>,
+    pub bacc_version: i64,
+}
+
+/// 任务工作区交互表单与报告独立状态实体（保留 SSE 事件缓冲在 `AppView` 热路径上）。
+pub struct WorkspaceState {
+    pub rename_input: Entity<InputState>,
+    pub session_model_input: Entity<InputState>,
+    pub report: Option<SharedString>,
+    pub question_reply_input: Entity<InputState>,
+    /// 多选提问已勾选的选项下标：question_id -> 下标集合。
+    pub question_choices: HashMap<String, Vec<i64>>,
+    pub side_actor_input: Entity<InputState>,
+    pub side_mission_input: Entity<InputState>,
+}
+
 /// 经验列表加载/检索共用单调序号，防止慢响应覆盖新结果。
 pub(super) static EXPERIENCE_SEQ: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
@@ -240,18 +264,12 @@ pub struct AppView {
     pub models: Entity<ModelsState>,
     /// MCP 与 Skill 管理页面独立状态实体。
     pub mcp_skills: Entity<McpSkillsState>,
-    pub proxy_sub_name: Entity<InputState>,
-    pub proxy_sub_url: Entity<InputState>,
-    pub proxy_import_input: Entity<InputState>,
-    pub proxy_version: i64,
-    pub bacc_key_input: Entity<InputState>,
-    pub bacc_name_input: Entity<InputState>,
-    pub bacc_origin_input: Entity<InputState>,
-    pub bacc_version: i64,
+    /// 代理池与浏览器账号页面独立状态实体。
+    pub network: Entity<NetworkState>,
     /// 经验提炼页面独立状态实体。
     pub experience: Entity<ExperienceState>,
-    pub rename_input: Entity<InputState>,
-    pub session_model_input: Entity<InputState>,
+    /// 任务工作区表单与报告独立状态实体。
+    pub workspace_state: Entity<WorkspaceState>,
     /// 资产收集与情报配置页面独立状态实体。
     pub assets: Entity<AssetsState>,
     /// 流量浏览器页面独立状态实体。
@@ -264,7 +282,6 @@ pub struct AppView {
     pub workspace_tab: WorkspaceTab,
     pub workspace: WorkspaceSummary,
     pub workspace_tabs: HashMap<WorkspaceTab, PageState>,
-    pub workspace_report: Option<SharedString>,
     pub events: Vec<EventRow>,
     pub event_sizes: Rc<Vec<Size<Pixels>>>,
     pub events_scroll: VirtualListScrollHandle,
@@ -272,11 +289,6 @@ pub struct AppView {
     stream_task: Option<Task<()>>,
     _poll_task: Option<Task<()>>,
     pub composer: Entity<InputState>,
-    pub question_reply_input: Entity<InputState>,
-    /// 多选提问已勾选的选项下标：question_id -> 下标集合。
-    pub question_choices: HashMap<String, Vec<i64>>,
-    pub side_actor_input: Entity<InputState>,
-    pub side_mission_input: Entity<InputState>,
 
     // 启动 / 登录 / 远程后端连接
     pub boot_started: Instant,
@@ -618,6 +630,25 @@ impl AppView {
             skill_grid_mode: true,
             skill_editor: resources.skill_editor,
         });
+        let network = cx.new(|_| NetworkState {
+            proxy_sub_name: resources.proxy_sub_name,
+            proxy_sub_url: resources.proxy_sub_url,
+            proxy_import_input: resources.proxy_import_input,
+            proxy_version: 0,
+            bacc_key_input: resources.bacc_key_input,
+            bacc_name_input: resources.bacc_name_input,
+            bacc_origin_input: resources.bacc_origin_input,
+            bacc_version: 0,
+        });
+        let workspace_state = cx.new(|_| WorkspaceState {
+            rename_input: workspace.rename_input,
+            session_model_input: workspace.session_model_input,
+            report: None,
+            question_reply_input: workspace.question_reply_input,
+            question_choices: HashMap::new(),
+            side_actor_input: workspace.side_actor_input,
+            side_mission_input: workspace.side_mission_input,
+        });
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -645,17 +676,9 @@ impl AppView {
             project_desc: resources.project_desc,
             models,
             mcp_skills,
-            proxy_sub_name: resources.proxy_sub_name,
-            proxy_sub_url: resources.proxy_sub_url,
-            proxy_import_input: resources.proxy_import_input,
-            proxy_version: 0,
-            bacc_key_input: resources.bacc_key_input,
-            bacc_name_input: resources.bacc_name_input,
-            bacc_origin_input: resources.bacc_origin_input,
-            bacc_version: 0,
+            network,
             experience,
-            rename_input: workspace.rename_input,
-            session_model_input: workspace.session_model_input,
+            workspace_state,
             assets,
             traffic,
             settings_page,
@@ -663,7 +686,6 @@ impl AppView {
             workspace_tab: WorkspaceTab::Events,
             workspace: WorkspaceSummary::default(),
             workspace_tabs: HashMap::new(),
-            workspace_report: None,
             events: Vec::new(),
             event_sizes: Rc::new(Vec::new()),
             events_scroll: VirtualListScrollHandle::new(),
@@ -671,10 +693,6 @@ impl AppView {
             stream_task: None,
             _poll_task: None,
             composer: workspace.composer,
-            question_reply_input: workspace.question_reply_input,
-            question_choices: HashMap::new(),
-            side_actor_input: workspace.side_actor_input,
-            side_mission_input: workspace.side_mission_input,
             boot_started: Instant::now(),
             boot_elapsed: None,
             remote_url: auth.remote_url,
@@ -964,7 +982,7 @@ impl AppView {
                         if section == Section::Proxies
                             && let Some(ver) = value.get("version").and_then(Value::as_i64)
                         {
-                            view.proxy_version = ver;
+                            view.network.update(cx, |n, _| n.proxy_version = ver);
                         }
                         if section == Section::Agents
                             && let Some(map) = value.get("assignments").and_then(Value::as_object)

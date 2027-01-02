@@ -81,7 +81,13 @@ impl AppView {
             let qid_text = qid.clone();
             let qid_multi = qid.clone();
             let is_multiple = question.multiple;
-            let selected = self.question_choices.get(&qid).cloned().unwrap_or_default();
+            let selected = self
+                .workspace_state
+                .read(cx)
+                .question_choices
+                .get(&qid)
+                .cloned()
+                .unwrap_or_default();
             let mut options_row = h_flex().gap(px(6.));
             for (index, label) in question.options.iter().enumerate() {
                 let target_qid = qid.clone();
@@ -134,7 +140,9 @@ impl AppView {
                     .child(
                         h_flex()
                             .gap(px(8.))
-                            .child(div().flex_1().child(Input::new(&self.question_reply_input)))
+                            .child(div().flex_1().child(Input::new(
+                                &self.workspace_state.read(cx).question_reply_input,
+                            )))
                             .child(
                                 Button::new(SharedString::from(format!("q-send-{qid_text}")))
                                     .primary()
@@ -259,7 +267,7 @@ impl AppView {
                 }
             }
             WorkspaceTab::Report => {
-                if let Some(text) = &self.workspace_report {
+                if let Some(text) = &self.workspace_state.read(cx).report {
                     let theme = cx.theme();
                     let mut doc = v_flex()
                         .id("wreport")
@@ -468,25 +476,30 @@ impl AppView {
                     .label("结束")
                     .on_click(cx.listener(|view, _, _, cx| view.control_session("stop", cx))),
             );
+        let (rename_input, session_model_input, side_actor_input, side_mission_input) = {
+            let ws = self.workspace_state.read(cx);
+            (
+                ws.rename_input.clone(),
+                ws.session_model_input.clone(),
+                ws.side_actor_input.clone(),
+                ws.side_mission_input.clone(),
+            )
+        };
         let meta_bar = h_flex()
             .gap(px(8.))
-            .child(div().flex_1().child(Input::new(&self.rename_input)))
+            .child(div().flex_1().child(Input::new(&rename_input)))
             .child(Button::new("rename-session").label("重命名").on_click(
                 cx.listener(|view, _, window, cx| view.rename_selected_session(window, cx)),
             ))
-            .child(
-                div()
-                    .w(px(240.))
-                    .child(Input::new(&self.session_model_input)),
-            )
+            .child(div().w(px(240.)).child(Input::new(&session_model_input)))
             .child(Button::new("set-session-model").label("切模型").on_click(
                 cx.listener(|view, _, window, cx| view.set_selected_session_model(window, cx)),
             ));
         let side_bar =
             h_flex()
                 .gap(px(8.))
-                .child(div().w(px(200.)).child(Input::new(&self.side_actor_input)))
-                .child(div().flex_1().child(Input::new(&self.side_mission_input)))
+                .child(div().w(px(200.)).child(Input::new(&side_actor_input)))
+                .child(div().flex_1().child(Input::new(&side_mission_input)))
                 .child(Button::new("launch-side").label("发起旁路").on_click(
                     cx.listener(|view, _, window, cx| view.launch_side_session(window, cx)),
                 ));
