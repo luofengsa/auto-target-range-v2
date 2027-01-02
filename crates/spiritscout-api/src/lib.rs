@@ -8,9 +8,9 @@
 
 pub mod models;
 pub mod sse;
+pub mod transport;
 
-use std::io::{BufRead, BufReader};
-use std::time::Duration;
+use std::sync::Arc;
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -19,6 +19,9 @@ pub use models::{
     CreateSessionRequest, Health, PendingApproval, PendingQuestion, SessionItem, SessionList,
 };
 pub use sse::{SseEvent, SseParser};
+#[cfg(feature = "http")]
+pub use transport::HttpTransport;
+pub use transport::{ApiTransport, RawResponse};
 
 /// URL 路径段编码，避免桌面端直接依赖 `urlencoding`。
 pub fn encode_path_segment(value: &str) -> String {
@@ -40,35 +43,25 @@ pub enum ApiError {
 
 pub type ApiResult<T> = Result<T, ApiError>;
 
-/// 后端客户端；内部共享连接池与 Cookie，`Clone` 开销很小。
+/// 后端客户端；内部通过 `Arc<dyn ApiTransport>` 共享传输实现，`Clone` 开销很小。
 #[derive(Clone)]
 pub struct Client {
-    base: String,
-    agent: ureq::Agent,
+    transport: Arc<dyn ApiTransport>,
 }
 
 impl Client {
+    #[cfg(feature = "http")]
     pub fn new(base_url: impl Into<String>) -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_connect(Some(Duration::from_secs(3)))
-            .timeout_recv_response(Some(Duration::from_secs(30)))
-            .timeout_recv_body(Some(Duration::from_secs(60)))
-            .timeout_global(Some(Duration::from_secs(60)))
-            // 业务错误由我们自己根据状态码解析，不让 ureq 把 4xx/5xx 变成 Err。
-            .http_status_as_error(false)
-            .build();
-        Self {
-            base: base_url.into().trim_end_matches('/').to_owned(),
-            agent: config.into(),
-        }
+        Self::from_transport(Arc::new(HttpTransport::new(base_url)))
+    }
+
+    /// 使用自定义传输层构造客户端（供内嵌进程直调或测试 Mock 注入）。
+    pub fn from_transport(transport: Arc<dyn ApiTransport>) -> Self {
+        Self { transport }
     }
 
     pub fn base_url(&self) -> &str {
-        &self.base
-    }
-
-    fn url(&self, path: &str) -> String {
-        format!("{}/{}", self.base, path.trim_start_matches('/'))
+        self.transport.base_url()
     }
 
     /// 免登录探活；桌面端用它判断后端就绪。
@@ -110,22 +103,16 @@ impl Client {
 
     pub fn put_value(&self, path: &str, body: &Value) -> ApiResult<Value> {
         let response = self
-            .agent
-            .put(&self.url(path))
-            .header("Accept", "application/json")
-            .send_json(body)
-            .map_err(transport)?;
-        decode(response)
+            .transport
+            .request("PUT", path, Some(body), "application/json")?;
+        decode_raw(response)
     }
 
     pub fn delete_value(&self, path: &str) -> ApiResult<Value> {
         let response = self
-            .agent
-            .delete(&self.url(path))
-            .header("Accept", "application/json")
-            .call()
-            .map_err(transport)?;
-        decode(response)
+            .transport
+            .request("DELETE", path, None, "application/json")?;
+        decode_raw(response)
     }
 
     pub fn create_project(&self, name: &str, description: &str) -> ApiResult<Value> {
@@ -175,12 +162,9 @@ impl Client {
 
     pub fn patch_value(&self, path: &str, body: &Value) -> ApiResult<Value> {
         let response = self
-            .agent
-            .patch(&self.url(path))
-            .header("Accept", "application/json")
-            .send_json(body)
-            .map_err(transport)?;
-        decode(response)
+            .transport
+            .request("PATCH", path, Some(body), "application/json")?;
+        decode_raw(response)
     }
 
     pub fn save_mcp_enabled(
@@ -376,16 +360,8 @@ impl Client {
             "/api/resources/skills/{}/export",
             encode_path_segment(skill_id)
         );
-        let response = self.agent.get(&self.url(&path)).call().map_err(transport)?;
-        let status = response.status().as_u16();
-        if !(200..300).contains(&status) {
-            let body = response.into_body().read_to_string().unwrap_or_default();
-            return Err(status_error(status, body));
-        }
-        response
-            .into_body()
-            .read_to_vec()
-            .map_err(|err| ApiError::Transport(err.to_string()))
+        let response = self.transport.request("GET", &path, None, "*/*")?;
+        read_bytes(response)
     }
 
     /// 查询会话存储占用（`GET /api/sessions/{id}/storage`）。
@@ -516,16 +492,8 @@ impl Client {
             "/api/asset-campaigns/{}/export.csv",
             encode_path_segment(campaign_id)
         );
-        let response = self.agent.get(&self.url(&path)).call().map_err(transport)?;
-        let status = response.status().as_u16();
-        if !(200..300).contains(&status) {
-            let body = response.into_body().read_to_string().unwrap_or_default();
-            return Err(status_error(status, body));
-        }
-        response
-            .into_body()
-            .read_to_vec()
-            .map_err(|err| ApiError::Transport(err.to_string()))
+        let response = self.transport.request("GET", &path, None, "*/*")?;
+        read_bytes(response)
     }
 
     /// 查询流量记录（`GET /api/traffic`）。
@@ -809,22 +777,16 @@ impl Client {
 
     pub fn get_json<T: DeserializeOwned>(&self, path: &str) -> ApiResult<T> {
         let response = self
-            .agent
-            .get(&self.url(path))
-            .header("Accept", "application/json")
-            .call()
-            .map_err(transport)?;
-        decode(response)
+            .transport
+            .request("GET", path, None, "application/json")?;
+        decode_raw(response)
     }
 
     pub fn post_json<T: DeserializeOwned>(&self, path: &str, body: &Value) -> ApiResult<T> {
         let response = self
-            .agent
-            .post(&self.url(path))
-            .header("Accept", "application/json")
-            .send_json(body)
-            .map_err(transport)?;
-        decode(response)
+            .transport
+            .request("POST", path, Some(body), "application/json")?;
+        decode_raw(response)
     }
 
     /// 打开会话审计事件流（字节偏移续传），逐个事件回调。
@@ -841,53 +803,21 @@ impl Client {
             "/api/sessions/{}/events?cursor=bytes&offset={offset}",
             urlencoding::encode(session_id)
         );
-        let response = self
-            .agent
-            .get(&self.url(&path))
-            .header("Accept", "text/event-stream")
-            .config()
-            // 事件流是长连接，读超时交给服务端心跳与上层重连。
-            .timeout_global(None)
-            .build()
-            .call()
-            .map_err(transport)?;
-        let status = response.status().as_u16();
-        if status != 200 {
-            let body = response.into_body().read_to_string().unwrap_or_default();
-            return Err(status_error(status, body));
-        }
-        let reader = BufReader::new(response.into_body().into_reader());
-        let mut parser = SseParser::new();
-        let mut last_offset = offset;
-        for line in reader.lines() {
-            let line = line.map_err(|err| ApiError::Transport(err.to_string()))?;
-            if let Some(event) = parser.feed_line(&line) {
-                if let Some(next) = event.offset() {
-                    last_offset = next;
-                }
-                let done = event.event == "done";
-                if !on_event(&event) || done {
-                    break;
-                }
-            }
-        }
-        Ok(last_offset)
+        self.transport.stream_sse(&path, offset, &mut on_event)
     }
 }
 
-fn transport(err: ureq::Error) -> ApiError {
-    ApiError::Transport(err.to_string())
+fn read_bytes(response: RawResponse) -> ApiResult<Vec<u8>> {
+    if !(200..300).contains(&response.status) {
+        let body = String::from_utf8_lossy(&response.body).into_owned();
+        return Err(status_error(response.status, body));
+    }
+    Ok(response.body)
 }
 
-fn decode<T: DeserializeOwned>(response: ureq::http::Response<ureq::Body>) -> ApiResult<T> {
-    let status = response.status().as_u16();
-    let text = response
-        .into_body()
-        .read_to_string()
-        .map_err(|err| ApiError::Transport(err.to_string()))?;
-    if !(200..300).contains(&status) {
-        return Err(status_error(status, text));
-    }
+fn decode_raw<T: DeserializeOwned>(response: RawResponse) -> ApiResult<T> {
+    let bytes = read_bytes(response)?;
+    let text = String::from_utf8(bytes).map_err(|err| ApiError::Decode(err.to_string()))?;
     let text = if text.trim().is_empty() {
         "null"
     } else {
@@ -940,13 +870,17 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn base_url_is_normalised() {
-        let client = Client::new("http://127.0.0.1:8010/");
+        let transport = HttpTransport::new("http://127.0.0.1:8010/");
         assert_eq!(
-            client.url("/api/health"),
+            transport.url("/api/health"),
             "http://127.0.0.1:8010/api/health"
         );
-        assert_eq!(client.url("api/health"), "http://127.0.0.1:8010/api/health");
+        assert_eq!(
+            transport.url("api/health"),
+            "http://127.0.0.1:8010/api/health"
+        );
     }
 }

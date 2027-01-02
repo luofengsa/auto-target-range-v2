@@ -25,8 +25,16 @@ impl AppView {
         let create_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(div().w(px(220.)).child(Input::new(&self.project_name)))
-                .child(div().flex_1().child(Input::new(&self.project_desc)))
+                .child(
+                    div()
+                        .w(px(220.))
+                        .child(Input::new(&self.projects.read(cx).name)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .child(Input::new(&self.projects.read(cx).desc)),
+                )
                 .child(
                     Button::new("create-project")
                         .primary()
@@ -253,7 +261,7 @@ impl AppView {
                             div()
                                 .text_size(px(theme::FONT_SIZE_SUB))
                                 .text_color(cx.theme().muted_foreground)
-                                .child(self.update_status.clone()),
+                                .child(self.settings_page.read(cx).update_status.clone()),
                         ),
                 )
                 .child(
@@ -298,8 +306,16 @@ impl AppView {
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .child(div().w(px(100.)).child(Input::new(&self.api_method_input)))
-                    .child(div().flex_1().child(Input::new(&self.api_path_input)))
+                    .child(
+                        div()
+                            .w(px(100.))
+                            .child(Input::new(&self.settings_page.read(cx).api_method_input)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(Input::new(&self.settings_page.read(cx).api_path_input)),
+                    )
                     .child(
                         Button::new("send-api-request")
                             .primary()
@@ -307,19 +323,22 @@ impl AppView {
                             .on_click(cx.listener(|view, _, _, cx| view.send_api_request(cx))),
                     ),
             )
-            .child(Input::new(&self.api_body_input))
-            .when_some(self.api_response.clone(), |el, resp| {
-                el.child(
-                    div()
-                        .p(px(10.))
-                        .rounded(px(theme::RADIUS_MEDIUM))
-                        .bg(cx.theme().background)
-                        .border_1()
-                        .border_color(cx.theme().border)
-                        .text_size(px(theme::FONT_SIZE_SUB))
-                        .child(resp),
-                )
-            });
+            .child(Input::new(&self.settings_page.read(cx).api_body_input))
+            .when_some(
+                self.settings_page.read(cx).api_response.clone(),
+                |el, resp| {
+                    el.child(
+                        div()
+                            .p(px(10.))
+                            .rounded(px(theme::RADIUS_MEDIUM))
+                            .bg(cx.theme().background)
+                            .border_1()
+                            .border_color(cx.theme().border)
+                            .text_size(px(theme::FONT_SIZE_SUB))
+                            .child(resp),
+                    )
+                },
+            );
         let storage_card = card(cx)
             .p(px(16.))
             .gap(px(8.))
@@ -331,11 +350,9 @@ impl AppView {
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(Input::new(&self.storage_session_input)),
-                    )
+                    .child(div().flex_1().child(Input::new(
+                        &self.settings_page.read(cx).storage_session_input,
+                    )))
                     .child(
                         Button::new("inspect-storage")
                             .label("查看占用")
@@ -348,14 +365,17 @@ impl AppView {
                             .on_click(cx.listener(|view, _, _, cx| view.cleanup_storage(cx))),
                     ),
             )
-            .when_some(self.storage_result.clone(), |el, res| {
-                el.child(
-                    div()
-                        .text_size(px(theme::FONT_SIZE_SUB))
-                        .text_color(cx.theme().muted_foreground)
-                        .child(res),
-                )
-            });
+            .when_some(
+                self.settings_page.read(cx).storage_result.clone(),
+                |el, res| {
+                    el.child(
+                        div()
+                            .text_size(px(theme::FONT_SIZE_SUB))
+                            .text_color(cx.theme().muted_foreground)
+                            .child(res),
+                    )
+                },
+            );
         v_flex()
             .id("settings-page")
             .size_full()

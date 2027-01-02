@@ -10,23 +10,20 @@ mod embedded_server;
 #[path = "../paths.rs"]
 mod paths;
 
-use spiritscout_api::Client;
-
 fn main() {
     let started = Instant::now();
     println!("资源目录：{}", paths::resources_dir().display());
     println!("日志目录：{}", paths::logs_dir().display());
 
-    let url = match embedded_server::start() {
-        Ok(url) => url,
+    let client = match embedded_server::start_in_process() {
+        Ok(client) => client,
         Err(err) => return fail(&format!("启动内嵌后端失败：{err}")),
     };
     println!(
-        "内嵌后端就绪：{url}（{:.2}s）",
+        "内嵌后端就绪：{}（{:.2}s）",
+        client.base_url(),
         started.elapsed().as_secs_f32()
     );
-
-    let client = Client::new(url);
     match client.health() {
         Ok(health) => println!("health：{health:?}"),
         Err(err) => return fail(&format!("health 失败：{err}")),

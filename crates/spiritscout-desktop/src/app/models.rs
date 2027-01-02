@@ -24,16 +24,24 @@ impl AppView {
                 .await;
             this.update(cx, |view, cx| {
                 if let Ok(value) = providers_res {
-                    view.providers = pages::rows_from(&value);
+                    let rows = pages::rows_from(&value);
+                    view.models.update(cx, |m, cx| {
+                        m.providers = rows;
+                        cx.notify();
+                    });
                 }
                 if let Ok(value) = naming_res
                     && let Some(arr) = value.get("chain").and_then(Value::as_array)
                 {
-                    view.naming_chain = arr
+                    let chain: Vec<String> = arr
                         .iter()
                         .filter_map(Value::as_str)
                         .map(str::to_owned)
                         .collect();
+                    view.models.update(cx, |m, cx| {
+                        m.naming_chain = chain;
+                        cx.notify();
+                    });
                 }
                 cx.notify();
             })
@@ -102,15 +110,20 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let name = self.provider_name.read(cx).value().trim().to_owned();
-        let base_url = self.provider_base_url.read(cx).value().trim().to_owned();
-        let api_key = self.provider_api_key.read(cx).value().trim().to_owned();
+        let (name, base_url, api_key, editing) = {
+            let m = self.models.read(cx);
+            (
+                m.provider_name.read(cx).value().trim().to_owned(),
+                m.provider_base_url.read(cx).value().trim().to_owned(),
+                m.provider_api_key.read(cx).value().trim().to_owned(),
+                m.editing_provider.clone(),
+            )
+        };
         if name.is_empty() || base_url.is_empty() {
             self.set_toast("请填写供应商名称和 Base URL", cx);
             cx.notify();
             return;
         }
-        let editing = self.editing_provider.clone();
         cx.spawn_in(window, async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -135,13 +148,18 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.editing_provider = None;
-                        view.provider_name
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.provider_base_url
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.provider_api_key
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let (pn, pb, pk) = view.models.update(cx, |m, cx| {
+                            m.editing_provider = None;
+                            cx.notify();
+                            (
+                                m.provider_name.clone(),
+                                m.provider_base_url.clone(),
+                                m.provider_api_key.clone(),
+                            )
+                        });
+                        pn.update(cx, |s, cx| s.set_value("", window, cx));
+                        pb.update(cx, |s, cx| s.set_value("", window, cx));
+                        pk.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_models_extras(cx);
                         view.load_page(Section::Models, cx);
                         view.set_toast("供应商已保存", cx);
@@ -162,24 +180,34 @@ impl AppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.editing_provider = Some(name.clone());
-        self.provider_name
-            .update(cx, |s, cx| s.set_value(name, window, cx));
-        self.provider_base_url
-            .update(cx, |s, cx| s.set_value(base_url, window, cx));
-        self.provider_api_key
-            .update(cx, |s, cx| s.set_value("", window, cx));
+        let (pn, pb, pk) = self.models.update(cx, |m, cx| {
+            m.editing_provider = Some(name.clone());
+            cx.notify();
+            (
+                m.provider_name.clone(),
+                m.provider_base_url.clone(),
+                m.provider_api_key.clone(),
+            )
+        });
+        pn.update(cx, |s, cx| s.set_value(name, window, cx));
+        pb.update(cx, |s, cx| s.set_value(base_url, window, cx));
+        pk.update(cx, |s, cx| s.set_value("", window, cx));
         cx.notify();
     }
 
     pub fn cancel_edit_provider(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.editing_provider = None;
-        self.provider_name
-            .update(cx, |s, cx| s.set_value("", window, cx));
-        self.provider_base_url
-            .update(cx, |s, cx| s.set_value("", window, cx));
-        self.provider_api_key
-            .update(cx, |s, cx| s.set_value("", window, cx));
+        let (pn, pb, pk) = self.models.update(cx, |m, cx| {
+            m.editing_provider = None;
+            cx.notify();
+            (
+                m.provider_name.clone(),
+                m.provider_base_url.clone(),
+                m.provider_api_key.clone(),
+            )
+        });
+        pn.update(cx, |s, cx| s.set_value("", window, cx));
+        pb.update(cx, |s, cx| s.set_value("", window, cx));
+        pk.update(cx, |s, cx| s.set_value("", window, cx));
         cx.notify();
     }
 
@@ -248,7 +276,13 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let raw = self.naming_input.read(cx).value().to_string();
+        let raw = self
+            .models
+            .read(cx)
+            .naming_input
+            .read(cx)
+            .value()
+            .to_string();
         let models: Vec<String> = raw
             .split([',', '，'])
             .map(str::trim)
@@ -263,14 +297,18 @@ impl AppView {
                 match result {
                     Ok(value) => {
                         if let Some(arr) = value.get("chain").and_then(Value::as_array) {
-                            view.naming_chain = arr
+                            let chain: Vec<String> = arr
                                 .iter()
                                 .filter_map(Value::as_str)
                                 .map(str::to_owned)
                                 .collect();
+                            view.models.update(cx, |m, cx| {
+                                m.naming_chain = chain;
+                                cx.notify();
+                            });
                         }
-                        view.naming_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.models.read(cx).naming_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.set_toast("会话命名链已保存", cx);
                     }
                     Err(err) => view.set_toast(format!("保存命名链失败：{err}"), cx),
@@ -286,8 +324,13 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let provider = self.new_model_provider.read(cx).value().trim().to_owned();
-        let model = self.new_model_id.read(cx).value().trim().to_owned();
+        let (provider, model) = {
+            let m = self.models.read(cx);
+            (
+                m.new_model_provider.read(cx).value().trim().to_owned(),
+                m.new_model_id.read(cx).value().trim().to_owned(),
+            )
+        };
         if provider.is_empty() || model.is_empty() {
             self.set_toast("请填写所属供应商与模型 ID", cx);
             cx.notify();
@@ -300,8 +343,8 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.new_model_id
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.models.read(cx).new_model_id.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Models, cx);
                         view.set_toast("模型已添加", cx);
                     }
@@ -327,10 +370,14 @@ impl AppView {
                 match result {
                     Ok(value) => {
                         if let Some(map) = value.get("assignments").and_then(Value::as_object) {
-                            view.agent_assignments = map
+                            let assignments = map
                                 .iter()
                                 .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
                                 .collect();
+                            view.models.update(cx, |m, cx| {
+                                m.agent_assignments = assignments;
+                                cx.notify();
+                            });
                         }
                         view.set_toast(format!("已更新 {agent_key} 的模型指派"), cx);
                     }
@@ -392,7 +439,12 @@ impl AppView {
                 match result {
                     Ok(value) => {
                         if let Some(flow_id) = value.get("flow_id").and_then(Value::as_str) {
-                            view.oauth_flows.insert(name.clone(), flow_id.to_owned());
+                            let flow = flow_id.to_owned();
+                            let key = name.clone();
+                            view.models.update(cx, |m, cx| {
+                                m.oauth_flows.insert(key, flow);
+                                cx.notify();
+                            });
                         }
                         let code = value
                             .get("user_code")
@@ -417,7 +469,13 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let flow_id = self.oauth_flows.get(&name).cloned().unwrap_or_default();
+        let flow_id = self
+            .models
+            .read(cx)
+            .oauth_flows
+            .get(&name)
+            .cloned()
+            .unwrap_or_default();
         if flow_id.is_empty() {
             self.set_toast("请先点击「OAuth」启动授权", cx);
             cx.notify();
@@ -436,7 +494,11 @@ impl AppView {
                             .and_then(Value::as_str)
                             .unwrap_or("pending");
                         if status == "authenticated" {
-                            view.oauth_flows.remove(&name);
+                            let key = name.clone();
+                            view.models.update(cx, |m, cx| {
+                                m.oauth_flows.remove(&key);
+                                cx.notify();
+                            });
                             view.load_models_extras(cx);
                         }
                         view.set_toast(format!("{name} OAuth 状态：{status}"), cx);
@@ -462,7 +524,11 @@ impl AppView {
             this.update(cx, |view, cx| {
                 match result {
                     Ok(_) => {
-                        view.oauth_flows.remove(&name);
+                        let key = name.clone();
+                        view.models.update(cx, |m, cx| {
+                            m.oauth_flows.remove(&key);
+                            cx.notify();
+                        });
                         view.load_models_extras(cx);
                         view.set_toast(format!("{name} OAuth 已退出"), cx);
                     }

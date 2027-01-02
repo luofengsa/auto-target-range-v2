@@ -23,7 +23,14 @@ impl AppView {
         let (Some(client), Some(id)) = (self.client.clone(), self.selected.clone()) else {
             return;
         };
-        let title = self.rename_input.read(cx).value().trim().to_owned();
+        let title = self
+            .workspace_state
+            .read(cx)
+            .rename_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
         if title.is_empty() {
             self.set_toast("请先输入新标题", cx);
             cx.notify();
@@ -42,8 +49,8 @@ impl AppView {
                         {
                             session.title = title;
                         }
-                        view.rename_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.workspace_state.read(cx).rename_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.set_toast("会话已重命名", cx);
                     }
                     Err(err) => view.set_toast(format!("重命名失败：{err}"), cx),
@@ -59,7 +66,14 @@ impl AppView {
         let (Some(client), Some(id)) = (self.client.clone(), self.selected.clone()) else {
             return;
         };
-        let model = self.session_model_input.read(cx).value().trim().to_owned();
+        let model = self
+            .workspace_state
+            .read(cx)
+            .session_model_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
         cx.spawn_in(window, async move |this, cx| {
             let sid = id.clone();
             let target = model.clone();
@@ -73,8 +87,8 @@ impl AppView {
                         {
                             session.model = model;
                         }
-                        view.session_model_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.workspace_state.read(cx).session_model_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.set_toast("会话模型已更新", cx);
                     }
                     Err(err) => view.set_toast(format!("切换模型失败：{err}"), cx),
@@ -112,40 +126,58 @@ impl AppView {
     // ------------------------------------------------------------------ 新建任务
 
     pub fn open_new_task(&mut self, cx: &mut Context<Self>) {
-        self.show_new_task = true;
-        self.new_task_error = None;
+        self.new_task.update(cx, |nt, cx| {
+            nt.open = true;
+            nt.error = None;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn close_new_task(&mut self, cx: &mut Context<Self>) {
-        self.show_new_task = false;
-        self.new_task_error = None;
+        self.new_task.update(cx, |nt, cx| {
+            nt.open = false;
+            nt.error = None;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn set_new_task_mode(&mut self, mode: &'static str, cx: &mut Context<Self>) {
-        self.new_task_mode = mode.to_owned();
+        self.new_task.update(cx, |nt, cx| {
+            nt.mode = mode.to_owned();
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn toggle_new_task_no_llm(&mut self, cx: &mut Context<Self>) {
-        self.new_task_no_llm = !self.new_task_no_llm;
+        self.new_task.update(cx, |nt, cx| {
+            nt.no_llm = !nt.no_llm;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn toggle_new_task_generate_wp(&mut self, cx: &mut Context<Self>) {
-        self.new_task_generate_wp = !self.new_task_generate_wp;
+        self.new_task.update(cx, |nt, cx| {
+            nt.generate_wp = !nt.generate_wp;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn toggle_question_choice(&mut self, qid: String, idx: i64, cx: &mut Context<Self>) {
-        let entry = self.question_choices.entry(qid).or_default();
-        if let Some(pos) = entry.iter().position(|v| *v == idx) {
-            entry.remove(pos);
-        } else {
-            entry.push(idx);
-            entry.sort_unstable();
-        }
+        self.workspace_state.update(cx, |ws, cx| {
+            let entry = ws.question_choices.entry(qid).or_default();
+            if let Some(pos) = entry.iter().position(|v| *v == idx) {
+                entry.remove(pos);
+            } else {
+                entry.push(idx);
+                entry.sort_unstable();
+            }
+            cx.notify();
+        });
         cx.notify();
     }
 
@@ -158,12 +190,16 @@ impl AppView {
         let (Some(client), Some(id)) = (self.client.clone(), self.selected.clone()) else {
             return;
         };
-        let choices = self
-            .question_choices
-            .get(&question_id)
-            .cloned()
-            .unwrap_or_default();
-        let text = self.question_reply_input.read(cx).value().trim().to_owned();
+        let (choices, text) = {
+            let ws = self.workspace_state.read(cx);
+            (
+                ws.question_choices
+                    .get(&question_id)
+                    .cloned()
+                    .unwrap_or_default(),
+                ws.question_reply_input.read(cx).value().trim().to_owned(),
+            )
+        };
         if choices.is_empty() && text.is_empty() {
             self.set_toast("请至少勾选一项或填写说明", cx);
             cx.notify();
@@ -179,9 +215,12 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.question_choices.remove(&question_id);
-                        view.question_reply_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.workspace_state.update(cx, |ws, cx| {
+                            ws.question_choices.remove(&question_id);
+                            cx.notify();
+                            ws.question_reply_input.clone()
+                        });
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.set_toast("已提交多选答复", cx);
                     }
                     Err(err) => view.set_toast(format!("提交失败：{err}"), cx),
@@ -198,8 +237,13 @@ impl AppView {
         let (Some(client), Some(id)) = (self.client.clone(), self.selected.clone()) else {
             return;
         };
-        let actor = self.side_actor_input.read(cx).value().trim().to_owned();
-        let mission = self.side_mission_input.read(cx).value().trim().to_owned();
+        let (actor, mission) = {
+            let ws = self.workspace_state.read(cx);
+            (
+                ws.side_actor_input.read(cx).value().trim().to_owned(),
+                ws.side_mission_input.read(cx).value().trim().to_owned(),
+            )
+        };
         if actor.is_empty() || mission.is_empty() {
             self.set_toast("请填写子 Agent 角色与旁路任务说明", cx);
             cx.notify();
@@ -214,8 +258,8 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.side_mission_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.workspace_state.read(cx).side_mission_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_sessions(cx);
                         view.set_toast("已发起子 Agent 旁路会话", cx);
                     }
@@ -232,39 +276,52 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let title = self.new_task_title.read(cx).value().trim().to_owned();
-        let target = self.new_task_target.read(cx).value().trim().to_owned();
-        let mission = self.new_task_mission.read(cx).value().trim().to_owned();
-        let project_id = self.new_task_project_id.read(cx).value().trim().to_owned();
-        let model = self.new_task_model.read(cx).value().trim().to_owned();
-        let excluded_assets: Vec<String> = self
-            .new_task_excluded
-            .read(cx)
-            .value()
-            .split([',', '，'])
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .collect();
+        let (title, target, mission, project_id, model, excluded_assets, mode, no_llm, generate_wp) = {
+            let nt = self.new_task.read(cx);
+            (
+                nt.title.read(cx).value().trim().to_owned(),
+                nt.target.read(cx).value().trim().to_owned(),
+                nt.mission.read(cx).value().trim().to_owned(),
+                nt.project_id.read(cx).value().trim().to_owned(),
+                nt.model.read(cx).value().trim().to_owned(),
+                nt.excluded
+                    .read(cx)
+                    .value()
+                    .split([',', '，'])
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>(),
+                nt.mode.clone(),
+                nt.no_llm,
+                nt.generate_wp,
+            )
+        };
         if target.is_empty() && mission.is_empty() {
-            self.new_task_error = Some("请至少填写目标或任务说明".into());
+            self.new_task.update(cx, |nt, cx| {
+                nt.error = Some("请至少填写目标或任务说明".into());
+                cx.notify();
+            });
             cx.notify();
             return;
         }
         let request = CreateSessionRequest {
-            mode: self.new_task_mode.clone(),
+            mode,
             title,
             target,
             mission,
             project_id,
             model,
             excluded_assets,
-            no_llm: self.new_task_no_llm,
-            generate_wp: self.new_task_generate_wp,
+            no_llm,
+            generate_wp,
             ..Default::default()
         };
-        self.creating_task = true;
-        self.new_task_error = None;
+        self.new_task.update(cx, |nt, cx| {
+            nt.creating = true;
+            nt.error = None;
+            cx.notify();
+        });
         cx.notify();
 
         // 仅在服务端创建成功后清空输入框，失败时保留用户输入。
@@ -273,30 +330,45 @@ impl AppView {
                 .background_spawn(async move { client.create_session(&request) })
                 .await;
             this.update_in(cx, |view, window, cx| {
-                view.creating_task = false;
+                view.new_task.update(cx, |nt, cx| {
+                    nt.creating = false;
+                    cx.notify();
+                });
                 match result {
                     Ok(created) => {
                         let id = created.session_id.clone();
-                        view.new_task_title
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.new_task_target
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.new_task_mission
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.new_task_project_id
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.new_task_model
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.new_task_excluded
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.new_task_no_llm = false;
-                        view.new_task_generate_wp = false;
+                        let (title, target, mission, project_id, model, excluded) =
+                            view.new_task.update(cx, |nt, cx| {
+                                nt.no_llm = false;
+                                nt.generate_wp = false;
+                                nt.open = false;
+                                cx.notify();
+                                (
+                                    nt.title.clone(),
+                                    nt.target.clone(),
+                                    nt.mission.clone(),
+                                    nt.project_id.clone(),
+                                    nt.model.clone(),
+                                    nt.excluded.clone(),
+                                )
+                            });
+                        title.update(cx, |s, cx| s.set_value("", window, cx));
+                        target.update(cx, |s, cx| s.set_value("", window, cx));
+                        mission.update(cx, |s, cx| s.set_value("", window, cx));
+                        project_id.update(cx, |s, cx| s.set_value("", window, cx));
+                        model.update(cx, |s, cx| s.set_value("", window, cx));
+                        excluded.update(cx, |s, cx| s.set_value("", window, cx));
                         view.sessions.insert(0, created);
-                        view.show_new_task = false;
                         view.set_toast("任务已创建", cx);
                         view.open_session(id, cx);
                     }
-                    Err(err) => view.new_task_error = Some(err.to_string().into()),
+                    Err(err) => {
+                        let msg = err.to_string();
+                        view.new_task.update(cx, |nt, cx| {
+                            nt.error = Some(msg.into());
+                            cx.notify();
+                        });
+                    }
                 }
                 cx.notify();
             })
@@ -346,7 +418,7 @@ impl AppView {
         self.workspace_tab = WorkspaceTab::Events;
         self.workspace = WorkspaceSummary::default();
         self.workspace_tabs.clear();
-        self.workspace_report = None;
+        self.workspace_state.update(cx, |ws, _| ws.report = None);
         self.events.clear();
         self.event_sizes = Rc::new(Vec::new());
         self.stream_status = "正在连接事件流…".into();
@@ -418,7 +490,11 @@ impl AppView {
                                     .unwrap_or_else(|| pages::rows_from(&value)),
                             );
                         } else if tab == WorkspaceTab::Report {
-                            view.workspace_report = Some(extract_report_text(&value).into());
+                            let report_text = extract_report_text(&value);
+                            view.workspace_state.update(cx, |ws, cx| {
+                                ws.report = Some(report_text.into());
+                                cx.notify();
+                            });
                             state.rows = Rc::default();
                         } else {
                             state.rows = Rc::new(pages::rows_from(&value));
@@ -585,7 +661,14 @@ impl AppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let text = self.question_reply_input.read(cx).value().trim().to_owned();
+        let text = self
+            .workspace_state
+            .read(cx)
+            .question_reply_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
         let (Some(client), Some(id)) = (self.client.clone(), self.selected.clone()) else {
             return;
         };
@@ -603,8 +686,8 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.question_reply_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.workspace_state.read(cx).question_reply_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.set_toast("已提交答复", cx);
                     }
                     Err(err) => view.set_toast(format!("提交答复失败：{err}"), cx),

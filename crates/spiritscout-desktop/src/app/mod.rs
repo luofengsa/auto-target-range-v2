@@ -111,6 +111,129 @@ impl WorkspaceTab {
     }
 }
 
+/// 经验提炼页面独立状态实体（为后续按页面拆出局部刷新实体奠定统一样板）。
+pub struct ExperienceState {
+    pub grid_mode: bool,
+    pub viewing: Option<Row>,
+    pub merge_preview_token: Option<String>,
+    pub merge_preview_text: Option<SharedString>,
+    pub merge_candidates_ids: Vec<String>,
+    pub merge_candidate_groups: usize,
+    pub merge_restore_input: Entity<InputState>,
+    pub search_input: Entity<InputState>,
+}
+
+/// 资产收集与情报配置页面独立状态实体。
+pub struct AssetsState {
+    pub project_input: Entity<InputState>,
+    pub targets_input: Entity<InputState>,
+    pub campaigns: Vec<Row>,
+    pub campaign_detail: Option<SharedString>,
+    pub intel_provider_input: Entity<InputState>,
+    pub intel_secret_input: Entity<InputState>,
+}
+
+/// 流量浏览器页面独立状态实体。
+pub struct TrafficState {
+    pub session_input: Entity<InputState>,
+    pub query_input: Entity<InputState>,
+    pub errors_only: bool,
+    pub hex_mode: bool,
+    pub records: Vec<Row>,
+    /// 与 `records` 一一对应的完整原始 JSON 文本（供详情面板完整展示）。
+    pub raw_records: Vec<String>,
+    pub detail: Option<SharedString>,
+}
+
+/// 设置页面（API 控制台 / 存储清理 / 更新检查）独立状态实体。
+pub struct SettingsState {
+    pub api_method_input: Entity<InputState>,
+    pub api_path_input: Entity<InputState>,
+    pub api_body_input: Entity<InputState>,
+    pub api_response: Option<SharedString>,
+    pub storage_session_input: Entity<InputState>,
+    pub storage_result: Option<SharedString>,
+    pub update_status: SharedString,
+}
+
+/// 模型、供应商、命名链、OAuth 与智能体模型绑定独立状态实体。
+pub struct ModelsState {
+    pub provider_name: Entity<InputState>,
+    pub provider_base_url: Entity<InputState>,
+    pub provider_api_key: Entity<InputState>,
+    pub new_model_provider: Entity<InputState>,
+    pub new_model_id: Entity<InputState>,
+    pub providers: Vec<Row>,
+    pub editing_provider: Option<String>,
+    pub naming_chain: Vec<String>,
+    pub naming_input: Entity<InputState>,
+    pub agent_assignments: HashMap<String, String>,
+    pub agent_model_input: Entity<InputState>,
+    /// 最近一次 OAuth flow_id：provider_name -> flow_id。
+    pub oauth_flows: HashMap<String, String>,
+}
+
+/// MCP 与 Skill 管理页面独立状态实体。
+pub struct McpSkillsState {
+    pub editing_mcp: Option<(String, i64)>,
+    pub mcp_name_input: Entity<InputState>,
+    pub mcp_editor: Entity<TextareaState>,
+    pub skill_query: Entity<InputState>,
+    /// 正在编辑的 Skill：`(skill_id, expected_version, file_path)`。
+    pub editing_skill: Option<(String, i64, String)>,
+    /// Skill 弹窗是否处于只读全文浏览模式（`false` 为编辑模式）。
+    pub skill_preview_mode: bool,
+    /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
+    pub skill_grid_mode: bool,
+    pub skill_editor: Entity<TextareaState>,
+}
+
+/// 代理池与浏览器账号页面独立状态实体。
+pub struct NetworkState {
+    pub proxy_sub_name: Entity<InputState>,
+    pub proxy_sub_url: Entity<InputState>,
+    pub proxy_import_input: Entity<InputState>,
+    pub proxy_version: i64,
+    pub bacc_key_input: Entity<InputState>,
+    pub bacc_name_input: Entity<InputState>,
+    pub bacc_origin_input: Entity<InputState>,
+    pub bacc_version: i64,
+}
+
+/// 任务工作区交互表单与报告独立状态实体（保留 SSE 事件缓冲在 `AppView` 热路径上）。
+pub struct WorkspaceState {
+    pub rename_input: Entity<InputState>,
+    pub session_model_input: Entity<InputState>,
+    pub report: Option<SharedString>,
+    pub question_reply_input: Entity<InputState>,
+    /// 多选提问已勾选的选项下标：question_id -> 下标集合。
+    pub question_choices: HashMap<String, Vec<i64>>,
+    pub side_actor_input: Entity<InputState>,
+    pub side_mission_input: Entity<InputState>,
+}
+
+/// 新建任务弹窗独立状态实体。
+pub struct NewTaskState {
+    pub open: bool,
+    pub mode: String,
+    pub title: Entity<InputState>,
+    pub target: Entity<InputState>,
+    pub mission: Entity<InputState>,
+    pub project_id: Entity<InputState>,
+    pub model: Entity<InputState>,
+    pub excluded: Entity<InputState>,
+    pub no_llm: bool,
+    pub generate_wp: bool,
+    pub error: Option<SharedString>,
+    pub creating: bool,
+}
+
+/// 项目快捷创建表单独立状态实体。
+pub struct ProjectsState {
+    pub name: Entity<InputState>,
+    pub desc: Entity<InputState>,
+}
+
 /// 经验列表加载/检索共用单调序号，防止慢响应覆盖新结果。
 pub(super) static EXPERIENCE_SEQ: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
@@ -142,87 +265,32 @@ pub struct AppView {
     /// 仪表盘 / 设置的键值数据。
     pub metrics: Vec<(String, String)>,
 
-    // 新建任务弹窗
-    pub show_new_task: bool,
-    pub new_task_mode: String,
-    pub new_task_title: Entity<InputState>,
-    pub new_task_target: Entity<InputState>,
-    pub new_task_mission: Entity<InputState>,
-    pub new_task_project_id: Entity<InputState>,
-    pub new_task_model: Entity<InputState>,
-    pub new_task_excluded: Entity<InputState>,
-    pub new_task_no_llm: bool,
-    pub new_task_generate_wp: bool,
-    pub new_task_error: Option<SharedString>,
-    pub creating_task: bool,
-
-    // 专用业务页输入与状态
-    pub project_name: Entity<InputState>,
-    pub project_desc: Entity<InputState>,
-    pub provider_name: Entity<InputState>,
-    pub provider_base_url: Entity<InputState>,
-    pub provider_api_key: Entity<InputState>,
-    pub new_model_provider: Entity<InputState>,
-    pub new_model_id: Entity<InputState>,
-    pub providers: Vec<Row>,
-    pub editing_provider: Option<String>,
-    pub naming_chain: Vec<String>,
-    pub naming_input: Entity<InputState>,
-    pub editing_mcp: Option<(String, i64)>,
-    pub mcp_name_input: Entity<InputState>,
-    pub mcp_editor: Entity<TextareaState>,
-    pub proxy_sub_name: Entity<InputState>,
-    pub proxy_sub_url: Entity<InputState>,
-    pub proxy_import_input: Entity<InputState>,
-    pub proxy_version: i64,
-    pub bacc_key_input: Entity<InputState>,
-    pub bacc_name_input: Entity<InputState>,
-    pub bacc_origin_input: Entity<InputState>,
-    pub bacc_version: i64,
-    pub agent_assignments: HashMap<String, String>,
-    pub agent_model_input: Entity<InputState>,
-    pub skill_query: Entity<InputState>,
-    /// 正在编辑的 Skill：`(skill_id, expected_version, file_path)`。
-    pub editing_skill: Option<(String, i64, String)>,
-    /// Skill 弹窗是否处于只读全文浏览模式（`false` 为编辑模式）。
-    pub skill_preview_mode: bool,
-    /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
-    pub skill_grid_mode: bool,
-    pub skill_editor: Entity<TextareaState>,
-    /// 经验列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
-    pub experience_grid_mode: bool,
-    /// 正在全文浏览的经验条目。
-    pub viewing_experience: Option<Row>,
-    pub rename_input: Entity<InputState>,
-    pub session_model_input: Entity<InputState>,
-    pub asset_project_input: Entity<InputState>,
-    pub asset_targets_input: Entity<InputState>,
-    pub asset_campaigns: Vec<Row>,
-    pub asset_campaign_detail: Option<SharedString>,
-    pub intel_provider_input: Entity<InputState>,
-    pub intel_secret_input: Entity<InputState>,
-    pub traffic_session_input: Entity<InputState>,
-    pub traffic_query_input: Entity<InputState>,
-    pub traffic_errors_only: bool,
-    pub traffic_hex_mode: bool,
-    pub traffic_records: Vec<Row>,
-    /// 与 `traffic_records` 一一对应的完整原始 JSON 文本（供详情面板完整展示）。
-    pub traffic_raw_records: Vec<String>,
-    pub traffic_detail: Option<SharedString>,
-    pub api_method_input: Entity<InputState>,
-    pub api_path_input: Entity<InputState>,
-    pub api_body_input: Entity<InputState>,
-    pub api_response: Option<SharedString>,
-    pub storage_session_input: Entity<InputState>,
-    pub storage_result: Option<SharedString>,
-    pub update_status: SharedString,
+    /// 新建任务弹窗独立状态实体。
+    pub new_task: Entity<NewTaskState>,
+    /// 项目快捷创建表单独立状态实体。
+    pub projects: Entity<ProjectsState>,
+    /// 模型、供应商、命名链与智能体指派独立状态实体。
+    pub models: Entity<ModelsState>,
+    /// MCP 与 Skill 管理页面独立状态实体。
+    pub mcp_skills: Entity<McpSkillsState>,
+    /// 代理池与浏览器账号页面独立状态实体。
+    pub network: Entity<NetworkState>,
+    /// 经验提炼页面独立状态实体。
+    pub experience: Entity<ExperienceState>,
+    /// 任务工作区表单与报告独立状态实体。
+    pub workspace_state: Entity<WorkspaceState>,
+    /// 资产收集与情报配置页面独立状态实体。
+    pub assets: Entity<AssetsState>,
+    /// 流量浏览器页面独立状态实体。
+    pub traffic: Entity<TrafficState>,
+    /// 设置页面独立状态实体。
+    pub settings_page: Entity<SettingsState>,
 
     // 任务工作区
     pub selected: Option<String>,
     pub workspace_tab: WorkspaceTab,
     pub workspace: WorkspaceSummary,
     pub workspace_tabs: HashMap<WorkspaceTab, PageState>,
-    pub workspace_report: Option<SharedString>,
     pub events: Vec<EventRow>,
     pub event_sizes: Rc<Vec<Size<Pixels>>>,
     pub events_scroll: VirtualListScrollHandle,
@@ -230,20 +298,6 @@ pub struct AppView {
     stream_task: Option<Task<()>>,
     _poll_task: Option<Task<()>>,
     pub composer: Entity<InputState>,
-    pub question_reply_input: Entity<InputState>,
-    /// 多选提问已勾选的选项下标：question_id -> 下标集合。
-    pub question_choices: HashMap<String, Vec<i64>>,
-    pub side_actor_input: Entity<InputState>,
-    pub side_mission_input: Entity<InputState>,
-    /// 最近一次 OAuth flow_id：provider_name -> flow_id。
-    pub oauth_flows: HashMap<String, String>,
-    /// 经验合并预览 token 与摘要文本。
-    pub merge_preview_token: Option<String>,
-    pub merge_preview_text: Option<SharedString>,
-    pub merge_candidates_ids: Vec<String>,
-    pub merge_candidate_groups: usize,
-    pub merge_restore_input: Entity<InputState>,
-    pub experience_search_input: Entity<InputState>,
 
     // 启动 / 登录 / 远程后端连接
     pub boot_started: Instant,
@@ -525,6 +579,103 @@ impl AppView {
         let ops = OpsInputs::new(window, cx);
         let subscriptions =
             register_input_subscriptions(window, cx, &auth, &workspace, &resources, &ops);
+        let experience = cx.new(|_| ExperienceState {
+            grid_mode: false,
+            viewing: None,
+            merge_preview_token: None,
+            merge_preview_text: None,
+            merge_candidates_ids: Vec::new(),
+            merge_candidate_groups: 0,
+            merge_restore_input: ops.merge_restore_input,
+            search_input: ops.experience_search_input,
+        });
+        let assets = cx.new(|_| AssetsState {
+            project_input: ops.asset_project_input,
+            targets_input: ops.asset_targets_input,
+            campaigns: Vec::new(),
+            campaign_detail: None,
+            intel_provider_input: ops.intel_provider_input,
+            intel_secret_input: ops.intel_secret_input,
+        });
+        let traffic = cx.new(|_| TrafficState {
+            session_input: ops.traffic_session_input,
+            query_input: ops.traffic_query_input,
+            errors_only: false,
+            hex_mode: false,
+            records: Vec::new(),
+            raw_records: Vec::new(),
+            detail: None,
+        });
+        let settings_page = cx.new(|_| SettingsState {
+            api_method_input: ops.api_method_input,
+            api_path_input: ops.api_path_input,
+            api_body_input: ops.api_body_input,
+            api_response: None,
+            storage_session_input: ops.storage_session_input,
+            storage_result: None,
+            update_status: "尚未检查更新".into(),
+        });
+        let models = cx.new(|_| ModelsState {
+            provider_name: resources.provider_name,
+            provider_base_url: resources.provider_base_url,
+            provider_api_key: resources.provider_api_key,
+            new_model_provider: resources.new_model_provider,
+            new_model_id: resources.new_model_id,
+            providers: Vec::new(),
+            editing_provider: None,
+            naming_chain: Vec::new(),
+            naming_input: resources.naming_input,
+            agent_assignments: HashMap::new(),
+            agent_model_input: resources.agent_model_input,
+            oauth_flows: HashMap::new(),
+        });
+        let mcp_skills = cx.new(|_| McpSkillsState {
+            editing_mcp: None,
+            mcp_name_input: resources.mcp_name_input,
+            mcp_editor: resources.mcp_editor,
+            skill_query: resources.skill_query,
+            editing_skill: None,
+            skill_preview_mode: false,
+            skill_grid_mode: true,
+            skill_editor: resources.skill_editor,
+        });
+        let network = cx.new(|_| NetworkState {
+            proxy_sub_name: resources.proxy_sub_name,
+            proxy_sub_url: resources.proxy_sub_url,
+            proxy_import_input: resources.proxy_import_input,
+            proxy_version: 0,
+            bacc_key_input: resources.bacc_key_input,
+            bacc_name_input: resources.bacc_name_input,
+            bacc_origin_input: resources.bacc_origin_input,
+            bacc_version: 0,
+        });
+        let workspace_state = cx.new(|_| WorkspaceState {
+            rename_input: workspace.rename_input,
+            session_model_input: workspace.session_model_input,
+            report: None,
+            question_reply_input: workspace.question_reply_input,
+            question_choices: HashMap::new(),
+            side_actor_input: workspace.side_actor_input,
+            side_mission_input: workspace.side_mission_input,
+        });
+        let new_task_state = cx.new(|_| NewTaskState {
+            open: false,
+            mode: "src".to_owned(),
+            title: new_task.title,
+            target: new_task.target,
+            mission: new_task.mission,
+            project_id: new_task.project_id,
+            model: new_task.model,
+            excluded: new_task.excluded,
+            no_llm: false,
+            generate_wp: false,
+            error: None,
+            creating: false,
+        });
+        let projects = cx.new(|_| ProjectsState {
+            name: resources.project_name,
+            desc: resources.project_desc,
+        });
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -536,76 +687,20 @@ impl AppView {
             sessions: Vec::new(),
             pages: HashMap::new(),
             metrics: Vec::new(),
-            show_new_task: false,
-            new_task_mode: "src".to_owned(),
-            new_task_title: new_task.title,
-            new_task_target: new_task.target,
-            new_task_mission: new_task.mission,
-            new_task_project_id: new_task.project_id,
-            new_task_model: new_task.model,
-            new_task_excluded: new_task.excluded,
-            new_task_no_llm: false,
-            new_task_generate_wp: false,
-            new_task_error: None,
-            creating_task: false,
-            project_name: resources.project_name,
-            project_desc: resources.project_desc,
-            provider_name: resources.provider_name,
-            provider_base_url: resources.provider_base_url,
-            provider_api_key: resources.provider_api_key,
-            new_model_provider: resources.new_model_provider,
-            new_model_id: resources.new_model_id,
-            providers: Vec::new(),
-            editing_provider: None,
-            naming_chain: Vec::new(),
-            naming_input: resources.naming_input,
-            editing_mcp: None,
-            mcp_name_input: resources.mcp_name_input,
-            mcp_editor: resources.mcp_editor,
-            proxy_sub_name: resources.proxy_sub_name,
-            proxy_sub_url: resources.proxy_sub_url,
-            proxy_import_input: resources.proxy_import_input,
-            proxy_version: 0,
-            bacc_key_input: resources.bacc_key_input,
-            bacc_name_input: resources.bacc_name_input,
-            bacc_origin_input: resources.bacc_origin_input,
-            bacc_version: 0,
-            agent_assignments: HashMap::new(),
-            agent_model_input: resources.agent_model_input,
-            skill_query: resources.skill_query,
-            editing_skill: None,
-            skill_preview_mode: false,
-            skill_grid_mode: true,
-            skill_editor: resources.skill_editor,
-            experience_grid_mode: false,
-            viewing_experience: None,
-            rename_input: workspace.rename_input,
-            session_model_input: workspace.session_model_input,
-            asset_project_input: ops.asset_project_input,
-            asset_targets_input: ops.asset_targets_input,
-            asset_campaigns: Vec::new(),
-            asset_campaign_detail: None,
-            intel_provider_input: ops.intel_provider_input,
-            intel_secret_input: ops.intel_secret_input,
-            traffic_session_input: ops.traffic_session_input,
-            traffic_query_input: ops.traffic_query_input,
-            traffic_errors_only: false,
-            traffic_hex_mode: false,
-            traffic_records: Vec::new(),
-            traffic_raw_records: Vec::new(),
-            traffic_detail: None,
-            api_method_input: ops.api_method_input,
-            api_path_input: ops.api_path_input,
-            api_body_input: ops.api_body_input,
-            api_response: None,
-            storage_session_input: ops.storage_session_input,
-            storage_result: None,
-            update_status: "尚未检查更新".into(),
+            new_task: new_task_state,
+            projects,
+            models,
+            mcp_skills,
+            network,
+            experience,
+            workspace_state,
+            assets,
+            traffic,
+            settings_page,
             selected: None,
             workspace_tab: WorkspaceTab::Events,
             workspace: WorkspaceSummary::default(),
             workspace_tabs: HashMap::new(),
-            workspace_report: None,
             events: Vec::new(),
             event_sizes: Rc::new(Vec::new()),
             events_scroll: VirtualListScrollHandle::new(),
@@ -613,17 +708,6 @@ impl AppView {
             stream_task: None,
             _poll_task: None,
             composer: workspace.composer,
-            question_reply_input: workspace.question_reply_input,
-            question_choices: HashMap::new(),
-            side_actor_input: workspace.side_actor_input,
-            side_mission_input: workspace.side_mission_input,
-            oauth_flows: HashMap::new(),
-            merge_preview_token: None,
-            merge_preview_text: None,
-            merge_candidates_ids: Vec::new(),
-            merge_candidate_groups: 0,
-            merge_restore_input: ops.merge_restore_input,
-            experience_search_input: ops.experience_search_input,
             boot_started: Instant::now(),
             boot_elapsed: None,
             remote_url: auth.remote_url,
@@ -647,7 +731,7 @@ impl AppView {
         use std::sync::atomic::{AtomicU64, Ordering};
 
         static BOOT_SEQ: AtomicU64 = AtomicU64::new(0);
-        static EMBEDDED_URL: OnceLock<String> = OnceLock::new();
+        static EMBEDDED_CLIENT: OnceLock<Client> = OnceLock::new();
 
         let seq = BOOT_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
         self.boot_started = Instant::now();
@@ -669,21 +753,21 @@ impl AppView {
                         client.health().map_err(|err| err.to_string())?;
                         return Ok(client);
                     }
-                    // 进程内复用同一个内嵌后端实例，避免重连时重复启动 Tokio runtime 与监听端口。
-                    if let Some(url) = EMBEDDED_URL.get() {
-                        return Ok::<_, String>(Client::new(url.clone()));
+                    // 进程内复用同一个内嵌后端实例，零 TCP 回环、零端口占用。
+                    if let Some(client) = EMBEDDED_CLIENT.get() {
+                        return Ok::<_, String>(client.clone());
                     }
                     let log = Arc::new(LogSink::open_in(&crate::paths::logs_dir()));
-                    let server_url = match crate::embedded_server::start() {
-                        Ok(url) => url,
+                    let client = match crate::embedded_server::start_in_process() {
+                        Ok(client) => client,
                         Err(err) => {
                             log.append(&format!("内嵌后端启动失败：{err}"));
                             return Err(err);
                         }
                     };
-                    let _ = EMBEDDED_URL.set(server_url.clone());
-                    log.append(&format!("内嵌后端已就绪：{server_url}"));
-                    Ok::<_, String>(Client::new(server_url))
+                    let _ = EMBEDDED_CLIENT.set(client.clone());
+                    log.append(&format!("内嵌后端已就绪：{}", client.base_url()));
+                    Ok::<_, String>(client)
                 })
                 .await;
             this.update(cx, |view, cx| {
@@ -868,12 +952,30 @@ impl AppView {
     }
 
     pub fn close_active_modal(&mut self, cx: &mut Context<Self>) {
-        if self.viewing_experience.take().is_some()
-            || self.editing_skill.take().is_some()
-            || self.editing_mcp.take().is_some()
-            || std::mem::take(&mut self.show_new_task)
-        {
-            self.new_task_error = None;
+        let closed_exp = self.experience.update(cx, |exp, cx| {
+            let had = exp.viewing.take().is_some();
+            if had {
+                cx.notify();
+            }
+            had
+        });
+        let closed_ms = self.mcp_skills.update(cx, |ms, cx| {
+            let had_skill = ms.editing_skill.take().is_some();
+            let had_mcp = ms.editing_mcp.take().is_some();
+            if had_skill || had_mcp {
+                cx.notify();
+            }
+            had_skill || had_mcp
+        });
+        let closed_new_task = self.new_task.update(cx, |nt, cx| {
+            let had = std::mem::take(&mut nt.open);
+            if had {
+                nt.error = None;
+                cx.notify();
+            }
+            had
+        });
+        if closed_exp || closed_ms || closed_new_task {
             cx.notify();
         }
     }
@@ -902,15 +1004,19 @@ impl AppView {
                         if section == Section::Proxies
                             && let Some(ver) = value.get("version").and_then(Value::as_i64)
                         {
-                            view.proxy_version = ver;
+                            view.network.update(cx, |n, _| n.proxy_version = ver);
                         }
                         if section == Section::Agents
                             && let Some(map) = value.get("assignments").and_then(Value::as_object)
                         {
-                            view.agent_assignments = map
+                            let assignments: HashMap<String, String> = map
                                 .iter()
                                 .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
                                 .collect();
+                            view.models.update(cx, |m, cx| {
+                                m.agent_assignments = assignments;
+                                cx.notify();
+                            });
                         }
                         page.rows = Rc::new(pages::rows_from(&value));
                         page.error = None;

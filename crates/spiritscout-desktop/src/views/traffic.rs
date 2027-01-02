@@ -21,18 +21,26 @@ use super::common::{card, empty_hint, section_title, tag};
 
 impl AppView {
     pub(crate) fn render_traffic_page(&self, cx: &mut Context<Self>) -> Div {
+        let (session_input, query_input, errors_only, hex_mode, records, raw_records, detail) = {
+            let t = self.traffic.read(cx);
+            (
+                t.session_input.clone(),
+                t.query_input.clone(),
+                t.errors_only,
+                t.hex_mode,
+                t.records.clone(),
+                t.raw_records.clone(),
+                t.detail.clone(),
+            )
+        };
         let filter_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(
-                    div()
-                        .w(px(240.))
-                        .child(Input::new(&self.traffic_session_input)),
-                )
-                .child(div().flex_1().child(Input::new(&self.traffic_query_input)))
+                .child(div().w(px(240.)).child(Input::new(&session_input)))
+                .child(div().flex_1().child(Input::new(&query_input)))
                 .child(
                     Button::new("traffic-errors-only")
-                        .label(if self.traffic_errors_only {
+                        .label(if errors_only {
                             "仅错误：开"
                         } else {
                             "仅错误：关"
@@ -41,7 +49,7 @@ impl AppView {
                 )
                 .child(
                     Button::new("traffic-hex-mode")
-                        .label(if self.traffic_hex_mode {
+                        .label(if hex_mode {
                             "视图：Hex"
                         } else {
                             "视图：文本"
@@ -56,7 +64,8 @@ impl AppView {
                 ),
         );
 
-        let body = if self.traffic_records.is_empty() {
+        let is_empty = records.is_empty();
+        let body = if is_empty {
             div()
                 .flex_1()
                 .min_h_0()
@@ -68,9 +77,8 @@ impl AppView {
                 .min_h_0()
                 .overflow_y_scroll()
                 .gap(px(6.));
-            for (index, row) in self.traffic_records.iter().enumerate() {
-                let detail = self
-                    .traffic_raw_records
+            for (index, row) in records.iter().enumerate() {
+                let detail_json = raw_records
                     .get(index)
                     .cloned()
                     .unwrap_or_else(|| row.subtitle.clone());
@@ -102,15 +110,13 @@ impl AppView {
                         })
                         .when(!row.tags.is_empty(), |el| el.child(tags))
                         .on_click(cx.listener(move |view, _, _, cx| {
-                            view.select_traffic_detail(detail.clone(), cx)
+                            view.select_traffic_detail(detail_json.clone(), cx)
                         })),
                 );
             }
-            let detail_text = self
-                .traffic_detail
-                .clone()
+            let detail_text = detail
                 .map(|raw| {
-                    if self.traffic_hex_mode {
+                    if hex_mode {
                         format_hex_ascii(raw.as_bytes())
                     } else {
                         raw.to_string()
@@ -133,7 +139,7 @@ impl AppView {
                 .child(detail_pane)
         };
 
-        let hint = if self.traffic_records.is_empty() {
+        let hint = if is_empty {
             Some(card(cx).child(empty_hint(
                 "上方为按项目汇总的流量目录；填入会话 ID 可查询该会话的 HTTP 请求记录。",
                 cx,

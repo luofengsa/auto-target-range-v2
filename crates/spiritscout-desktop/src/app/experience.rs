@@ -38,32 +38,47 @@ impl AppView {
     }
 
     pub fn set_experience_grid_mode(&mut self, grid: bool, cx: &mut Context<Self>) {
-        self.experience_grid_mode = grid;
+        self.experience.update(cx, |exp, cx| {
+            exp.grid_mode = grid;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn clear_experience_merge_candidates(&mut self, cx: &mut Context<Self>) {
-        self.merge_candidates_ids.clear();
-        self.merge_candidate_groups = 0;
-        self.merge_preview_token = None;
-        self.merge_preview_text = None;
+        self.experience.update(cx, |exp, cx| {
+            exp.merge_candidates_ids.clear();
+            exp.merge_candidate_groups = 0;
+            exp.merge_preview_token = None;
+            exp.merge_preview_text = None;
+            cx.notify();
+        });
         self.set_toast("已退出相似候选模式", cx);
         cx.notify();
     }
 
     pub fn open_experience_viewer(&mut self, row: Row, cx: &mut Context<Self>) {
-        self.viewing_experience = Some(row);
+        self.experience.update(cx, |exp, cx| {
+            exp.viewing = Some(row);
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn close_experience_viewer(&mut self, cx: &mut Context<Self>) {
-        self.viewing_experience = None;
+        self.experience.update(cx, |exp, cx| {
+            exp.viewing = None;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn dismiss_experience_merge_preview(&mut self, cx: &mut Context<Self>) {
-        self.merge_preview_token = None;
-        self.merge_preview_text = None;
+        self.experience.update(cx, |exp, cx| {
+            exp.merge_preview_token = None;
+            exp.merge_preview_text = None;
+            cx.notify();
+        });
         cx.notify();
     }
 
@@ -71,7 +86,14 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let merged_id = self.merge_restore_input.read(cx).value().trim().to_owned();
+        let merged_id = self
+            .experience
+            .read(cx)
+            .merge_restore_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
         if merged_id.is_empty() {
             self.set_toast("请填写要撤销的合并记录 ID", cx);
             cx.notify();
@@ -84,8 +106,8 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.merge_restore_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.experience.read(cx).merge_restore_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Experience, cx);
                         view.set_toast("已撤销经验合并", cx);
                     }
@@ -105,7 +127,9 @@ impl AppView {
         };
         let seq = super::EXPERIENCE_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         let query = self
-            .experience_search_input
+            .experience
+            .read(cx)
+            .search_input
             .read(cx)
             .value()
             .trim()
@@ -149,8 +173,8 @@ impl AppView {
 
     /// 清空经验搜索词并恢复全部列表。
     pub fn clear_experience_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.experience_search_input
-            .update(cx, |s, cx| s.set_value("", window, cx));
+        let input = self.experience.read(cx).search_input.clone();
+        input.update(cx, |s, cx| s.set_value("", window, cx));
         self.load_page(Section::Experience, cx);
     }
 
@@ -183,14 +207,20 @@ impl AppView {
                                     .collect::<Vec<_>>()
                             })
                             .unwrap_or_default();
-                        view.merge_candidates_ids = first_ids;
-                        view.merge_candidate_groups = count;
-                        view.merge_preview_token = None;
-                        view.merge_preview_text = if count > 0 {
-                            Some(format!("发现 {count} 组相似候选，可点击「预览首组合并」").into())
-                        } else {
-                            Some("未检测到可合并的相似经验".into())
-                        };
+                        view.experience.update(cx, |exp, cx| {
+                            exp.merge_candidates_ids = first_ids;
+                            exp.merge_candidate_groups = count;
+                            exp.merge_preview_token = None;
+                            exp.merge_preview_text = if count > 0 {
+                                Some(
+                                    format!("发现 {count} 组相似候选，可点击「预览首组合并」")
+                                        .into(),
+                                )
+                            } else {
+                                Some("未检测到可合并的相似经验".into())
+                            };
+                            cx.notify();
+                        });
                         view.set_toast(format!("检测到 {count} 组相似经验候选"), cx);
                     }
                     Err(err) => view.set_toast(format!("查询合并候选失败：{err}"), cx),
@@ -206,12 +236,12 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        if self.merge_candidates_ids.len() < 2 {
+        let ids = self.experience.read(cx).merge_candidates_ids.clone();
+        if ids.len() < 2 {
             self.set_toast("当前没有可预览的候选组", cx);
             cx.notify();
             return;
         }
-        let ids = self.merge_candidates_ids.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.experience_merge_preview(&ids) })
@@ -219,7 +249,7 @@ impl AppView {
             this.update(cx, |view, cx| {
                 match result {
                     Ok(value) => {
-                        view.merge_preview_token = value
+                        let token = value
                             .get("token")
                             .and_then(Value::as_str)
                             .map(str::to_owned);
@@ -246,7 +276,11 @@ impl AppView {
                         } else {
                             lines.join("\n")
                         };
-                        view.merge_preview_text = Some(summary.into());
+                        view.experience.update(cx, |exp, cx| {
+                            exp.merge_preview_token = token;
+                            exp.merge_preview_text = Some(summary.into());
+                            cx.notify();
+                        });
                         view.set_toast("已生成合并预览", cx);
                     }
                     Err(err) => view.set_toast(format!("预览失败：{err}"), cx),
@@ -259,8 +293,8 @@ impl AppView {
     }
 
     pub fn apply_experience_merge(&mut self, cx: &mut Context<Self>) {
-        let (Some(client), Some(token)) = (self.client.clone(), self.merge_preview_token.clone())
-        else {
+        let token = self.experience.read(cx).merge_preview_token.clone();
+        let (Some(client), Some(token)) = (self.client.clone(), token) else {
             self.set_toast("请先生成合并预览", cx);
             cx.notify();
             return;
@@ -272,10 +306,13 @@ impl AppView {
             this.update(cx, |view, cx| {
                 match result {
                     Ok(_) => {
-                        view.merge_preview_token = None;
-                        view.merge_preview_text = None;
-                        view.merge_candidates_ids.clear();
-                        view.merge_candidate_groups = 0;
+                        view.experience.update(cx, |exp, cx| {
+                            exp.merge_preview_token = None;
+                            exp.merge_preview_text = None;
+                            exp.merge_candidates_ids.clear();
+                            exp.merge_candidate_groups = 0;
+                            cx.notify();
+                        });
                         view.load_page(Section::Experience, cx);
                         view.set_toast("经验合并已执行", cx);
                     }

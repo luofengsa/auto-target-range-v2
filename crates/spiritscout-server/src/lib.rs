@@ -13,7 +13,10 @@ pub mod dag;
 pub mod db;
 pub mod executor;
 pub mod gateway;
+pub mod in_process;
 pub mod mcp_client;
+
+pub use in_process::{InProcessTransport, spawn_in_process};
 pub mod models_store;
 pub mod orchestrator;
 pub mod queries;
@@ -183,6 +186,11 @@ pub fn spawn_embedded(cfg: ServerConfig) -> Result<String, String> {
 
 /// 构造 `spiritscout-server` 路由。
 pub fn build_router(config: &ServerConfig) -> Result<Router, String> {
+    build_router_with_state(config).map(|(router, _)| router)
+}
+
+/// 构造 `spiritscout-server` 路由并返回共享 `AppState`（供进程内热路径直调复用）。
+pub fn build_router_with_state(config: &ServerConfig) -> Result<(Router, AppState), String> {
     let resource_db = match &config.resources_db {
         Some(path) => Some(db::ResourceDb::open(path).map_err(|err| err.to_string())?),
         None => None,
@@ -214,6 +222,7 @@ pub fn build_router(config: &ServerConfig) -> Result<Router, String> {
         active_runs: Arc::new(Mutex::new(HashSet::new())),
         enforce_loopback_host: config.enforce_loopback_host,
     };
+    let router_state = state.clone();
     let mut router = Router::new()
         .route("/api/health", get(health))
         .route("/api/updates/health", get(updates::health))
@@ -521,13 +530,14 @@ pub fn build_router(config: &ServerConfig) -> Result<Router, String> {
                 put(assets::save_intel_provider),
             );
     }
-    Ok(router
+    let built = router
         .fallback(not_found_handler)
         .layer(middleware::from_fn_with_state(
             state.clone(),
             security_middleware,
         ))
-        .with_state(state))
+        .with_state(state);
+    Ok((built, router_state))
 }
 
 async fn not_found_handler() -> impl IntoResponse {

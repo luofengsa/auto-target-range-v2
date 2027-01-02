@@ -21,11 +21,19 @@ use super::common::{card, empty_hint, section_title};
 
 impl AppView {
     pub(crate) fn render_proxies_page(&self, cx: &mut Context<Self>) -> Div {
+        let (proxy_sub_name, proxy_sub_url, proxy_import_input) = {
+            let n = self.network.read(cx);
+            (
+                n.proxy_sub_name.clone(),
+                n.proxy_sub_url.clone(),
+                n.proxy_import_input.clone(),
+            )
+        };
         let bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(div().w(px(180.)).child(Input::new(&self.proxy_sub_name)))
-                .child(div().flex_1().child(Input::new(&self.proxy_sub_url)))
+                .child(div().w(px(180.)).child(Input::new(&proxy_sub_name)))
+                .child(div().flex_1().child(Input::new(&proxy_sub_url)))
                 .child(
                     Button::new("proxy-subscribe")
                         .primary()
@@ -53,7 +61,7 @@ impl AppView {
         let import_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(div().flex_1().child(Input::new(&self.proxy_import_input)))
+                .child(div().flex_1().child(Input::new(&proxy_import_input)))
                 .child(
                     Button::new("proxy-import-nodes")
                         .label("导入节点")
@@ -78,13 +86,21 @@ impl AppView {
     }
 
     pub(crate) fn render_browser_accounts_page(&self, cx: &mut Context<Self>) -> Div {
+        let (bacc_key_input, bacc_name_input, bacc_origin_input) = {
+            let n = self.network.read(cx);
+            (
+                n.bacc_key_input.clone(),
+                n.bacc_name_input.clone(),
+                n.bacc_origin_input.clone(),
+            )
+        };
         let create_bar =
             card(cx).p(px(12.)).child(
                 h_flex()
                     .gap(px(8.))
-                    .child(div().w(px(180.)).child(Input::new(&self.bacc_key_input)))
-                    .child(div().w(px(180.)).child(Input::new(&self.bacc_name_input)))
-                    .child(div().flex_1().child(Input::new(&self.bacc_origin_input)))
+                    .child(div().w(px(180.)).child(Input::new(&bacc_key_input)))
+                    .child(div().w(px(180.)).child(Input::new(&bacc_name_input)))
+                    .child(div().flex_1().child(Input::new(&bacc_origin_input)))
                     .child(
                         Button::new("save-bacc")
                             .primary()

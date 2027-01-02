@@ -19,8 +19,13 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let name = self.project_name.read(cx).value().trim().to_owned();
-        let desc = self.project_desc.read(cx).value().trim().to_owned();
+        let (name, desc) = {
+            let p = self.projects.read(cx);
+            (
+                p.name.read(cx).value().trim().to_owned(),
+                p.desc.read(cx).value().trim().to_owned(),
+            )
+        };
         if name.is_empty() {
             self.set_toast("请先输入项目名称", cx);
             cx.notify();
@@ -33,10 +38,12 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.project_name
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.project_desc
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let (pn, pd) = {
+                            let p = view.projects.read(cx);
+                            (p.name.clone(), p.desc.clone())
+                        };
+                        pn.update(cx, |s, cx| s.set_value("", window, cx));
+                        pd.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Projects, cx);
                         view.set_toast("项目已创建", cx);
                     }
@@ -172,14 +179,19 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let name = self.proxy_sub_name.read(cx).value().trim().to_owned();
-        let url = self.proxy_sub_url.read(cx).value().trim().to_owned();
+        let (name, url, version) = {
+            let n = self.network.read(cx);
+            (
+                n.proxy_sub_name.read(cx).value().trim().to_owned(),
+                n.proxy_sub_url.read(cx).value().trim().to_owned(),
+                n.proxy_version,
+            )
+        };
         if name.is_empty() || url.is_empty() {
             self.set_toast("请填写订阅名称和链接", cx);
             cx.notify();
             return;
         }
-        let version = self.proxy_version;
         cx.spawn_in(window, async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.proxy_subscribe(&name, &url, version) })
@@ -187,10 +199,12 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.proxy_sub_name
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.proxy_sub_url
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let (sub_name, sub_url) = {
+                            let n = view.network.read(cx);
+                            (n.proxy_sub_name.clone(), n.proxy_sub_url.clone())
+                        };
+                        sub_name.update(cx, |s, cx| s.set_value("", window, cx));
+                        sub_url.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Proxies, cx);
                         view.set_toast("代理订阅已添加", cx);
                     }
@@ -227,9 +241,15 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let key = self.bacc_key_input.read(cx).value().trim().to_owned();
-        let name = self.bacc_name_input.read(cx).value().trim().to_owned();
-        let origins_raw = self.bacc_origin_input.read(cx).value().to_string();
+        let (key, name, origins_raw, version) = {
+            let n = self.network.read(cx);
+            (
+                n.bacc_key_input.read(cx).value().trim().to_owned(),
+                n.bacc_name_input.read(cx).value().trim().to_owned(),
+                n.bacc_origin_input.read(cx).value().to_string(),
+                n.bacc_version,
+            )
+        };
         let origins: Vec<String> = origins_raw
             .split([',', '，'])
             .map(str::trim)
@@ -241,7 +261,6 @@ impl AppView {
             cx.notify();
             return;
         }
-        let version = self.bacc_version;
         let data = serde_json::json!({ "name": name, "origins": origins });
         cx.spawn_in(window, async move |this, cx| {
             let result = cx
@@ -250,13 +269,18 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.bacc_version = 0;
-                        view.bacc_key_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.bacc_name_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
-                        view.bacc_origin_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let (bk, bn, bo) = view.network.update(cx, |n, cx| {
+                            n.bacc_version = 0;
+                            cx.notify();
+                            (
+                                n.bacc_key_input.clone(),
+                                n.bacc_name_input.clone(),
+                                n.bacc_origin_input.clone(),
+                            )
+                        });
+                        bk.update(cx, |s, cx| s.set_value("", window, cx));
+                        bn.update(cx, |s, cx| s.set_value("", window, cx));
+                        bo.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::BrowserAccounts, cx);
                         view.set_toast("浏览器账号已保存", cx);
                     }
@@ -308,11 +332,13 @@ impl AppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.bacc_version = version;
-        self.bacc_key_input
-            .update(cx, |s, cx| s.set_value(key, window, cx));
-        self.bacc_name_input
-            .update(cx, |s, cx| s.set_value(name, window, cx));
+        let (bk, bn) = self.network.update(cx, |n, cx| {
+            n.bacc_version = version;
+            cx.notify();
+            (n.bacc_key_input.clone(), n.bacc_name_input.clone())
+        });
+        bk.update(cx, |s, cx| s.set_value(key, window, cx));
+        bn.update(cx, |s, cx| s.set_value(name, window, cx));
         self.set_toast("已回填账号标识与名称，补充网站地址后保存", cx);
         cx.notify();
     }
@@ -321,8 +347,21 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let pid = self.asset_project_input.read(cx).value().trim().to_owned();
-        let raw_targets = self.asset_targets_input.read(cx).value().to_string();
+        let pid = self
+            .assets
+            .read(cx)
+            .project_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
+        let raw_targets = self
+            .assets
+            .read(cx)
+            .targets_input
+            .read(cx)
+            .value()
+            .to_string();
         let targets: Vec<String> = raw_targets
             .split([',', '，', '\n'])
             .map(str::trim)
@@ -341,8 +380,8 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.asset_targets_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.assets.read(cx).targets_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_asset_campaigns(cx);
                         view.set_toast("资产收集任务已创建", cx);
                     }
@@ -360,12 +399,21 @@ impl AppView {
             return;
         };
         let provider = self
+            .assets
+            .read(cx)
             .intel_provider_input
             .read(cx)
             .value()
             .trim()
             .to_ascii_lowercase();
-        let secret = self.intel_secret_input.read(cx).value().trim().to_owned();
+        let secret = self
+            .assets
+            .read(cx)
+            .intel_secret_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
         if provider.is_empty() || secret.is_empty() {
             self.set_toast("请填写 Provider 名称和 API Key / Cookie", cx);
             cx.notify();
@@ -380,8 +428,8 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.intel_secret_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.assets.read(cx).intel_secret_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Intelligence, cx);
                         view.set_toast("资产情报 Provider 已保存", cx);
                     }
@@ -398,7 +446,14 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let pid = self.asset_project_input.read(cx).value().trim().to_owned();
+        let pid = self
+            .assets
+            .read(cx)
+            .project_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
         if pid.is_empty() {
             self.set_toast("请先输入项目 ID", cx);
             cx.notify();
@@ -411,11 +466,13 @@ impl AppView {
             this.update(cx, |view, cx| {
                 match result {
                     Ok(value) => {
-                        view.asset_campaigns = pages::rows_from(&value);
-                        view.set_toast(
-                            format!("已加载 {} 个收集任务", view.asset_campaigns.len()),
-                            cx,
-                        );
+                        let rows = pages::rows_from(&value);
+                        let count = rows.len();
+                        view.assets.update(cx, |assets, cx| {
+                            assets.campaigns = rows;
+                            cx.notify();
+                        });
+                        view.set_toast(format!("已加载 {count} 个收集任务"), cx);
                     }
                     Err(err) => view.set_toast(format!("加载收集任务失败：{err}"), cx),
                 }
@@ -481,13 +538,18 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let text = self.proxy_import_input.read(cx).value().trim().to_owned();
+        let (text, version) = {
+            let n = self.network.read(cx);
+            (
+                n.proxy_import_input.read(cx).value().trim().to_owned(),
+                n.proxy_version,
+            )
+        };
         if text.is_empty() {
             self.set_toast("请输入要导入的代理节点 URI", cx);
             cx.notify();
             return;
         }
-        let version = self.proxy_version;
         cx.spawn_in(window, async move |this, cx| {
             let body = serde_json::json!({ "text": text, "version": version });
             let result = cx
@@ -496,8 +558,8 @@ impl AppView {
             this.update_in(cx, |view, window, cx| {
                 match result {
                     Ok(_) => {
-                        view.proxy_import_input
-                            .update(cx, |s, cx| s.set_value("", window, cx));
+                        let input = view.network.read(cx).proxy_import_input.clone();
+                        input.update(cx, |s, cx| s.set_value("", window, cx));
                         view.load_page(Section::Proxies, cx);
                         view.set_toast("代理节点已导入", cx);
                     }
@@ -519,17 +581,18 @@ impl AppView {
                 .background_spawn(async move { client.asset_campaign_targets(&campaign_id) })
                 .await;
             this.update(cx, |view, cx| {
-                view.asset_campaign_detail = Some(
-                    match result {
-                        Ok(value) => serde_json::to_string_pretty(&value)
-                            .unwrap_or_else(|_| value.to_string())
-                            .chars()
-                            .take(2000)
-                            .collect::<String>(),
-                        Err(err) => format!("读取收集目标失败：{err}"),
-                    }
-                    .into(),
-                );
+                let detail = match result {
+                    Ok(value) => serde_json::to_string_pretty(&value)
+                        .unwrap_or_else(|_| value.to_string())
+                        .chars()
+                        .take(2000)
+                        .collect::<String>(),
+                    Err(err) => format!("读取收集目标失败：{err}"),
+                };
+                view.assets.update(cx, |assets, cx| {
+                    assets.campaign_detail = Some(detail.into());
+                    cx.notify();
+                });
                 cx.notify();
             })
             .ok();
@@ -568,17 +631,26 @@ impl AppView {
     }
 
     pub fn toggle_traffic_hex(&mut self, cx: &mut Context<Self>) {
-        self.traffic_hex_mode = !self.traffic_hex_mode;
+        self.traffic.update(cx, |t, cx| {
+            t.hex_mode = !t.hex_mode;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn toggle_traffic_errors(&mut self, cx: &mut Context<Self>) {
-        self.traffic_errors_only = !self.traffic_errors_only;
+        self.traffic.update(cx, |t, cx| {
+            t.errors_only = !t.errors_only;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn select_traffic_detail(&mut self, detail: String, cx: &mut Context<Self>) {
-        self.traffic_detail = Some(detail.into());
+        self.traffic.update(cx, |t, cx| {
+            t.detail = Some(detail.into());
+            cx.notify();
+        });
         cx.notify();
     }
 
@@ -587,7 +659,9 @@ impl AppView {
             return;
         };
         let sid = self
-            .traffic_session_input
+            .traffic
+            .read(cx)
+            .session_input
             .read(cx)
             .value()
             .trim()
@@ -598,8 +672,14 @@ impl AppView {
             cx.notify();
             return;
         }
-        let query = self.traffic_query_input.read(cx).value().to_string();
-        let errors_only = self.traffic_errors_only;
+        let query = self
+            .traffic
+            .read(cx)
+            .query_input
+            .read(cx)
+            .value()
+            .to_string();
+        let errors_only = self.traffic.read(cx).errors_only;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.session_traffic(&sid, &query, errors_only) })
@@ -611,19 +691,22 @@ impl AppView {
                 }
                 match result {
                     Ok(value) => {
-                        view.traffic_records = pages::rows_from(&value);
-                        view.traffic_raw_records = pages::find_items(&value)
+                        let records = pages::rows_from(&value);
+                        let raw_records = pages::find_items(&value)
                             .into_iter()
                             .map(|item| {
                                 serde_json::to_string_pretty(item)
                                     .unwrap_or_else(|_| item.to_string())
                             })
                             .collect();
-                        view.traffic_detail = None;
-                        view.set_toast(
-                            format!("已加载 {} 条流量记录", view.traffic_records.len()),
-                            cx,
-                        );
+                        let count = records.len();
+                        view.traffic.update(cx, |t, cx| {
+                            t.records = records;
+                            t.raw_records = raw_records;
+                            t.detail = None;
+                            cx.notify();
+                        });
+                        view.set_toast(format!("已加载 {count} 条流量记录"), cx);
                     }
                     Err(err) => view.set_toast(format!("加载流量失败：{err}"), cx),
                 }
@@ -638,16 +721,24 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let method = self.api_method_input.read(cx).value().trim().to_owned();
-        let path = self.api_path_input.read(cx).value().trim().to_owned();
-        let body_raw = self.api_body_input.read(cx).value().trim().to_owned();
+        let (method, path, body_raw) = {
+            let sp = self.settings_page.read(cx);
+            (
+                sp.api_method_input.read(cx).value().trim().to_owned(),
+                sp.api_path_input.read(cx).value().trim().to_owned(),
+                sp.api_body_input.read(cx).value().trim().to_owned(),
+            )
+        };
         let body = if body_raw.is_empty() {
             None
         } else {
             match serde_json::from_str::<Value>(&body_raw) {
                 Ok(v) => Some(v),
                 Err(err) => {
-                    self.api_response = Some(format!("请求体 JSON 解析失败：{err}").into());
+                    self.settings_page.update(cx, |sp, cx| {
+                        sp.api_response = Some(format!("请求体 JSON 解析失败：{err}").into());
+                        cx.notify();
+                    });
                     cx.notify();
                     return;
                 }
@@ -658,17 +749,18 @@ impl AppView {
                 .background_spawn(async move { client.raw_request(&method, &path, body.as_ref()) })
                 .await;
             this.update(cx, |view, cx| {
-                view.api_response = Some(
-                    match result {
-                        Ok(value) => {
-                            let text = serde_json::to_string_pretty(&value)
-                                .unwrap_or_else(|_| value.to_string());
-                            text.chars().take(4000).collect::<String>()
-                        }
-                        Err(err) => format!("请求失败：{err}"),
-                    }
-                    .into(),
-                );
+                let text = match result {
+                    Ok(value) => serde_json::to_string_pretty(&value)
+                        .unwrap_or_else(|_| value.to_string())
+                        .chars()
+                        .take(4000)
+                        .collect::<String>(),
+                    Err(err) => format!("请求失败：{err}"),
+                };
+                view.settings_page.update(cx, |sp, cx| {
+                    sp.api_response = Some(text.into());
+                    cx.notify();
+                });
                 cx.notify();
             })
             .ok();
@@ -681,6 +773,8 @@ impl AppView {
             return;
         };
         let sid = self
+            .settings_page
+            .read(cx)
             .storage_session_input
             .read(cx)
             .value()
@@ -696,17 +790,18 @@ impl AppView {
                 .background_spawn(async move { client.session_storage(&sid) })
                 .await;
             this.update(cx, |view, cx| {
-                view.storage_result = Some(
-                    match result {
-                        Ok(value) => serde_json::to_string_pretty(&value)
-                            .unwrap_or_else(|_| value.to_string())
-                            .chars()
-                            .take(1500)
-                            .collect::<String>(),
-                        Err(err) => format!("查询存储失败：{err}"),
-                    }
-                    .into(),
-                );
+                let text = match result {
+                    Ok(value) => serde_json::to_string_pretty(&value)
+                        .unwrap_or_else(|_| value.to_string())
+                        .chars()
+                        .take(1500)
+                        .collect::<String>(),
+                    Err(err) => format!("查询存储失败：{err}"),
+                };
+                view.settings_page.update(cx, |sp, cx| {
+                    sp.storage_result = Some(text.into());
+                    cx.notify();
+                });
                 cx.notify();
             })
             .ok();
@@ -719,6 +814,8 @@ impl AppView {
             return;
         };
         let sid = self
+            .settings_page
+            .read(cx)
             .storage_session_input
             .read(cx)
             .value()
@@ -734,16 +831,17 @@ impl AppView {
                 .background_spawn(async move { client.cleanup_session_storage(&sid, true, true) })
                 .await;
             this.update(cx, |view, cx| {
-                view.storage_result = Some(
-                    match result {
-                        Ok(value) => format!(
-                            "已触发清理：{}",
-                            serde_json::to_string(&value).unwrap_or_default()
-                        ),
-                        Err(err) => format!("清理失败：{err}"),
-                    }
-                    .into(),
-                );
+                let text = match result {
+                    Ok(value) => format!(
+                        "已触发清理：{}",
+                        serde_json::to_string(&value).unwrap_or_default()
+                    ),
+                    Err(err) => format!("清理失败：{err}"),
+                };
+                view.settings_page.update(cx, |sp, cx| {
+                    sp.storage_result = Some(text.into());
+                    cx.notify();
+                });
                 cx.notify();
             })
             .ok();
@@ -755,14 +853,17 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        self.update_status = "正在检查更新…".into();
+        self.settings_page.update(cx, |sp, cx| {
+            sp.update_status = "正在检查更新…".into();
+            cx.notify();
+        });
         cx.notify();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.check_updates() })
                 .await;
             this.update(cx, |view, cx| {
-                view.update_status = match result {
+                let status: gpui_kit::SharedString = match result {
                     Ok(value) => {
                         let available = value
                             .get("update_available")
@@ -780,6 +881,10 @@ impl AppView {
                     }
                     Err(err) => format!("检查更新失败：{err}").into(),
                 };
+                view.settings_page.update(cx, |sp, cx| {
+                    sp.update_status = status;
+                    cx.notify();
+                });
                 cx.notify();
             })
             .ok();
@@ -791,7 +896,7 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let version = self.proxy_version;
+        let version = self.network.read(cx).proxy_version;
         self.set_toast(format!("正在执行代理操作：{op}…"), cx);
         cx.notify();
         cx.spawn(async move |this, cx| {

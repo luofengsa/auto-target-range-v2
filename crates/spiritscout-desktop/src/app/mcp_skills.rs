@@ -24,7 +24,13 @@ impl AppView {
         let Some(client) = self.client.clone() else {
             return;
         };
-        let query = self.skill_query.read(cx).value().to_string();
+        let query = self
+            .mcp_skills
+            .read(cx)
+            .skill_query
+            .read(cx)
+            .value()
+            .to_string();
         let seq = SKILLS_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         self.pages.entry(Section::Skills).or_default().loading = true;
         cx.spawn(async move |this, cx| {
@@ -60,16 +66,19 @@ impl AppView {
             "args": [],
             "enabled": true
         });
-        self.mcp_name_input
-            .update(cx, |s, cx| s.set_value("", window, cx));
-        self.mcp_editor.update(cx, |s, cx| {
+        let (name_input, editor) = self.mcp_skills.update(cx, |ms, cx| {
+            ms.editing_mcp = Some((String::new(), 0));
+            cx.notify();
+            (ms.mcp_name_input.clone(), ms.mcp_editor.clone())
+        });
+        name_input.update(cx, |s, cx| s.set_value("", window, cx));
+        editor.update(cx, |s, cx| {
             s.set_value(
                 serde_json::to_string_pretty(&template).unwrap_or_default(),
                 window,
                 cx,
             )
         });
-        self.editing_mcp = Some((String::new(), 0));
         cx.notify();
     }
 
@@ -92,16 +101,19 @@ impl AppView {
                 match result {
                     Ok(detail) => {
                         let version = detail.get("version").and_then(Value::as_i64).unwrap_or(0);
-                        view.mcp_name_input
-                            .update(cx, |s, cx| s.set_value(name.clone(), window, cx));
-                        view.mcp_editor.update(cx, |s, cx| {
+                        let (name_input, editor) = view.mcp_skills.update(cx, |ms, cx| {
+                            ms.editing_mcp = Some((name.clone(), version));
+                            cx.notify();
+                            (ms.mcp_name_input.clone(), ms.mcp_editor.clone())
+                        });
+                        name_input.update(cx, |s, cx| s.set_value(name, window, cx));
+                        editor.update(cx, |s, cx| {
                             s.set_value(
                                 serde_json::to_string_pretty(&detail).unwrap_or_default(),
                                 window,
                                 cx,
                             )
                         });
-                        view.editing_mcp = Some((name, version));
                     }
                     Err(err) => view.set_toast(format!("读取 MCP 配置失败：{err}"), cx),
                 }
@@ -114,17 +126,26 @@ impl AppView {
 
     pub fn close_mcp_editor(&mut self, cx: &mut Context<Self>) {
         OPEN_MCP_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.editing_mcp = None;
+        self.mcp_skills.update(cx, |ms, cx| {
+            ms.editing_mcp = None;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn save_mcp_editor(&mut self, cx: &mut Context<Self>) {
-        let (Some(client), Some((orig_name, version))) =
-            (self.client.clone(), self.editing_mcp.clone())
-        else {
+        let editing_mcp = self.mcp_skills.read(cx).editing_mcp.clone();
+        let (Some(client), Some((orig_name, version))) = (self.client.clone(), editing_mcp) else {
             return;
         };
-        let typed_name = self.mcp_name_input.read(cx).value().trim().to_owned();
+        let typed_name = self
+            .mcp_skills
+            .read(cx)
+            .mcp_name_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
         let name = if typed_name.is_empty() {
             orig_name
         } else {
@@ -135,7 +156,13 @@ impl AppView {
             cx.notify();
             return;
         }
-        let raw = self.mcp_editor.read(cx).value().to_string();
+        let raw = self
+            .mcp_skills
+            .read(cx)
+            .mcp_editor
+            .read(cx)
+            .value()
+            .to_string();
         let parsed: Value = match serde_json::from_str::<Value>(&raw) {
             Ok(v) if v.is_object() => v,
             Ok(_) => {
@@ -157,7 +184,10 @@ impl AppView {
             this.update(cx, |view, cx| {
                 match result {
                     Ok(_) => {
-                        view.editing_mcp = None;
+                        view.mcp_skills.update(cx, |ms, cx| {
+                            ms.editing_mcp = None;
+                            cx.notify();
+                        });
                         view.load_page(Section::Mcp, cx);
                         view.set_toast(format!("MCP {name} 已保存"), cx);
                     }
@@ -309,12 +339,18 @@ impl AppView {
     }
 
     pub fn toggle_skill_preview_mode(&mut self, cx: &mut Context<Self>) {
-        self.skill_preview_mode = !self.skill_preview_mode;
+        self.mcp_skills.update(cx, |ms, cx| {
+            ms.skill_preview_mode = !ms.skill_preview_mode;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn set_skill_grid_mode(&mut self, grid: bool, cx: &mut Context<Self>) {
-        self.skill_grid_mode = grid;
+        self.mcp_skills.update(cx, |ms, cx| {
+            ms.skill_grid_mode = grid;
+            cx.notify();
+        });
         cx.notify();
     }
 
@@ -364,10 +400,13 @@ impl AppView {
                                     .to_owned();
                                 ("SKILL.md".to_owned(), body)
                             });
-                        view.skill_editor
-                            .update(cx, |s, cx| s.set_value(content, window, cx));
-                        view.skill_preview_mode = preview_mode;
-                        view.editing_skill = Some((skill_id, version, path));
+                        let editor = view.mcp_skills.update(cx, |ms, cx| {
+                            ms.skill_preview_mode = preview_mode;
+                            ms.editing_skill = Some((skill_id, version, path));
+                            cx.notify();
+                            ms.skill_editor.clone()
+                        });
+                        editor.update(cx, |s, cx| s.set_value(content, window, cx));
                     }
                     Err(err) => view.set_toast(format!("读取 Skill 失败：{err}"), cx),
                 }
@@ -380,17 +419,26 @@ impl AppView {
 
     pub fn close_skill_editor(&mut self, cx: &mut Context<Self>) {
         OPEN_SKILL_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.editing_skill = None;
+        self.mcp_skills.update(cx, |ms, cx| {
+            ms.editing_skill = None;
+            cx.notify();
+        });
         cx.notify();
     }
 
     pub fn save_skill_editor(&mut self, cx: &mut Context<Self>) {
-        let (Some(client), Some((skill_id, version, path))) =
-            (self.client.clone(), self.editing_skill.clone())
+        let editing_skill = self.mcp_skills.read(cx).editing_skill.clone();
+        let (Some(client), Some((skill_id, version, path))) = (self.client.clone(), editing_skill)
         else {
             return;
         };
-        let content = self.skill_editor.read(cx).value().to_string();
+        let content = self
+            .mcp_skills
+            .read(cx)
+            .skill_editor
+            .read(cx)
+            .value()
+            .to_string();
         cx.spawn(async move |this, cx| {
             let sid = skill_id.clone();
             let p = path.clone();
@@ -406,7 +454,10 @@ impl AppView {
                             .get("version")
                             .and_then(Value::as_i64)
                             .unwrap_or(version + 1);
-                        view.editing_skill = Some((skill_id, next_ver, path));
+                        view.mcp_skills.update(cx, |ms, cx| {
+                            ms.editing_skill = Some((skill_id, next_ver, path));
+                            cx.notify();
+                        });
                         view.load_skills(cx);
                         view.set_toast("Skill 文件已保存", cx);
                     }

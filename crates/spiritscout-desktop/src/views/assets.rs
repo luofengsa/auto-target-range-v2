@@ -21,21 +21,26 @@ use super::common::{card, empty_hint, section_title, tag};
 
 impl AppView {
     pub(crate) fn render_assets_page(&self, cx: &mut Context<Self>) -> Div {
+        let (project_input, targets_input, campaigns, campaign_detail) = {
+            let assets = self.assets.read(cx);
+            (
+                assets.project_input.clone(),
+                assets.targets_input.clone(),
+                assets.campaigns.clone(),
+                assets.campaign_detail.clone(),
+            )
+        };
         let top_bar = card(cx).p(px(12.)).gap(px(8.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(
-                    div()
-                        .w(px(220.))
-                        .child(Input::new(&self.asset_project_input)),
-                )
+                .child(div().w(px(220.)).child(Input::new(&project_input)))
                 .child(
                     Button::new("load-asset-campaigns")
                         .primary()
                         .label("查收集任务")
                         .on_click(cx.listener(|view, _, _, cx| view.load_asset_campaigns(cx))),
                 )
-                .child(div().flex_1().child(Input::new(&self.asset_targets_input)))
+                .child(div().flex_1().child(Input::new(&targets_input)))
                 .child(
                     Button::new("create-asset-campaign")
                         .label("新建收集任务")
@@ -45,11 +50,12 @@ impl AppView {
                 ),
         );
 
-        let campaigns_section = if self.asset_campaigns.is_empty() {
+        let has_campaigns = !campaigns.is_empty();
+        let campaigns_section = if campaigns.is_empty() {
             div()
         } else {
             let mut list = v_flex().gap(px(6.));
-            for (index, row) in self.asset_campaigns.iter().enumerate() {
+            for (index, row) in campaigns.iter().enumerate() {
                 let cid_start = row.id.clone();
                 let cid_pause = row.id.clone();
                 let cid_resume = row.id.clone();
@@ -162,17 +168,17 @@ impl AppView {
             .gap(px(12.))
             .child(section_title("收集任务检索与创建", cx))
             .child(top_bar)
-            .when(!self.asset_campaigns.is_empty(), |el| {
+            .when(has_campaigns, |el| {
                 el.child(section_title("项目收集任务", cx))
                     .child(campaigns_section)
             })
-            .when(self.asset_campaigns.is_empty(), |el| {
+            .when(!has_campaigns, |el| {
                 el.child(card(cx).child(empty_hint(
                     "输入项目 ID 点击「查收集任务」可管理该项目下的资产收集任务。",
                     cx,
                 )))
             })
-            .when_some(self.asset_campaign_detail.clone(), |el, detail| {
+            .when_some(campaign_detail, |el, detail| {
                 el.child(
                     card(cx)
                         .p(px(12.))
@@ -185,15 +191,18 @@ impl AppView {
     }
 
     pub(crate) fn render_intelligence_page(&self, cx: &mut Context<Self>) -> Div {
+        let (provider_input, secret_input) = {
+            let assets = self.assets.read(cx);
+            (
+                assets.intel_provider_input.clone(),
+                assets.intel_secret_input.clone(),
+            )
+        };
         let bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(
-                    div()
-                        .w(px(260.))
-                        .child(Input::new(&self.intel_provider_input)),
-                )
-                .child(div().flex_1().child(Input::new(&self.intel_secret_input)))
+                .child(div().w(px(260.)).child(Input::new(&provider_input)))
+                .child(div().flex_1().child(Input::new(&secret_input)))
                 .child(
                     Button::new("save-intel-provider")
                         .primary()
