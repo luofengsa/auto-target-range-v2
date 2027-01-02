@@ -225,8 +225,87 @@ fn enqueue_pending_approval(
     Ok(approval_id)
 }
 
-/// 分发执行单个 OpenAI `tool_call`，返回可直接回填给模型的文本结果。
-async fn dispatch_tool_call(session_dir: &Path, agent: &str, mode: &str, call: &Value) -> String {
+/// 等待取消信号触发；若未提供取消通道则永久挂起。
+async fn wait_cancel(cancel: Option<&mut tokio::sync::watch::Receiver<bool>>) {
+    match cancel {
+        Some(rx) => {
+            if *rx.borrow() {
+                return;
+            }
+            while rx.changed().await.is_ok() {
+                if *rx.borrow() {
+                    return;
+                }
+            }
+            std::future::pending::<()>().await
+        }
+        None => std::future::pending::<()>().await,
+    }
+}
+
+fn is_cancelled(cancel: Option<&tokio::sync::watch::Receiver<bool>>) -> bool {
+    cancel.is_some_and(|rx| *rx.borrow())
+}
+
+/// 将本步消耗的 Token 与轮次原子累加至 `session.json`，便于桌面端实时展示。
+fn accumulate_session_usage(
+    session_dir: &Path,
+    prompt_delta: u64,
+    completion_delta: u64,
+    rounds_delta: u64,
+) {
+    if prompt_delta == 0 && completion_delta == 0 && rounds_delta == 0 {
+        return;
+    }
+    let session_path = session_dir.join("session.json");
+    let Ok(text) = std::fs::read_to_string(&session_path) else {
+        return;
+    };
+    let Ok(mut meta) = serde_json::from_str::<Value>(&text) else {
+        return;
+    };
+    if let Some(obj) = meta.as_object_mut() {
+        let prev_prompt = obj
+            .get("prompt_tokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let prev_comp = obj
+            .get("completion_tokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let prev_total = obj.get("tokens").and_then(Value::as_u64).unwrap_or(0);
+        let prev_rounds = obj.get("rounds").and_then(Value::as_u64).unwrap_or(0);
+        let delta_total = prompt_delta.saturating_add(completion_delta);
+        obj.insert(
+            "prompt_tokens".to_owned(),
+            Value::from(prev_prompt.saturating_add(prompt_delta)),
+        );
+        obj.insert(
+            "completion_tokens".to_owned(),
+            Value::from(prev_comp.saturating_add(completion_delta)),
+        );
+        obj.insert(
+            "tokens".to_owned(),
+            Value::from(prev_total.saturating_add(delta_total)),
+        );
+        obj.insert(
+            "rounds".to_owned(),
+            Value::from(prev_rounds.saturating_add(rounds_delta)),
+        );
+        if let Ok(pretty) = serde_json::to_string_pretty(&meta) {
+            let _ = crate::db::write_atomic(&session_path, pretty.as_bytes());
+        }
+    }
+}
+
+/// 分发执行单个 OpenAI `tool_call`，支持传入取消信号及时中止命令或外部 MCP 调用。
+async fn dispatch_tool_call(
+    session_dir: &Path,
+    agent: &str,
+    mode: &str,
+    call: &Value,
+    cancel: Option<tokio::sync::watch::Receiver<bool>>,
+) -> String {
     let func = call.get("function").unwrap_or(&Value::Null);
     let name = func.get("name").and_then(Value::as_str).unwrap_or("");
     let raw_args = func
@@ -305,7 +384,16 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, mode: &str, call: &
                 .and_then(Value::as_u64)
                 .unwrap_or(60)
                 .clamp(1, 600);
-            match run_tool_command(session_dir, agent, program, &cmd_args, timeout_secs).await {
+            match run_tool_command_cancellable(
+                session_dir,
+                agent,
+                program,
+                &cmd_args,
+                timeout_secs,
+                cancel,
+            )
+            .await
+            {
                 Ok(res) => serde_json::to_string(&res).unwrap_or_else(|_| "{}".to_owned()),
                 Err(err) => serde_json::json!({ "error": err.to_string() }).to_string(),
             }
@@ -325,8 +413,14 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, mode: &str, call: &
                 .and_then(Value::as_u64)
                 .unwrap_or(60)
                 .clamp(1, 600);
-            let res =
-                mcp_client::call_http(url, method, params, Duration::from_secs(timeout_secs)).await;
+            let mut cancel_rx = cancel;
+            let res = tokio::select! {
+                r = mcp_client::call_http(url, method, params, Duration::from_secs(timeout_secs)) => Some(r),
+                _ = wait_cancel(cancel_rx.as_mut()) => None,
+            };
+            let Some(res) = res else {
+                return serde_json::json!({ "error": "cancelled", "detail": "会话已中止，MCP 调用已取消" }).to_string();
+            };
             log_event(
                 session_dir,
                 "mcp.called",
@@ -357,14 +451,20 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, mode: &str, call: &
                 .and_then(Value::as_u64)
                 .unwrap_or(60)
                 .clamp(1, 600);
-            let res = mcp_client::call_stdio_once(
-                command,
-                &cmd_args,
-                method,
-                params,
-                Duration::from_secs(timeout_secs),
-            )
-            .await;
+            let mut cancel_rx = cancel;
+            let res = tokio::select! {
+                r = mcp_client::call_stdio_once(
+                    command,
+                    &cmd_args,
+                    method,
+                    params,
+                    Duration::from_secs(timeout_secs),
+                ) => Some(r),
+                _ = wait_cancel(cancel_rx.as_mut()) => None,
+            };
+            let Some(res) = res else {
+                return serde_json::json!({ "error": "cancelled", "detail": "会话已中止，MCP stdio 调用已取消" }).to_string();
+            };
             log_event(
                 session_dir,
                 "mcp.called",
@@ -449,12 +549,13 @@ fn session_paused_or_stopped(session_dir: &Path) -> bool {
     paused || matches!(status, "stopped" | "completed" | "failed")
 }
 
-/// 编排执行上下文（可选的协议类型、注入给模型的资源摘要与会话模式）。
+/// 编排执行上下文（可选的协议类型、注入给模型的资源摘要、会话模式与即时取消信号）。
 #[derive(Debug, Clone, Default)]
 pub struct RunContext {
     pub provider_type: String,
     pub extra_context: String,
     pub mode: String,
+    pub cancel: Option<tokio::sync::watch::Receiver<bool>>,
 }
 
 /// 执行会话 DAG 中所有就绪节点，并在每步落盘 `tasks.json` 与 `audit.jsonl`。
@@ -494,13 +595,14 @@ pub async fn run_dag_with_context(
     };
     let is_anthropic = ctx.provider_type.to_lowercase().contains("anthropic")
         || base_url.to_lowercase().contains("anthropic.com");
-    while !session_paused_or_stopped(session_dir) {
+    let mut cancel_rx = ctx.cancel.clone();
+    while !session_paused_or_stopped(session_dir) && !is_cancelled(cancel_rx.as_ref()) {
         let ready = dag.ready_nodes();
         if ready.is_empty() {
             break;
         }
         for node_id in ready {
-            if session_paused_or_stopped(session_dir) {
+            if session_paused_or_stopped(session_dir) || is_cancelled(cancel_rx.as_ref()) {
                 break;
             }
             let (title, agent) = dag
@@ -529,26 +631,38 @@ pub async fn run_dag_with_context(
 
             let mut total_prompt_tokens = 0u64;
             let mut total_completion_tokens = 0u64;
+            let mut node_rounds = 0u64;
             let mut node_result: Result<String, String> = Ok(String::new());
             let mut paused_mid_node = false;
+            let mut cancelled_mid_node = false;
 
             if is_anthropic {
-                match gateway::chat_anthropic(
-                    base_url,
-                    api_key,
-                    model,
-                    &system_prompt,
-                    &title,
-                    2048,
-                )
-                .await
-                {
-                    Ok(resp) => {
+                let res = tokio::select! {
+                    r = gateway::chat_anthropic(
+                        base_url,
+                        api_key,
+                        model,
+                        &system_prompt,
+                        &title,
+                        2048,
+                    ) => Some(r),
+                    _ = wait_cancel(cancel_rx.as_mut()) => None,
+                };
+                match res {
+                    None => cancelled_mid_node = true,
+                    Some(Ok(resp)) => {
                         total_prompt_tokens = resp.prompt_tokens;
                         total_completion_tokens = resp.completion_tokens;
+                        node_rounds = 1;
+                        accumulate_session_usage(
+                            session_dir,
+                            resp.prompt_tokens,
+                            resp.completion_tokens,
+                            1,
+                        );
                         node_result = Ok(resp.content.unwrap_or_default());
                     }
-                    Err(err) => node_result = Err(err),
+                    Some(Err(err)) => node_result = Err(err),
                 }
             } else {
                 let mut messages = vec![
@@ -568,22 +682,39 @@ pub async fn run_dag_with_context(
                 let tools = default_tools_schema();
 
                 loop {
+                    if is_cancelled(cancel_rx.as_ref()) {
+                        cancelled_mid_node = true;
+                        break;
+                    }
                     if session_paused_or_stopped(session_dir) {
                         paused_mid_node = true;
                         break;
                     }
-                    match gateway::chat_with_tools(
-                        base_url,
-                        api_key,
-                        model,
-                        &messages,
-                        Some(&tools),
-                    )
-                    .await
-                    {
+                    let res = tokio::select! {
+                        r = gateway::chat_with_tools(
+                            base_url,
+                            api_key,
+                            model,
+                            &messages,
+                            Some(&tools),
+                        ) => Some(r),
+                        _ = wait_cancel(cancel_rx.as_mut()) => None,
+                    };
+                    let Some(res) = res else {
+                        cancelled_mid_node = true;
+                        break;
+                    };
+                    match res {
                         Ok(resp) => {
                             total_prompt_tokens += resp.prompt_tokens;
                             total_completion_tokens += resp.completion_tokens;
+                            node_rounds += 1;
+                            accumulate_session_usage(
+                                session_dir,
+                                resp.prompt_tokens,
+                                resp.completion_tokens,
+                                1,
+                            );
                             if resp.tool_calls.is_empty() {
                                 node_result = Ok(resp.content.unwrap_or_default());
                                 break;
@@ -595,6 +726,10 @@ pub async fn run_dag_with_context(
                                 tool_call_id: None,
                             });
                             for (idx, call) in resp.tool_calls.iter().enumerate() {
+                                if is_cancelled(cancel_rx.as_ref()) {
+                                    cancelled_mid_node = true;
+                                    break;
+                                }
                                 if session_paused_or_stopped(session_dir) {
                                     paused_mid_node = true;
                                     break;
@@ -616,9 +751,14 @@ pub async fn run_dag_with_context(
                                     &agent,
                                     serde_json::json!({ "node_id": node_id, "call_id": call_id, "tool": tool_name }),
                                 );
-                                let output =
-                                    dispatch_tool_call(session_dir, &agent, &session_mode, call)
-                                        .await;
+                                let output = dispatch_tool_call(
+                                    session_dir,
+                                    &agent,
+                                    &session_mode,
+                                    call,
+                                    cancel_rx.clone(),
+                                )
+                                .await;
                                 messages.push(ChatMessage {
                                     role: "tool".to_owned(),
                                     content: Some(output),
@@ -626,7 +766,7 @@ pub async fn run_dag_with_context(
                                     tool_call_id: Some(call_id),
                                 });
                             }
-                            if paused_mid_node {
+                            if paused_mid_node || cancelled_mid_node {
                                 break;
                             }
                         }
@@ -638,14 +778,19 @@ pub async fn run_dag_with_context(
                 }
             }
 
-            if paused_mid_node {
+            if cancelled_mid_node || paused_mid_node {
                 dag.set_status(&node_id, NodeStatus::Pending, None);
                 dag.save_to_session(session_dir)?;
+                let event = if cancelled_mid_node {
+                    "task.cancelled"
+                } else {
+                    "task.paused"
+                };
                 log_event(
                     session_dir,
-                    "task.paused",
+                    event,
                     &agent,
-                    serde_json::json!({ "node_id": node_id }),
+                    serde_json::json!({ "node_id": node_id, "rounds": node_rounds }),
                 );
                 break;
             }
@@ -715,12 +860,25 @@ pub async fn run_tool_command(
     args: &[String],
     timeout_secs: u64,
 ) -> Result<executor::ExecResult, std::io::Error> {
-    let result = executor::run_command(
+    run_tool_command_cancellable(session_dir, agent, program, args, timeout_secs, None).await
+}
+
+/// 辅助：支持合作式取消信号执行本地受控命令并记录审计日志。
+pub async fn run_tool_command_cancellable(
+    session_dir: &Path,
+    agent: &str,
+    program: &str,
+    args: &[String],
+    timeout_secs: u64,
+    cancel: Option<tokio::sync::watch::Receiver<bool>>,
+) -> Result<executor::ExecResult, std::io::Error> {
+    let result = executor::run_command_cancellable(
         program,
         args,
         Some(session_dir),
         Duration::from_secs(timeout_secs),
         20_000,
+        cancel,
     )
     .await?;
     log_event(
@@ -731,6 +889,7 @@ pub async fn run_tool_command(
             "program": program,
             "exit_code": result.exit_code,
             "timed_out": result.timed_out,
+            "cancelled": result.cancelled,
             "duration_ms": result.duration_ms,
         }),
     );
@@ -799,6 +958,88 @@ mod tests {
         assert_eq!(reports[1].node_id, "n2");
         assert!(dir.join("tasks.json").is_file());
         assert!(dir.join("audit.jsonl").is_file());
+        let meta: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("session.json")).unwrap())
+                .unwrap();
+        assert_eq!(meta.get("prompt_tokens").and_then(Value::as_u64), Some(20));
+        assert_eq!(
+            meta.get("completion_tokens").and_then(Value::as_u64),
+            Some(10)
+        );
+        assert_eq!(meta.get("tokens").and_then(Value::as_u64), Some(30));
+        assert_eq!(meta.get("rounds").and_then(Value::as_u64), Some(2));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn cancel_signal_aborts_in_flight_llm_request_promptly() {
+        let mock = Router::new().route(
+            "/v1/chat/completions",
+            post(|| async {
+                tokio::time::sleep(Duration::from_secs(15)).await;
+                Json(serde_json::json!({
+                    "choices": [{ "message": { "content": "late" } }],
+                    "usage": { "prompt_tokens": 1, "completion_tokens": 1 }
+                }))
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, mock).await;
+        });
+
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-orch-cancel");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("session.json"),
+            r#"{"status":"running","paused":false}"#,
+        )
+        .unwrap();
+
+        let mut dag = TaskGraph::new(vec![DagNode {
+            id: "n1".to_owned(),
+            title: "slow step".to_owned(),
+            agent: "web".to_owned(),
+            deps: vec![],
+            status: NodeStatus::Pending,
+            output: String::new(),
+        }])
+        .unwrap();
+
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        let ctx = RunContext {
+            cancel: Some(rx),
+            ..RunContext::default()
+        };
+        let started = std::time::Instant::now();
+        let cancel_task = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(80)).await;
+            let _ = tx.send(true);
+        });
+        let reports = run_dag_with_context(
+            &dir,
+            &mut dag,
+            &format!("http://{addr}/v1"),
+            "sk-x",
+            "m",
+            &ctx,
+        )
+        .await
+        .unwrap();
+        let _ = cancel_task.await;
+        assert!(reports.is_empty());
+        assert_eq!(dag.nodes[0].status, NodeStatus::Pending);
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "取消应迅速中断阻塞中的 LLM 调用，实际 {:?}",
+            started.elapsed()
+        );
+        let audit = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+        assert!(audit.contains("task.cancelled"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -895,7 +1136,7 @@ mod tests {
             )
             .unwrap();
 
-            let out = dispatch_tool_call(&dir, "web", mode, &make_echo_tool_call()).await;
+            let out = dispatch_tool_call(&dir, "web", mode, &make_echo_tool_call(), None).await;
             let parsed: Value = serde_json::from_str(&out).unwrap();
             assert_eq!(parsed.get("exit_code").and_then(Value::as_i64), Some(0));
             assert!(
@@ -930,7 +1171,7 @@ mod tests {
 
         let call = make_echo_tool_call();
         // 未审批时拦截（大小写不敏感）
-        let blocked = dispatch_tool_call(&dir, "web", "SRC", &call).await;
+        let blocked = dispatch_tool_call(&dir, "web", "SRC", &call, None).await;
         let blocked_val: Value = serde_json::from_str(&blocked).unwrap();
         assert_eq!(
             blocked_val.get("error").and_then(Value::as_str),
@@ -987,7 +1228,7 @@ mod tests {
         .unwrap();
 
         // 再次调用应放行执行
-        let allowed = dispatch_tool_call(&dir, "web", "src", &call).await;
+        let allowed = dispatch_tool_call(&dir, "web", "src", &call, None).await;
         let allowed_val: Value = serde_json::from_str(&allowed).unwrap();
         assert_eq!(
             allowed_val.get("exit_code").and_then(Value::as_i64),

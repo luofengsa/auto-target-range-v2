@@ -83,7 +83,8 @@ fn workspace_session_dir(state: &AppState, session_id: &str) -> Result<PathBuf, 
         )
             .into_response());
     }
-    let dir = reader.root().join("sessions").join(session_id);
+    let sessions_root = reader.root().join("sessions");
+    let dir = sessions_root.join(session_id);
     if !dir.is_dir() {
         return Err((
             StatusCode::NOT_FOUND,
@@ -91,7 +92,13 @@ fn workspace_session_dir(state: &AppState, session_id: &str) -> Result<PathBuf, 
         )
             .into_response());
     }
-    Ok(dir)
+    crate::api_error::ensure_within_root(&sessions_root, &dir).map_err(|msg| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "detail": msg })),
+        )
+            .into_response()
+    })
 }
 
 fn append_audit(dir: &Path, event_type: &str, actor: &str, payload: Value) {
@@ -121,13 +128,8 @@ fn read_meta(dir: &Path) -> Value {
 
 fn write_meta(dir: &Path, value: &Value) -> Result<(), Response> {
     let text = serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string());
-    crate::db::write_atomic(&dir.join("session.json"), text.as_bytes()).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": e.to_string() })),
-        )
-            .into_response()
-    })
+    crate::db::write_atomic(&dir.join("session.json"), text.as_bytes())
+        .map_err(|e| crate::api_error::internal_error("保存会话状态", e))
 }
 
 pub async fn create_session(
@@ -154,11 +156,7 @@ pub async fn create_session(
     let session_id = format!("sess_{nanos}_{seq}");
     let dir = reader.root().join("sessions").join(&session_id);
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": e.to_string() })),
-        )
-            .into_response();
+        return crate::api_error::internal_error("创建会话目录", e);
     }
     let meta = serde_json::json!({
         "session_id": session_id,
@@ -196,14 +194,11 @@ pub async fn delete_session(
         Ok(d) => d,
         Err(resp) => return resp,
     };
+    state.cancel_run(&session_id);
     state.traffic_proxies.stop(&session_id);
     match std::fs::remove_dir_all(&dir) {
         Ok(()) => Json(serde_json::json!({ "deleted": session_id })).into_response(),
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": e.to_string() })),
-        )
-            .into_response(),
+        Err(e) => crate::api_error::internal_error("删除会话", e),
     }
 }
 
@@ -275,6 +270,11 @@ pub async fn control_session(
             _ => {}
         }
     }
+    let signalled = if matches!(action, "pause" | "stop") {
+        state.cancel_run(&session_id)
+    } else {
+        false
+    };
     if let Err(resp) = write_meta(&dir, &meta) {
         return resp;
     }
@@ -282,7 +282,7 @@ pub async fn control_session(
         &dir,
         &format!("session.{action}"),
         "user",
-        serde_json::json!({}),
+        serde_json::json!({ "cancelled_active_run": signalled }),
     );
     Json(meta).into_response()
 }
@@ -506,11 +506,7 @@ pub async fn create_side_session(
     let side_id = format!("side_{nanos}_{seq}");
     let dir = reader.root().join("sessions").join(&side_id);
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": e.to_string() })),
-        )
-            .into_response();
+        return crate::api_error::internal_error("创建会话目录", e);
     }
     let meta = serde_json::json!({
         "session_id": side_id,
@@ -826,7 +822,7 @@ pub async fn trigger_dag_run(
         Ok(d) => d,
         Err(resp) => return resp,
     };
-    let Some(_run_guard) = state.try_acquire_run(&session_id) else {
+    let Some((_run_guard, cancel_rx)) = state.try_acquire_run(&session_id) else {
         return (
             StatusCode::CONFLICT,
             Json(serde_json::json!({ "detail": "当前会话已有任务正在运行" })),
@@ -872,6 +868,7 @@ pub async fn trigger_dag_run(
         provider_type,
         extra_context: build_resource_context(&state, mission_hint),
         mode,
+        cancel: Some(cancel_rx),
     };
     match crate::orchestrator::run_dag_with_context(
         &dir, &mut dag, &base_url, &api_key, &model, &ctx,
@@ -884,11 +881,7 @@ pub async fn trigger_dag_run(
             "executed": reports,
         }))
         .into_response(),
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": e.to_string() })),
-        )
-            .into_response(),
+        Err(e) => crate::api_error::internal_error("执行 DAG 编排", e),
     }
 }
 
@@ -947,7 +940,7 @@ mod tests {
             resources: crate::system_resources::ResourceMonitor::new(),
             traffic_proxies: crate::traffic_proxy::ProxyRegistry::new(),
             active_runs: std::sync::Arc::new(std::sync::Mutex::new(
-                std::collections::HashSet::new(),
+                std::collections::HashMap::new(),
             )),
             enforce_loopback_host: true,
         };

@@ -496,6 +496,18 @@ impl Client {
         read_bytes(response)
     }
 
+    /// 导出会话完整 Markdown 报告（`GET /api/sessions/{id}/report.md`）。
+    pub fn export_session_report_md(&self, session_id: &str) -> ApiResult<Vec<u8>> {
+        let path = format!(
+            "/api/sessions/{}/report.md",
+            encode_path_segment(session_id)
+        );
+        let response = self
+            .transport
+            .request("GET", &path, None, "text/markdown")?;
+        read_bytes(response)
+    }
+
     /// 查询流量记录（`GET /api/traffic`）。
     pub fn traffic_capabilities(&self) -> ApiResult<Value> {
         self.get_json("/api/traffic/capabilities")

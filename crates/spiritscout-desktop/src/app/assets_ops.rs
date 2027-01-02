@@ -635,7 +635,6 @@ impl AppView {
             t.hex_mode = !t.hex_mode;
             cx.notify();
         });
-        cx.notify();
     }
 
     pub fn toggle_traffic_errors(&mut self, cx: &mut Context<Self>) {
@@ -643,7 +642,6 @@ impl AppView {
             t.errors_only = !t.errors_only;
             cx.notify();
         });
-        cx.notify();
     }
 
     pub fn select_traffic_detail(&mut self, detail: String, cx: &mut Context<Self>) {
@@ -651,7 +649,6 @@ impl AppView {
             t.detail = Some(detail.into());
             cx.notify();
         });
-        cx.notify();
     }
 
     pub fn load_session_traffic(&mut self, cx: &mut Context<Self>) {
@@ -761,7 +758,6 @@ impl AppView {
                     sp.api_response = Some(text.into());
                     cx.notify();
                 });
-                cx.notify();
             })
             .ok();
         })

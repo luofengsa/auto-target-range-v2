@@ -420,11 +420,7 @@ pub async fn login(State(state): State<AppState>, Json(payload): Json<LoginPaylo
             }
             resp
         }
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("签发会话令牌", err),
     }
 }
 

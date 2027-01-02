@@ -1,7 +1,26 @@
 # 更新日志
 
-项目采用 `主版本.次版本.修订号`。当前版本为 **2.2.0**，版本唯一来源是
+项目采用 `主版本.次版本.修订号`。当前版本为 **2.3.0**，版本唯一来源是
 根目录 `Cargo.toml` 的 `[workspace.package].version`；桌面端、内嵌后端与 Windows 打包脚本共用该值。
+
+## [2.3.0] - 2027-01-02
+
+**功能体验与工程护城河全面升级：落地每会话即时取消与实时 Token/轮次累加、会话 Markdown 报告导出、高频交互闭环（任务筛选、`Ctrl+K` 快切、一键复制）、统一错误脱敏与防软链路径边界、6 个重业务页面独立 `impl Render` 子视图下沉、受控 Mock 多轮离线评测集及发布流无头 `probe` 冒烟。**
+
+- **会话即时取消与实时用量累加**：
+  - `spiritscout-server`（`lib.rs` / `sessions_mgr.rs` / `orchestrator.rs` / `executor.rs`）：将 `AppState::active_runs` 升级为每会话 `tokio::sync::watch` 取消通道；调用 `stop` / `pause` / `delete` 时立即广播取消信号，经 `tokio::select!` 瞬时中断阻塞中的 LLM HTTP 请求、MCP 调用与外部命令子进程（`executor::run_command_cancellable`，实测取消耗时 ~70ms）；每轮 LLM 调用自动将 `prompt_tokens`、`completion_tokens`、`tokens`、`rounds` 原子累加至 `session.json`。
+  - `spiritscout-desktop`（`views/workspace.rs`）：任务工作区顶栏实时展示 `DAG 完成/总数` 进度与 `第 R 轮 · N tok` 统计。
+- **报告导出、高频筛选、`Ctrl+K` 快切与一键复制**：
+  - `spiritscout-server`（`queries/mod.rs` / `lib.rs`）与 `spiritscout-api`：新增 `GET /api/sessions/{session_id}/report.md` 与 `export_session_report_md`（优先返回现成报告，缺失时自动汇总 `session.json`、`tasks.json` 与 `audit.jsonl` 动态合成完整 Markdown）。
+  - `spiritscout-desktop`（`main.rs` / `app/` / `views/`）：新增 `Ctrl+K` 全局页面/会话快切弹窗、任务列表关键词与模式（`全部`/`SRC`/`CTF`/`竞赛`）实时筛选、工作区「导出报告」至 `resources/exports/`，以及审批参数、最近日志、会话报告与流量详情一键复制到剪贴板。
+- **统一错误脱敏、防软链路径边界与发布无头冒烟**：
+  - 新增 `spiritscout-server/src/api_error.rs`：全服务端 HTTP 500 经 `internal_error` 收口（服务端记录完整错误、对外返回脱敏中文提示与 `internal_error` 码）；工作区会话路径经 `ensure_within_root` 做 `canonicalize` 根目录锚定，阻断路径穿越与软链逃逸。
+  - `.github/workflows/windows-release.yml`：在发布门禁 `gate` 接入 `cargo run -p spiritscout-desktop --bin probe --locked` 无头零端口启动冒烟。
+- **桌面端 6 个重业务页面下沉独立 `impl Render` 子视图**：
+  - 新增 `crates/spiritscout-desktop/src/views/sub_views.rs`：将流量、经验、设置、资产、MCP、Skill 升级为各自实现 `impl Render` 并仅 `cx.observe` 所属域状态的 GPUI 子视图实体（`TrafficPageView` / `ExperiencePageView` / `SettingsPageView` / `AssetsPageView` / `McpPageView` / `SkillsPageView`），页内交互仅局部重绘不再触发顶层 `AppView` 全窗重排。
+- **纯离线 Mock 多轮评测集**：
+  - `crates/spiritscout-server/tests/benchmark_baseline.rs`：扩充零外部网络的 Mock LLM 多轮工具调用 DAG 编排、Token 精确累加（`95`）、SRC 审批拦截命中率（`1.0`）、即时取消延迟（`69 ms`）与报告导出自动化评测。
+- **验证状态**：`cargo fmt`、`cargo clippy --workspace --all-targets --locked -- -D warnings` 零告警；`spiritscout-api --no-default-features` 编译通过；全工作区 **93/93** 测试通过（`api` 13、`desktop` 31、`server` 48 + `benchmark_baseline` 1）；`.\benchmarks\run-baseline.ps1`（含无头 `probe`）全绿。
 
 ## [2.2.0] - 2027-01-02
 

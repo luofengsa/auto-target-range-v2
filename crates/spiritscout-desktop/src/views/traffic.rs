@@ -114,6 +114,7 @@ impl AppView {
                         })),
                 );
             }
+            let copy_detail = detail.clone().map(|s| s.to_string()).unwrap_or_default();
             let detail_text = detail
                 .map(|raw| {
                     if hex_mode {
@@ -123,14 +124,37 @@ impl AppView {
                     }
                 })
                 .unwrap_or_else(|| "点击上方任意一条流量记录查看详情".to_owned());
-            let detail_pane = card(cx).h(px(180.)).p(px(12.)).child(
-                v_flex()
-                    .id("traffic-detail-scroll")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .text_size(px(theme::FONT_SIZE_SUB))
-                    .child(detail_text),
-            );
+            let detail_pane = card(cx)
+                .h(px(200.))
+                .p(px(12.))
+                .gap(px(6.))
+                .child(
+                    h_flex()
+                        .justify_between()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .text_size(px(theme::FONT_SIZE_SUB))
+                                .text_color(cx.theme().muted_foreground)
+                                .child("选中记录详情"),
+                        )
+                        .child(
+                            Button::new("copy-traffic-detail")
+                                .label("复制详情")
+                                .on_click(cx.listener(move |view, _, _, cx| {
+                                    view.copy_to_clipboard("流量详情", copy_detail.clone(), cx)
+                                })),
+                        ),
+                )
+                .child(
+                    v_flex()
+                        .id("traffic-detail-scroll")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .text_size(px(theme::FONT_SIZE_SUB))
+                        .child(detail_text),
+                );
             v_flex()
                 .flex_1()
                 .min_h_0()

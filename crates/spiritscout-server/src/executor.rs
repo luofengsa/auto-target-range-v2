@@ -18,6 +18,7 @@ const PIPE_DRAIN_TIMEOUT: Duration = Duration::from_secs(1);
 pub struct ExecResult {
     pub exit_code: Option<i32>,
     pub timed_out: bool,
+    pub cancelled: bool,
     pub duration_ms: u64,
     pub stdout: String,
     pub stderr: String,
@@ -32,6 +33,46 @@ pub async fn run_command(
     timeout: Duration,
     max_output_bytes: usize,
 ) -> Result<ExecResult, std::io::Error> {
+    run_command_cancellable(program, args, cwd, timeout, max_output_bytes, None).await
+}
+
+async fn wait_for_cancel(cancel: Option<&mut tokio::sync::watch::Receiver<bool>>) {
+    match cancel {
+        Some(rx) => {
+            if *rx.borrow() {
+                return;
+            }
+            while rx.changed().await.is_ok() {
+                if *rx.borrow() {
+                    return;
+                }
+            }
+            std::future::pending::<()>().await
+        }
+        None => std::future::pending::<()>().await,
+    }
+}
+
+/// 在指定工作目录运行外部命令，支持超时回收、输出截断以及合作式取消信号即时终止子进程。
+pub async fn run_command_cancellable(
+    program: &str,
+    args: &[String],
+    cwd: Option<&Path>,
+    timeout: Duration,
+    max_output_bytes: usize,
+    cancel: Option<tokio::sync::watch::Receiver<bool>>,
+) -> Result<ExecResult, std::io::Error> {
+    if cancel.as_ref().is_some_and(|rx| *rx.borrow()) {
+        return Ok(ExecResult {
+            exit_code: None,
+            timed_out: false,
+            cancelled: true,
+            duration_ms: 0,
+            stdout: String::new(),
+            stderr: "任务已取消，命令未执行".to_owned(),
+            truncated: false,
+        });
+    }
     let limit = if max_output_bytes == 0 {
         DEFAULT_MAX_OUTPUT_BYTES
     } else {
@@ -54,12 +95,22 @@ pub async fn run_command(
     let mut read_stdout = tokio::spawn(async move { read_bounded(stdout_pipe.take(), cap).await });
     let mut read_stderr = tokio::spawn(async move { read_bounded(stderr_pipe.take(), cap).await });
 
-    let (status, timed_out) = match tokio::time::timeout(timeout, child.wait()).await {
-        Ok(res) => (res.ok(), false),
-        Err(_) => {
+    let mut cancel_rx = cancel;
+    let (status, timed_out, cancelled) = tokio::select! {
+        res = tokio::time::timeout(timeout, child.wait()) => {
+            match res {
+                Ok(wait_res) => (wait_res.ok(), false, false),
+                Err(_) => {
+                    let _ = child.kill().await;
+                    let _ = tokio::time::timeout(PIPE_DRAIN_TIMEOUT, child.wait()).await;
+                    (None, true, false)
+                }
+            }
+        }
+        _ = wait_for_cancel(cancel_rx.as_mut()) => {
             let _ = child.kill().await;
             let _ = tokio::time::timeout(PIPE_DRAIN_TIMEOUT, child.wait()).await;
-            (None, true)
+            (None, false, true)
         }
     };
 
@@ -85,6 +136,7 @@ pub async fn run_command(
     Ok(ExecResult {
         exit_code: status.and_then(|s| s.code()),
         timed_out,
+        cancelled,
         duration_ms: start.elapsed().as_millis() as u64,
         stdout,
         stderr,
@@ -137,7 +189,35 @@ mod tests {
             .await
             .unwrap();
         assert!(!res.timed_out);
+        assert!(!res.cancelled);
         assert_eq!(res.exit_code, Some(0));
         assert!(res.stdout.contains("spiritscout-ok"));
+    }
+
+    #[tokio::test]
+    async fn cancellable_command_aborts_immediately_on_signal() {
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        let (prog, args) = if cfg!(windows) {
+            (
+                "ping",
+                vec!["-n".to_owned(), "20".to_owned(), "127.0.0.1".to_owned()],
+            )
+        } else {
+            ("sleep", vec!["20".to_owned()])
+        };
+        let handle = tokio::spawn(async move {
+            run_command_cancellable(prog, &args, None, Duration::from_secs(20), 4096, Some(rx))
+                .await
+        });
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        let _ = tx.send(true);
+        let res = handle.await.unwrap().unwrap();
+        assert!(res.cancelled, "收到取消信号后应标记 cancelled=true");
+        assert!(!res.timed_out);
+        assert!(
+            res.duration_ms < 5_000,
+            "取消应即时终止子进程而非等待超时，实际 {}ms",
+            res.duration_ms
+        );
     }
 }

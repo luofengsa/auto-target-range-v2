@@ -758,4 +758,36 @@ impl AppView {
         let id = self.selected.as_deref()?;
         self.sessions.iter().find(|s| s.session_id == id)
     }
+
+    /// 一键导出当前会话的 Markdown 交付报告到 `resources/exports/`。
+    pub fn export_selected_report(&mut self, cx: &mut Context<Self>) {
+        let (Some(client), Some(sid)) = (self.client.clone(), self.selected.clone()) else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let id = sid.clone();
+            let result = cx
+                .background_spawn(async move {
+                    let bytes = client.export_session_report_md(&id)?;
+                    let dir = crate::paths::resources_dir().join("exports");
+                    std::fs::create_dir_all(&dir)
+                        .map_err(|e| ApiError::Transport(e.to_string()))?;
+                    let target =
+                        dir.join(format!("report_{}.md", super::safe_export_filename(&id)));
+                    std::fs::write(&target, &bytes)
+                        .map_err(|e| ApiError::Transport(e.to_string()))?;
+                    Ok::<_, ApiError>(target)
+                })
+                .await;
+            this.update(cx, |view, cx| {
+                match result {
+                    Ok(path) => view.set_toast(format!("报告已导出：{}", path.display()), cx),
+                    Err(err) => view.set_toast(format!("导出报告失败：{err}"), cx),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
 }

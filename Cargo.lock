@@ -6838,7 +6838,7 @@ dependencies = [
 
 [[package]]
 name = "spiritscout-api"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6849,7 +6849,7 @@ dependencies = [
 
 [[package]]
 name = "spiritscout-desktop"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "embed-resource",
  "fernet",
@@ -6861,7 +6861,7 @@ dependencies = [
 
 [[package]]
 name = "spiritscout-server"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "axum",
  "base64 0.22.1",

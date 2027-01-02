@@ -25,7 +25,7 @@
 
 ```powershell
 # 对 ZIP 包解除锁定后再解压
-Unblock-File .\SpiritScout-2.2.0-windows-x64-rust.zip
+Unblock-File .\SpiritScout-2.3.0-windows-x64-rust.zip
 
 # 若已解压，对目录内文件批量解除锁定
 Get-ChildItem .\SpiritScout -Recurse | Unblock-File

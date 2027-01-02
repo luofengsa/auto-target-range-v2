@@ -10,9 +10,15 @@ mod mcp_skills;
 mod models;
 mod network;
 mod settings;
+mod sub_views;
 mod tasks;
 mod traffic;
 mod workspace;
+
+pub use sub_views::{
+    AssetsPageView, ExperiencePageView, McpPageView, SettingsPageView, SkillsPageView,
+    TrafficPageView,
+};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
@@ -133,7 +139,7 @@ impl AppView {
             .child(connector)
     }
 
-    /// 页头右侧的操作区：新建任务、刷新、主题切换。
+    /// 页头右侧的操作区：快切面板、新建任务、刷新、主题切换。
     fn header_actions(&self, cx: &mut Context<Self>) -> Div {
         let theme_icon = if self.dark {
             IconName::Sun
@@ -142,6 +148,14 @@ impl AppView {
         };
         h_flex()
             .gap(px(8.))
+            .child(
+                Button::new("quick-switch")
+                    .icon(IconName::Search)
+                    .label("快切 Ctrl+K")
+                    .on_click(
+                        cx.listener(|view, _, window, cx| view.open_quick_switch(window, cx)),
+                    ),
+            )
             .child(
                 Button::new("new-task")
                     .primary()
@@ -162,25 +176,165 @@ impl AppView {
             )
     }
 
+    /// `Ctrl+K` 全局命令/页面/会话快切弹窗。
+    fn render_quick_switch_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = cx.theme();
+        let needle = self
+            .quick_switch_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_lowercase();
+        let mut results = v_flex()
+            .id("quick-switch-results")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .gap(px(6.));
+        let mut count = 0usize;
+        for section in Section::NAVIGABLE {
+            if !needle.is_empty()
+                && !section.title().to_lowercase().contains(&needle)
+                && !section.subtitle().to_lowercase().contains(&needle)
+            {
+                continue;
+            }
+            count += 1;
+            results = results.child(
+                card(cx)
+                    .id(SharedString::from(format!("qs-sec-{section:?}")))
+                    .px(px(14.))
+                    .py(px(8.))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(theme.secondary))
+                    .on_click(cx.listener(move |view, _, _, cx| view.navigate(section, cx)))
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .gap(px(8.))
+                            .child(div().font_weight(FontWeight::MEDIUM).child(section.title()))
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(theme.muted_foreground)
+                                    .truncate()
+                                    .child(section.subtitle()),
+                            ),
+                    ),
+            );
+        }
+        for (idx, session) in self.sessions.iter().enumerate() {
+            if !needle.is_empty()
+                && !session.display_title().to_lowercase().contains(&needle)
+                && !session.session_id.to_lowercase().contains(&needle)
+                && !session.target.to_lowercase().contains(&needle)
+            {
+                continue;
+            }
+            if count >= 24 {
+                break;
+            }
+            count += 1;
+            let sid = session.session_id.clone();
+            results = results.child(
+                card(cx)
+                    .id(SharedString::from(format!("qs-sess-{idx}")))
+                    .px(px(14.))
+                    .py(px(8.))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(theme.secondary))
+                    .on_click(cx.listener(move |view, _, _, cx| view.open_session(sid.clone(), cx)))
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(format!("会话 · {}", session.display_title())),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(theme::FONT_SIZE_SUB))
+                                    .text_color(theme.muted_foreground)
+                                    .child(format!("{} · {}", session.mode, session.status)),
+                            ),
+                    ),
+            );
+        }
+        if count == 0 {
+            results = results.child(common::empty_hint("未找到匹配的页面或会话", cx));
+        }
+        div()
+            .id("quick-switch-backdrop")
+            .occlude()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .flex()
+            .items_start()
+            .justify_center()
+            .pt(px(84.))
+            .bg(shell::rgba_hex("#00000055"))
+            .on_click(cx.listener(|view, _, _, cx| view.close_quick_switch(cx)))
+            .child(
+                v_flex()
+                    .w(px(580.))
+                    .max_h(px(520.))
+                    .p(px(18.))
+                    .gap(px(10.))
+                    .rounded(px(theme::RADIUS_LARGE))
+                    .bg(theme.popover)
+                    .border_1()
+                    .border_color(theme.border)
+                    .text_color(theme.foreground)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("快速跳转（页面 / 会话）"),
+                            )
+                            .child(
+                                Button::new("close-quick-switch")
+                                    .icon(IconName::Close)
+                                    .on_click(
+                                        cx.listener(|view, _, _, cx| view.close_quick_switch(cx)),
+                                    ),
+                            ),
+                    )
+                    .child(Input::new(&self.quick_switch_input))
+                    .child(results),
+            )
+    }
+
     fn render_page(&self, cx: &mut Context<Self>) -> Div {
         match self.section {
             Section::Tasks => div().size_full().child(self.render_session_list(cx)),
             Section::Projects => self.render_projects_page(cx),
-            Section::Assets => self.render_assets_page(cx),
+            Section::Assets => div().size_full().child(self.assets_view.clone()),
             Section::Schedules => self.render_schedules_page(cx),
             Section::Models => self.render_models_page(cx),
             Section::Agents => self.render_agents_page(cx),
-            Section::Mcp => self.render_mcp_page(cx),
-            Section::Skills => self.render_skills_page(cx),
+            Section::Mcp => div().size_full().child(self.mcp_view.clone()),
+            Section::Skills => div().size_full().child(self.skills_view.clone()),
             Section::LocalTools => self.render_local_tools_page(cx),
-            Section::Experience => self.render_experience_page(cx),
+            Section::Experience => div().size_full().child(self.experience_view.clone()),
             Section::Intelligence => self.render_intelligence_page(cx),
             Section::Proxies => self.render_proxies_page(cx),
             Section::BrowserAccounts => self.render_browser_accounts_page(cx),
-            Section::Traffic => self.render_traffic_page(cx),
+            Section::Traffic => div().size_full().child(self.traffic_view.clone()),
             Section::Workspace => self.render_workspace(cx),
             Section::Dashboard => self.render_dashboard_page(cx),
-            Section::Settings => div().size_full().child(self.render_settings_page(cx)),
+            Section::Settings => div().size_full().child(self.settings_view.clone()),
         }
     }
 
@@ -269,8 +423,16 @@ impl Render for AppView {
                     view.refresh(cx);
                 }
             }))
+            .on_action(cx.listener(|view, _: &crate::QuickSwitch, window, cx| {
+                if matches!(view.phase, Phase::Ready) {
+                    view.open_quick_switch(window, cx);
+                }
+            }))
             .child(div().flex_1().min_h_0().overflow_hidden().child(content))
             .child(self.render_title_bar(cx))
+            .when(is_ready && self.quick_switch_open, |el| {
+                el.child(self.render_quick_switch_modal(cx))
+            })
             .when(is_ready && self.new_task.read(cx).open, |el| {
                 el.child(self.render_new_task_modal(cx))
             })

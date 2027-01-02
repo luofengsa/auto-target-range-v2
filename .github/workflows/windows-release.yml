@@ -68,6 +68,10 @@ jobs:
         shell: pwsh
         run: cargo test --workspace --locked --no-fail-fast
 
+      - name: 无头进程内零端口冒烟（probe）
+        shell: pwsh
+        run: cargo run -p spiritscout-desktop --bin probe --locked
+
   build:
     name: 构建并校验 Windows 单体便携包
     runs-on: windows-latest

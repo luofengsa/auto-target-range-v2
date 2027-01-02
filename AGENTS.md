@@ -8,7 +8,7 @@
 
 ## 当前技术栈与目录布局
 
-- **仓库根目录（标准 Rust 工作区，Rust edition 2024 + MSVC 工具链，当前版本 `2.2.0`）**：
+- **仓库根目录（标准 Rust 工作区，Rust edition 2024 + MSVC 工具链，当前版本 `2.3.0`）**：
   - `crates/spiritscout-server`：原生 Rust 后端（Axum、Tokio、Reqwest 共享连接池、持久化 `SqliteHandle` + bundled `rusqlite`、零回环 `InProcessTransport`、纯 Rust `fernet` / `scrypt` / `hmac` / `sha2`、`sysinfo`、`rcgen` 自签 CA 流量录制代理）。
   - `crates/spiritscout-api`：`ApiTransport` 传输层抽象、可选默认 `http`（`ureq`）客户端与 SSE 解析器。
   - `crates/spiritscout-desktop`：GPUI Kit 原生桌面端（唯一界面，默认通过 `InProcessTransport` 进程内零端口直连后端；10 个独立业务页面 GPUI Entity）。

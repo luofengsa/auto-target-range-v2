@@ -146,8 +146,12 @@ impl WorkspaceReader {
         {
             return None;
         }
-        let dir = self.root.join("sessions").join(session_id);
-        dir.is_dir().then_some(dir)
+        let sessions_root = self.root.join("sessions");
+        let dir = sessions_root.join(session_id);
+        if !dir.is_dir() {
+            return None;
+        }
+        crate::api_error::ensure_within_root(&sessions_root, &dir).ok()
     }
 
     /// 读取工作区 `sessions/` 目录下的会话摘要（按创建时间倒序）。
@@ -223,11 +227,119 @@ impl WorkspaceReader {
         let dir = self.session_dir(session_id)?;
         for candidate in ["report.md", "REPORT.md", "deliverables/report.md"] {
             let path = dir.join(candidate);
-            if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Ok(text) = std::fs::read_to_string(&path)
+                && !text.trim().is_empty()
+            {
                 return Some(text);
             }
         }
         Some(String::new())
+    }
+
+    /// 构造可导出的会话 Markdown 交付报告：优先返回已有报告文件，
+    /// 若尚未生成则自动汇总 `session.json`、`tasks.json` 与 `audit.jsonl` 生成结构化报告。
+    pub fn build_session_report_markdown(&self, session_id: &str) -> Option<String> {
+        let existing = self.session_report(session_id)?;
+        if !existing.trim().is_empty() {
+            return Some(existing);
+        }
+        let dir = self.session_dir(session_id)?;
+        let meta = read_session_meta(&dir, session_id);
+        let title = meta
+            .get("title")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(session_id);
+        let mode = meta.get("mode").and_then(Value::as_str).unwrap_or("-");
+        let status = meta.get("status").and_then(Value::as_str).unwrap_or("-");
+        let target = meta.get("target").and_then(Value::as_str).unwrap_or("-");
+        let mission = meta.get("mission").and_then(Value::as_str).unwrap_or("");
+        let rounds = meta.get("rounds").and_then(Value::as_u64).unwrap_or(0);
+        let tokens = meta.get("tokens").and_then(Value::as_u64).unwrap_or(0);
+        let prompt_tokens = meta
+            .get("prompt_tokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let completion_tokens = meta
+            .get("completion_tokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+
+        let mut md = String::new();
+        md.push_str(&format!("# {title}\n\n"));
+        md.push_str("## 会话概览\n\n");
+        md.push_str("| 字段 | 内容 |\n| :--- | :--- |\n");
+        md.push_str(&format!("| 会话 ID | `{session_id}` |\n"));
+        md.push_str(&format!("| 运行模式 | `{mode}` |\n"));
+        md.push_str(&format!("| 当前状态 | `{status}` |\n"));
+        md.push_str(&format!("| 目标地址 | {target} |\n"));
+        md.push_str(&format!(
+            "| 执行轮次 / Token | {rounds} 轮 · {tokens} tokens（Prompt {prompt_tokens} / Completion {completion_tokens}） |\n\n"
+        ));
+        if !mission.trim().is_empty() {
+            md.push_str("### 任务说明\n\n");
+            md.push_str(mission.trim());
+            md.push_str("\n\n");
+        }
+
+        md.push_str("## DAG 任务节点\n\n");
+        let tasks_val = std::fs::read_to_string(dir.join("tasks.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok());
+        let nodes = tasks_val.as_ref().and_then(|v| {
+            v.get("nodes")
+                .and_then(Value::as_array)
+                .or_else(|| v.as_array())
+        });
+        if let Some(arr) = nodes
+            && !arr.is_empty()
+        {
+            for node in arr {
+                let nid = node.get("id").and_then(Value::as_str).unwrap_or("-");
+                let ntitle = node.get("title").and_then(Value::as_str).unwrap_or("-");
+                let nstatus = node.get("status").and_then(Value::as_str).unwrap_or("-");
+                let agent = node.get("agent").and_then(Value::as_str).unwrap_or("-");
+                let output = node
+                    .get("output")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                md.push_str(&format!(
+                    "### [{nstatus}] `{nid}` · {ntitle}（{agent}）\n\n"
+                ));
+                if !output.is_empty() {
+                    md.push_str(output);
+                    md.push_str("\n\n");
+                }
+            }
+        } else {
+            md.push_str("_暂无 DAG 任务节点记录。_\n\n");
+        }
+
+        md.push_str("## 审计事件摘要\n\n");
+        let mut audit_count = 0usize;
+        if let Ok(audit_text) = std::fs::read_to_string(dir.join("audit.jsonl")) {
+            let lines: Vec<&str> = audit_text
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .collect();
+            audit_count = lines.len();
+            for line in lines.iter().rev().take(30).rev() {
+                if let Ok(v) = serde_json::from_str::<Value>(line) {
+                    let kind = v.get("type").and_then(Value::as_str).unwrap_or("event");
+                    let actor = v.get("agent").and_then(Value::as_str).unwrap_or("-");
+                    md.push_str(&format!("- `{kind}`（{actor}）\n"));
+                }
+            }
+        }
+        if audit_count == 0 {
+            md.push_str("_暂无审计事件。_\n");
+        } else {
+            md.push_str(&format!(
+                "\n> 共记录 {audit_count} 条审计事件（上方最多展示最近 30 条）。\n"
+            ));
+        }
+        Some(md)
     }
 
     /// 读取会话 `traffic.db`（若存在）中的 HTTP 记录。
@@ -483,13 +595,49 @@ pub async fn get_session_report(
         )
             .into_response();
     };
-    match reader.session_report(&session_id) {
+    match reader.build_session_report_markdown(&session_id) {
         Some(report) => Json(serde_json::json!({ "content": report })).into_response(),
         None => (
             StatusCode::NOT_FOUND,
             Json(serde_json::json!({ "detail": format!("会话不存在：{session_id}") })),
         )
             .into_response(),
+    }
+}
+
+/// 导出会话完整 Markdown 报告（`GET /api/sessions/{session_id}/report.md`）。
+pub async fn export_session_report_md(
+    State(state): State<AppState>,
+    AxumPath(session_id): AxumPath<String>,
+) -> Response {
+    let Some(reader) = &state.workspace else {
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(serde_json::json!({ "detail": "未配置 --workspace" })),
+        )
+            .into_response();
+    };
+    let reader = reader.clone();
+    let sid = session_id.clone();
+    match crate::db::run_blocking(move || Ok(reader.build_session_report_markdown(&sid))).await {
+        Ok(Some(md)) => {
+            let safe = crate::api_error::sanitize_filename_segment(&session_id, "session");
+            Response::builder()
+                .status(StatusCode::OK)
+                .header("content-type", "text/markdown; charset=utf-8")
+                .header(
+                    "content-disposition",
+                    format!("attachment; filename=\"report_{safe}.md\""),
+                )
+                .body(axum::body::Body::from(md))
+                .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        }
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "detail": format!("会话不存在：{session_id}") })),
+        )
+            .into_response(),
+        Err(err) => crate::api_error::internal_error("导出会话报告", err),
     }
 }
 
@@ -514,11 +662,7 @@ pub async fn get_session_traffic(
             Json(serde_json::json!({ "detail": format!("会话不存在：{session_id_resp}") })),
         )
             .into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("查询会话流量", err),
     }
 }
 
