@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 luofengsa and contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! 内嵌式 Rust 后端启动器：通过 `spiritscout_server::spawn_embedded` 在桌面端
-//! 进程内托管后端服务，实现前后端一体化启动（毫秒级就绪，无需额外手动启动服务进程）。
+//! 内嵌式 Rust 后端启动器：默认通过 `spiritscout_server::spawn_in_process` 在桌面端
+//! 进程内直连后端服务（零端口、零回环、零防火墙弹窗），同时保留 `spawn_embedded` 兼容入口。
 
 use spiritscout_server::ServerConfig;
 

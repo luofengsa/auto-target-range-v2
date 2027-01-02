@@ -1,13 +1,7 @@
 # 全自动打靶 · 灵枢（SpiritScout）本机工作区
 
-> ## 原生桌面端
->
-> `desktop/` 是当前唯一的桌面实现：Kotlin Compose
-> Desktop + SaltUI，直接运行后端进程，不使用 WebView2，也不把浏览器标签页当成
-> 产品界面。旧的 `DesktopApp/`、WebView2 壳和单文件兼容流程已移除。
->
-> 当前源码版本为 `2.1.0`。打包产物按用途放在 `dist/windows/desktop/` 和
-> `dist/python/`，这些目录不进入 Git。
+> [!NOTE]
+> 本文保留早期 Python + Kotlin 工作区演进历史。当前源码版本已升级为 **`2.2.0`**（纯 Rust 一体化架构：GPUI Kit 原生桌面端 + 零回环 `InProcessTransport` 内嵌后端 + `resources/knowledge.db` + `benchmarks/` 离线基线）；最新项目结构与构建命令请以根目录 [README.md](../../README.md) 与 [02-架构总览与项目结构](../design/02-架构总览与项目结构.md) 为准。
 
 > 本仓库独立开发，源自 [FLIAZ/SpiritScout](https://github.com/FLIAZ/SpiritScout)（原始版权见 [NOTICE](../../NOTICE)），
 > 不再跟踪或同步原始项目；issue、新功能与许可问题都在本仓库处理。

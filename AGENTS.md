@@ -8,11 +8,12 @@
 
 ## 当前技术栈与目录布局
 
-- **仓库根目录（标准 Rust 工作区，Rust edition 2024 + MSVC 工具链）**：
-  - `crates/spiritscout-server`：原生 Rust 后端（Axum、Tokio、Reqwest、SQLite bundled `rusqlite`、纯 Rust `fernet` / `scrypt` / `hmac` / `sha2`、`sysinfo`、`rcgen` 自签 CA 流量录制代理）。
-  - `crates/spiritscout-api`：类型化同步客户端与 SSE 解析器。
-  - `crates/spiritscout-desktop`：GPUI Kit 原生桌面端（唯一界面，进程内直接内嵌启动 `spiritscout-server`，零外部进程）。
+- **仓库根目录（标准 Rust 工作区，Rust edition 2024 + MSVC 工具链，当前版本 `2.2.0`）**：
+  - `crates/spiritscout-server`：原生 Rust 后端（Axum、Tokio、Reqwest 共享连接池、持久化 `SqliteHandle` + bundled `rusqlite`、零回环 `InProcessTransport`、纯 Rust `fernet` / `scrypt` / `hmac` / `sha2`、`sysinfo`、`rcgen` 自签 CA 流量录制代理）。
+  - `crates/spiritscout-api`：`ApiTransport` 传输层抽象、可选默认 `http`（`ureq`）客户端与 SSE 解析器。
+  - `crates/spiritscout-desktop`：GPUI Kit 原生桌面端（唯一界面，默认通过 `InProcessTransport` 进程内零端口直连后端；10 个独立业务页面 GPUI Entity）。
   - 统一资源目录 `resources/`：`knowledge.db`（586 条经验 + FTS5 + 298 条技能，入库跟踪）；`workspace/` 与 `logs/` 为运行时落盘（已被 git 忽略）。
+  - 离线评测基线 `benchmarks/`：`run-baseline.ps1` 与 `crates/spiritscout-server/tests/benchmark_baseline.rs`（纯离线性能与 FTS5 检索基线，`results/` 已 git 忽略）。
 - **打包与发布**：`packaging/build-windows.ps1` 与 `packaging/smoke.ps1`，CI 位于 `.github/workflows/ci.yml` 与 `.github/workflows/windows-release.yml`。
 
 ## Windows 终端规范
@@ -56,5 +57,5 @@ cargo test --workspace --locked
 
 ## 任务完成标准
 
-1. **文档与注释同步**：改动行为、架构、安全边界或配置时同步更新 `README.md`、`spiritscout-rust/README.md`、`CHANGELOG.md`、`docs/`。
+1. **文档与注释同步**：改动行为、架构、安全边界或配置时同步更新 `README.md`、`README_EN.md`、`CHANGELOG.md`、`docs/`。
 2. **测试覆盖与回归**：按改动范围运行 `cargo fmt`、`cargo clippy`、`cargo test`；打包或启动链路改动需跑通真窗冒烟。

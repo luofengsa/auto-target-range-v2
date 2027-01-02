@@ -1,7 +1,28 @@
 # 更新日志
 
-项目采用 `主版本.次版本.修订号`。当前版本为 **2.1.0**，版本唯一来源是
+项目采用 `主版本.次版本.修订号`。当前版本为 **2.2.0**，版本唯一来源是
 根目录 `Cargo.toml` 的 `[workspace.package].version`；桌面端、内嵌后端与 Windows 打包脚本共用该值。
+
+## [2.2.0] - 2027-01-02
+
+**纯 Rust 架构全面演进（PR #17–#22）：实现零回环 `InProcessTransport`、`AppView` 按页面子视图实体收口、持久化 `SqliteHandle` 连接复用、`assets`/`mcp`/`skill` 全面异步化、移除遗留反代与新增纯离线 `benchmarks/` 评测基线。**
+
+- **零回环进程内通道与传输层抽象（PR #21）**：
+  - `spiritscout-api/src/transport.rs`：新增线程安全 `ApiTransport` trait 与 `RawResponse`，默认实现迁出至 `HttpTransport`，`Client` 切换为 `Arc<dyn ApiTransport>` 并保持全部公开方法签名不变；将 `ureq` 设为可选默认 feature `http`（支持 `--no-default-features` 零 `ureq` / 零 TLS 编译）。
+  - `spiritscout-server/src/in_process.rs`：基于 `axum::Router::oneshot` + Cookie 保持实现 `InProcessTransport` 与 `spawn_in_process`，桌面端与 `probe` 默认切换为进程内直连，彻底消除 `127.0.0.1:0` TCP 回环、端口占用与本地防火墙弹窗（`probe` 实测 `0.35s` 就绪）。
+  - 热路径直调：对 `GET /api/health`（p50/p95 约 `2 µs`）、`GET /api/system/resources`（平均约 `1.98 ms`）与 `GET /api/sessions` 跳过 Axum 路由/中间件直接内存序列化，并严格保留 Fail-Closed 鉴权边界。
+- **桌面端 `AppView` 子视图实体化收口（PR #21）**：
+  - 将原先散落在 `AppView` 的 **77 个业务字段**按业务域抽离为 **10 个独立 GPUI Entity**（`ExperienceState`、`AssetsState`、`TrafficState`、`SettingsState`、`ModelsState`、`McpSkillsState`、`NetworkState`、`WorkspaceState`、`NewTaskState`、`ProjectsState`），`AppView` 精简至 38 个字段，热路径 SSE 60fps 虚拟列表继续零间接开销。
+- **SQLite 持久化连接复用与全面异步化（PR #20）**：
+  - `db.rs` / `settings/mod.rs` / `auth.rs` / `queries/{mod,experience}.rs`：引入零依赖持久化 `db::SqliteHandle`（启动仅建连并执行一次 PRAGMA），覆盖 `catalog.db`、`admin.db` 与懒加载缓存的 `knowledge.db`；消除 `experience_merge_restore` 的 TOCTOU 窗口。
+  - `settings/mod.rs` / `assets.rs`：将 8 个 `mcp_*`/`skill_*` 接口、9 个资产/情报 HTTP 接口与 `campaign_events` 的 800ms SSE 轮询全部迁至 `tokio::task::spawn_blocking`。
+- **大模块拆分、清理遗留反代与全出站连接池收敛（PR #17–#19）**：
+  - 拆分 `settings.rs` → `settings/{mod,browser,ops}.rs`、`queries.rs` → `queries/{mod,experience}.rs`、`views/settings.rs` → `views/{settings,experience}.rs`。
+  - 彻底删除遗留 Python 上游反向代理 `crates/spiritscout-server/src/proxy.rs`（`+43 / -296`），未匹配路由返回标准 `404` JSON。
+  - `models_store.rs`、`mcp_client.rs`、`updates.rs` 全部复用 `gateway::shared_client()`；补齐 `updates.rs` SemVer 预发布比较、`settings/browser.rs` `u16::try_from` 端口校验、`orchestrator.rs` 审批入队失败告警、`log.rs` 按 UTC 日期滚动与单缓冲写入。
+- **纯离线评测基线（PR #22）**：
+  - 新增 `benchmarks/`（`README.md`、`run-baseline.ps1`、`.gitignore`）与 `crates/spiritscout-server/tests/benchmark_baseline.rs`，提供零外部网络、零付费端点的本地性能与 FTS5 检索回归基线（586 条经验 6/6 命中）。
+- **验证与 CI**：`cargo fmt`、`cargo clippy --workspace --all-targets --locked -- -D warnings` 零告警；`spiritscout-api --no-default-features` 编译通过；全工作区 **88/88** 测试通过（`api` 13、`desktop` 31、`server` 43 + `benchmark_baseline` 1）；Windows CI 稳定在 **1m 24s – 2m 59s**。
 
 ## [2.1.0] - 2027-01-01
 
