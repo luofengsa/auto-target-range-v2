@@ -14,24 +14,48 @@ use serde_json::Value;
 
 pub const REPOSITORY: &str = "luofengsa/auto-target-range-v2";
 
-/// 将版本字符串（如 `v2.0.1`、`2.1.0`）解析为 `(major, minor, patch)`。
+/// 将版本字符串（如 `v2.0.1`、`2.1.0`）解析为 `(major, minor, patch)`，拒绝多余数字段。
 pub fn parse_semver(raw: &str) -> Option<(u64, u64, u64)> {
-    let clean = raw
-        .trim()
+    let trimmed = raw.trim();
+    let clean = trimmed
         .strip_prefix('v')
-        .or_else(|| raw.trim().strip_prefix('V'))
-        .unwrap_or(raw.trim());
+        .or_else(|| trimmed.strip_prefix('V'))
+        .unwrap_or(trimmed);
     let core = clean.split(['-', '+']).next()?;
     let mut parts = core.split('.');
     let major = parts.next()?.parse().ok()?;
     let minor = parts.next().unwrap_or("0").parse().ok()?;
     let patch = parts.next().unwrap_or("0").parse().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
     Some((major, minor, patch))
+}
+
+fn parse_prerelease(raw: &str) -> Option<&str> {
+    let trimmed = raw.trim();
+    let clean = trimmed
+        .strip_prefix('v')
+        .or_else(|| trimmed.strip_prefix('V'))
+        .unwrap_or(trimmed);
+    let without_build = clean.split('+').next()?;
+    let (_, pre) = without_build.split_once('-')?;
+    (!pre.is_empty()).then_some(pre)
 }
 
 pub fn is_newer(current: &str, latest: &str) -> bool {
     match (parse_semver(current), parse_semver(latest)) {
-        (Some(cur), Some(lat)) => lat > cur,
+        (Some(cur), Some(lat)) => {
+            if lat != cur {
+                return lat > cur;
+            }
+            // 同核心版本号下：正式版 > 预发布版；预发布版按字典序比较。
+            match (parse_prerelease(current), parse_prerelease(latest)) {
+                (Some(_), None) => true,
+                (None, Some(_)) | (None, None) => false,
+                (Some(c_pre), Some(l_pre)) => l_pre > c_pre,
+            }
+        }
         _ => false,
     }
 }
@@ -161,5 +185,10 @@ mod tests {
         assert!(!is_newer("2.0.0", "v2.0.0"));
         assert!(!is_newer("2.1.0", "2.0.9"));
         assert!(!is_newer("2.0.0", "nightly"));
+        // 预发布版比较与非法四段号拒绝
+        assert!(is_newer("2.0.0-rc.1", "2.0.0"));
+        assert!(!is_newer("2.0.0", "2.0.0-rc.1"));
+        assert!(is_newer("2.0.0-rc.1", "2.0.0-rc.2"));
+        assert_eq!(parse_semver("2.0.0.1"), None);
     }
 }

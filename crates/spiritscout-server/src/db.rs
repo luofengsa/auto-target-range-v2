@@ -197,7 +197,16 @@ impl ResourceDb {
         let key = clean.to_lowercase();
         let desc = description.trim();
         let now = now_secs();
-        let id = format!("prj_{}", (now * 1_000_000.0) as u64);
+        let seq = {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static PRJ_SEQ: AtomicU64 = AtomicU64::new(0);
+            PRJ_SEQ.fetch_add(1, Ordering::Relaxed)
+        };
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let id = format!("prj_{nanos}_{seq}");
         let conn = self.connect()?;
         match conn.execute(
             "INSERT INTO projects(project_id,name,name_key,description,created_at,updated_at)
