@@ -9,7 +9,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rusqlite::{Connection, params};
+use rusqlite::params;
 use serde_json::Value;
 
 use crate::AppState;
@@ -19,14 +19,10 @@ use super::{ExperienceQuery, WorkspaceReader, build_fts_query, ensure_experience
 impl WorkspaceReader {
     /// 读取工作区 `knowledge.db` 中的经验记录。
     pub fn list_experience(&self) -> Vec<Value> {
-        let db_path = self.root.join("knowledge.db");
-        if !db_path.is_file() {
-            return Vec::new();
-        }
-        let Ok(conn) = Connection::open(&db_path) else {
+        let Ok(Some(handle)) = self.knowledge_handle(false) else {
             return Vec::new();
         };
-        crate::db::configure_sqlite(&conn);
+        let conn = handle.lock();
         let mut stmt = match conn.prepare(
             "SELECT insight_id, insight, context, confidence, created_at
              FROM experience_insights ORDER BY created_at DESC LIMIT 2000",
@@ -53,14 +49,10 @@ impl WorkspaceReader {
         if trimmed.is_empty() {
             return self.list_experience();
         }
-        let db_path = self.root.join("knowledge.db");
-        if !db_path.is_file() {
-            return Vec::new();
-        }
-        let Ok(conn) = Connection::open(&db_path) else {
+        let Ok(Some(handle)) = self.knowledge_handle(false) else {
             return Vec::new();
         };
-        crate::db::configure_sqlite(&conn);
+        let conn = handle.lock();
         let _ = ensure_experience_fts(&conn);
         let max_rows = limit.clamp(1, 2000) as i64;
         let fts_query = build_fts_query(trimmed);
@@ -115,14 +107,10 @@ impl WorkspaceReader {
     }
 
     pub fn delete_experience(&self, insight_id: &str) -> bool {
-        let db_path = self.root.join("knowledge.db");
-        if !db_path.is_file() {
-            return false;
-        }
-        let Ok(conn) = Connection::open(&db_path) else {
+        let Ok(Some(handle)) = self.knowledge_handle(false) else {
             return false;
         };
-        crate::db::configure_sqlite(&conn);
+        let conn = handle.lock();
         conn.execute(
             "DELETE FROM experience_insights WHERE insight_id=?1",
             params![insight_id],
@@ -133,10 +121,10 @@ impl WorkspaceReader {
 
     /// 批量导入或更新经验规则到 `knowledge.db`（FTS5 索引通过触发器自动同步）。
     pub fn import_experience(&self, items: &[Value]) -> Result<Value, String> {
-        let _ = std::fs::create_dir_all(self.root.as_path());
-        let db_path = self.root.join("knowledge.db");
-        let mut conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
-        crate::db::configure_sqlite(&conn);
+        let handle = self
+            .knowledge_handle(true)?
+            .ok_or_else(|| "经验库初始化失败".to_owned())?;
+        let mut conn = handle.lock();
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS experience_insights (
                 insight_id TEXT PRIMARY KEY,
@@ -236,12 +224,10 @@ impl WorkspaceReader {
 
     /// 合并预览：从 `knowledge.db` 读取指定记录并生成合并后草稿与 token。
     pub fn experience_merge_preview(&self, ids: &[String]) -> Result<Value, String> {
-        let db_path = self.root.join("knowledge.db");
-        if !db_path.is_file() {
-            return Err("经验库不存在".to_owned());
-        }
-        let conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
-        crate::db::configure_sqlite(&conn);
+        let handle = self
+            .knowledge_handle(false)?
+            .ok_or_else(|| "经验库不存在".to_owned())?;
+        let conn = handle.lock();
         let mut seen = std::collections::HashSet::new();
         let mut records = Vec::new();
         for id in ids.iter().filter(|id| seen.insert(id.as_str())) {
@@ -289,12 +275,10 @@ impl WorkspaceReader {
         ids: &[String],
         merged_insight: Option<&str>,
     ) -> Result<Value, String> {
-        let db_path = self.root.join("knowledge.db");
-        if !db_path.is_file() {
-            return Err("经验库不存在".to_owned());
-        }
-        let mut conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
-        crate::db::configure_sqlite(&conn);
+        let handle = self
+            .knowledge_handle(false)?
+            .ok_or_else(|| "经验库不存在".to_owned())?;
+        let mut conn = handle.lock();
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS experience_merge_archives (
                 merged_id TEXT PRIMARY KEY,
@@ -394,12 +378,10 @@ impl WorkspaceReader {
 
     /// 恢复已合并经验：删除合并条目，从 `experience_merge_archives` 回滚原条目。
     pub fn experience_merge_restore(&self, merged_id: &str) -> Result<Value, String> {
-        let db_path = self.root.join("knowledge.db");
-        if !db_path.is_file() {
-            return Err("经验库不存在".to_owned());
-        }
-        let mut conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
-        crate::db::configure_sqlite(&conn);
+        let handle = self
+            .knowledge_handle(false)?
+            .ok_or_else(|| "经验库不存在".to_owned())?;
+        let mut conn = handle.lock();
         let sources_json: String = conn
             .query_row(
                 "SELECT sources_json FROM experience_merge_archives WHERE merged_id=?1",

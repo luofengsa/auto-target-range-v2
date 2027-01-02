@@ -26,6 +26,7 @@ pub use experience::*;
 #[derive(Debug, Clone)]
 pub struct WorkspaceReader {
     root: Arc<PathBuf>,
+    knowledge_db: Arc<std::sync::Mutex<Option<crate::db::SqliteHandle>>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -105,7 +106,32 @@ impl WorkspaceReader {
     pub fn new(root: impl AsRef<Path>) -> Self {
         Self {
             root: Arc::new(root.as_ref().to_path_buf()),
+            knowledge_db: Arc::new(std::sync::Mutex::new(None)),
         }
+    }
+
+    /// 懒加载并复用工作区 `knowledge.db` 的持久化 `SqliteHandle`；
+    /// 文件被外部删除且 `create_if_missing == false` 时自动清空缓存并返回 `Ok(None)`。
+    pub(super) fn knowledge_handle(
+        &self,
+        create_if_missing: bool,
+    ) -> Result<Option<crate::db::SqliteHandle>, String> {
+        let db_path = self.root.join("knowledge.db");
+        let exists = db_path.is_file();
+        let mut guard = self.knowledge_db.lock().unwrap_or_else(|e| e.into_inner());
+        if !exists && !create_if_missing {
+            *guard = None;
+            return Ok(None);
+        }
+        if let Some(handle) = guard.as_ref() {
+            return Ok(Some(handle.clone()));
+        }
+        if create_if_missing && !exists {
+            let _ = std::fs::create_dir_all(self.root.as_path());
+        }
+        let handle = crate::db::SqliteHandle::open(&db_path).map_err(|e| e.to_string())?;
+        *guard = Some(handle.clone());
+        Ok(Some(handle))
     }
 
     pub fn root(&self) -> &Path {
