@@ -6,10 +6,8 @@
 
 use spiritscout_server::ServerConfig;
 
-/// 启动内嵌 `spiritscout-server` 并返回其监听地址（如 `http://127.0.0.1:54321`）。
-///
-/// 所有运行时文件严格放在唯一约定目录：`resources/workspace/`。
-pub fn start() -> Result<String, String> {
+/// 构造桌面端默认内嵌 `ServerConfig`（运行时文件统一落在 `resources/workspace/`）。
+fn default_config() -> Result<ServerConfig, String> {
     let ws = crate::paths::resources_dir().join("workspace");
     let res_dir = ws.join("resources");
     std::fs::create_dir_all(ws.join("sessions"))
@@ -38,7 +36,7 @@ pub fn start() -> Result<String, String> {
     let admin_db = ws.join("admin.db");
     let auth_key = ws.join("auth.key");
 
-    let cfg = ServerConfig {
+    Ok(ServerConfig {
         host: "127.0.0.1".to_owned(),
         port: 0,
         resources_db: Some(resources_db),
@@ -47,7 +45,16 @@ pub fn start() -> Result<String, String> {
         auth_key: auth_key.is_file().then_some(auth_key),
         workspace_root: Some(ws),
         enforce_loopback_host: true,
-    };
+    })
+}
 
-    spiritscout_server::spawn_embedded(cfg)
+/// 启动零回环进程内 `spiritscout-server` 并返回直连 `Client`（不绑定 TCP 端口）。
+pub fn start_in_process() -> Result<spiritscout_api::Client, String> {
+    spiritscout_server::spawn_in_process(default_config()?)
+}
+
+/// 启动内嵌 `spiritscout-server` HTTP 监听并返回地址（供需要本机端口的工具场景使用）。
+#[allow(dead_code)]
+pub fn start() -> Result<String, String> {
+    spiritscout_server::spawn_embedded(default_config()?)
 }

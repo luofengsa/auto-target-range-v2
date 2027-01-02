@@ -13,7 +13,10 @@ pub mod dag;
 pub mod db;
 pub mod executor;
 pub mod gateway;
+pub mod in_process;
 pub mod mcp_client;
+
+pub use in_process::{InProcessTransport, spawn_in_process};
 pub mod models_store;
 pub mod orchestrator;
 pub mod queries;

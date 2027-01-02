@@ -731,7 +731,7 @@ impl AppView {
         use std::sync::atomic::{AtomicU64, Ordering};
 
         static BOOT_SEQ: AtomicU64 = AtomicU64::new(0);
-        static EMBEDDED_URL: OnceLock<String> = OnceLock::new();
+        static EMBEDDED_CLIENT: OnceLock<Client> = OnceLock::new();
 
         let seq = BOOT_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
         self.boot_started = Instant::now();
@@ -753,21 +753,21 @@ impl AppView {
                         client.health().map_err(|err| err.to_string())?;
                         return Ok(client);
                     }
-                    // 进程内复用同一个内嵌后端实例，避免重连时重复启动 Tokio runtime 与监听端口。
-                    if let Some(url) = EMBEDDED_URL.get() {
-                        return Ok::<_, String>(Client::new(url.clone()));
+                    // 进程内复用同一个内嵌后端实例，零 TCP 回环、零端口占用。
+                    if let Some(client) = EMBEDDED_CLIENT.get() {
+                        return Ok::<_, String>(client.clone());
                     }
                     let log = Arc::new(LogSink::open_in(&crate::paths::logs_dir()));
-                    let server_url = match crate::embedded_server::start() {
-                        Ok(url) => url,
+                    let client = match crate::embedded_server::start_in_process() {
+                        Ok(client) => client,
                         Err(err) => {
                             log.append(&format!("内嵌后端启动失败：{err}"));
                             return Err(err);
                         }
                     };
-                    let _ = EMBEDDED_URL.set(server_url.clone());
-                    log.append(&format!("内嵌后端已就绪：{server_url}"));
-                    Ok::<_, String>(Client::new(server_url))
+                    let _ = EMBEDDED_CLIENT.set(client.clone());
+                    log.append(&format!("内嵌后端已就绪：{}", client.base_url()));
+                    Ok::<_, String>(client)
                 })
                 .await;
             this.update(cx, |view, cx| {

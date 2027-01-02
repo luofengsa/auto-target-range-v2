@@ -18,6 +18,7 @@ name = "spiritscout-server"
 path = "src/main.rs"
 
 [dependencies]
+spiritscout-api.workspace = true
 axum = "0.8"
 base64 = "0.22"
 fernet = { version = "0.2", default-features = false, features = ["rustcrypto"] }
@@ -34,6 +35,7 @@ sha2 = "0.10"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 thiserror.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "process", "io-util"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
 
 [lints]
 workspace = true
