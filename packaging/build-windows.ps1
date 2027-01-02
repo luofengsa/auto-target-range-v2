@@ -6,13 +6,16 @@
 .SYNOPSIS
     构建 Windows 纯 Rust 单体桌面端便携包（`SpiritScout.exe` + `resources/knowledge.db`）。
 .PARAMETER Fast
-    使用 `release-fast` 配置（关闭 LTO、开启增量编译）快速构建本地测试包；正式发版请勿使用。
+    使用 `release-fast` 配置（`opt-level = 1`、开启增量编译）快速构建本地测试包；正式发版请勿使用。
+.PARAMETER NoZip
+    仅构建并输出 `SpiritScout.exe` 路径，跳过 ZIP 压缩（适合本地快速冒烟测试）。
 #>
 
 [CmdletBinding()]
 param(
     [string]$OutputDir = '',
-    [switch]$Fast
+    [switch]$Fast,
+    [switch]$NoZip
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,6 +64,12 @@ if (-not (Test-Path -LiteralPath $exe)) {
 $knowledgeDb = Join-Path $rustDir 'resources\knowledge.db'
 if (-not (Test-Path -LiteralPath $knowledgeDb)) {
     throw "缺少知识库文件：$knowledgeDb"
+}
+
+if ($NoZip) {
+    $exeSizeMb = [math]::Round((Get-Item -LiteralPath $exe).Length / 1MB, 2)
+    Write-Ok ("跳过 ZIP 压缩，主程序就绪：{0}（{1} MB）" -f $exe, $exeSizeMb)
+    return
 }
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null

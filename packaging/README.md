@@ -8,8 +8,12 @@
 ## 使用方法（PowerShell）
 
 ```powershell
-# 打包
+# 正式打包（opt-level = 2，跳过 probe.exe，直写 ZIP）
 .\packaging\build-windows.ps1
+
+# 本地快速测试打包（opt-level = 1 + 增量编译，可加 -NoZip 跳过压缩）
+.\packaging\build-windows.ps1 -Fast
+.\packaging\build-windows.ps1 -Fast -NoZip
 
 # 冒烟
 .\packaging\smoke.ps1 -ExePath .\target\release\spiritscout-desktop.exe

@@ -18,7 +18,8 @@ name = "spiritscout-server"
 path = "src/main.rs"
 
 [dependencies]
-spiritscout-api.workspace = true
+# 后端仅实现 ApiTransport（InProcessTransport），无需引入 ureq HTTP 客户端。
+spiritscout-api = { workspace = true, default-features = false }
 axum = "0.8"
 base64 = "0.22"
 fernet = { version = "0.2", default-features = false, features = ["rustcrypto"] }
