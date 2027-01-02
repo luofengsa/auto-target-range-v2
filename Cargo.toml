@@ -42,11 +42,13 @@ debug = "line-tables-only"
 debug = 0
 
 [profile.release]
-# opt-level = 2 + lto = "off" 消除 300+ 依赖的 LLVM bitcode 生成与跨 crate ThinLTO 瓶颈，
-# 显著缩短冷编、链接与 CI 缓存传输耗时，同时保留 strip = "symbols" 控制二进制体积。
+# opt-level = 2 + lto = "off" + debug = false 消除 300+ 依赖的 LLVM bitcode 生成、
+# 跨 crate ThinLTO 与 PDB 写入瓶颈，同时保留 strip = "symbols" 控制二进制体积。
+# 注意：Swatinem/rust-cache@v2 默认不哈希根 Cargo.toml，调整下方参数时同步升级工作流中的 prefix-key。
 opt-level = 2
 lto = "off"
 codegen-units = 16
+debug = false
 strip = "symbols"
 
 [profile.release.build-override]

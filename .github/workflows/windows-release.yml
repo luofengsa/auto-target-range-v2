@@ -19,6 +19,8 @@ concurrency:
   group: windows-native-release
   cancel-in-progress: false
 
+# 必须与 ci.yml 保持 100% 一致的 CARGO_* 环境变量（Release debug=false 已由 Cargo.toml 强制保证），
+# 避免 rust-cache env_hash 漂移导致无法复用 refs/heads/main 的预热缓存。
 env:
   CARGO_TERM_COLOR: always
   CARGO_TERM_PROGRESS_WHEN: "never"
@@ -27,12 +29,12 @@ env:
   CARGO_HTTP_MULTIPLEXING: "true"
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
-  CARGO_PROFILE_RELEASE_DEBUG: "0"
 
 jobs:
-  # 门禁与 Release 构建并行运行，各自复用独立的缓存（gate 与 ci.yml 共享 windows-rust）
+  # 门禁与 Release 构建并行运行，各自直接复用 refs/heads/main 上预热好的缓存；
+  # tag 触发时关闭缓存回写（save-if），消除 120s+ 无效的死缓存上传。
   gate:
-    name: 发布前门禁（格式 / clippy / 单元测试）
+    name: 发布前门禁（格式 / clippy / 单元测试 / probe）
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -41,10 +43,18 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: 安装 Rust 工具链
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
+      - name: 校验预装 Rust 工具链并禁用 Defender 实时扫描
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome, $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          } catch {}
+          rustc --version
+          if (-not (rustup component list --installed | Select-String '^clippy')) { rustup component add clippy }
+          if (-not (rustup component list --installed | Select-String '^rustfmt')) { rustup component add rustfmt }
 
       - name: 格式检查（缓存前快速失败）
         run: cargo fmt --all --check
@@ -53,23 +63,17 @@ jobs:
         with:
           workspaces: .
           shared-key: windows-rust
-          cache-on-failure: true
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: false
 
       - name: 静态检查（clippy -D warnings）
-        shell: pwsh
-        run: |
-          try {
-            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
-            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome -ErrorAction SilentlyContinue
-          } catch {}
-          cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: 单元测试
-        shell: pwsh
         run: cargo test --workspace --locked --no-fail-fast
 
       - name: 无头进程内零端口冒烟（probe）
-        shell: pwsh
         run: cargo run -p spiritscout-desktop --bin probe --locked
 
   build:
@@ -86,7 +90,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: 校验发布来源、tag 与版本并提取更新日志
+      - name: 校验发布来源、tag 与版本
         id: ver
         shell: pwsh
         run: |
@@ -113,24 +117,29 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "prerelease=$isPre" >> $env:GITHUB_OUTPUT
 
-      - name: 安装 Rust 工具链
-        uses: dtolnay/rust-toolchain@stable
+      - name: 校验预装 Rust 工具链并禁用 Defender 实时扫描
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome, $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          } catch {}
+          rustc --version
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
-          prefix-key: v2-rust-release
+          prefix-key: v3-rust-release
           shared-key: windows-rust-release
-          cache-on-failure: true
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: false
 
       - name: 构建 Windows 纯 Rust 便携包
         shell: pwsh
-        run: |
-          try {
-            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
-            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome -ErrorAction SilentlyContinue
-          } catch {}
-          ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust
+        run: ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust
 
       - name: 校验产物完整性并生成 SHA256
         shell: pwsh
@@ -168,6 +177,7 @@ jobs:
           path: |
             dist/windows/desktop-rust/SpiritScout-${{ steps.ver.outputs.version }}-windows-x64-rust.zip
             dist/windows/desktop-rust/SHA256SUMS.txt
+          compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
