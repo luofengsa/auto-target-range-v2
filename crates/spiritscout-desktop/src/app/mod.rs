@@ -123,6 +123,39 @@ pub struct ExperienceState {
     pub search_input: Entity<InputState>,
 }
 
+/// 资产收集与情报配置页面独立状态实体。
+pub struct AssetsState {
+    pub project_input: Entity<InputState>,
+    pub targets_input: Entity<InputState>,
+    pub campaigns: Vec<Row>,
+    pub campaign_detail: Option<SharedString>,
+    pub intel_provider_input: Entity<InputState>,
+    pub intel_secret_input: Entity<InputState>,
+}
+
+/// 流量浏览器页面独立状态实体。
+pub struct TrafficState {
+    pub session_input: Entity<InputState>,
+    pub query_input: Entity<InputState>,
+    pub errors_only: bool,
+    pub hex_mode: bool,
+    pub records: Vec<Row>,
+    /// 与 `records` 一一对应的完整原始 JSON 文本（供详情面板完整展示）。
+    pub raw_records: Vec<String>,
+    pub detail: Option<SharedString>,
+}
+
+/// 设置页面（API 控制台 / 存储清理 / 更新检查）独立状态实体。
+pub struct SettingsState {
+    pub api_method_input: Entity<InputState>,
+    pub api_path_input: Entity<InputState>,
+    pub api_body_input: Entity<InputState>,
+    pub api_response: Option<SharedString>,
+    pub storage_session_input: Entity<InputState>,
+    pub storage_result: Option<SharedString>,
+    pub update_status: SharedString,
+}
+
 /// 经验列表加载/检索共用单调序号，防止慢响应覆盖新结果。
 pub(super) static EXPERIENCE_SEQ: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
@@ -205,27 +238,12 @@ pub struct AppView {
     pub experience: Entity<ExperienceState>,
     pub rename_input: Entity<InputState>,
     pub session_model_input: Entity<InputState>,
-    pub asset_project_input: Entity<InputState>,
-    pub asset_targets_input: Entity<InputState>,
-    pub asset_campaigns: Vec<Row>,
-    pub asset_campaign_detail: Option<SharedString>,
-    pub intel_provider_input: Entity<InputState>,
-    pub intel_secret_input: Entity<InputState>,
-    pub traffic_session_input: Entity<InputState>,
-    pub traffic_query_input: Entity<InputState>,
-    pub traffic_errors_only: bool,
-    pub traffic_hex_mode: bool,
-    pub traffic_records: Vec<Row>,
-    /// 与 `traffic_records` 一一对应的完整原始 JSON 文本（供详情面板完整展示）。
-    pub traffic_raw_records: Vec<String>,
-    pub traffic_detail: Option<SharedString>,
-    pub api_method_input: Entity<InputState>,
-    pub api_path_input: Entity<InputState>,
-    pub api_body_input: Entity<InputState>,
-    pub api_response: Option<SharedString>,
-    pub storage_session_input: Entity<InputState>,
-    pub storage_result: Option<SharedString>,
-    pub update_status: SharedString,
+    /// 资产收集与情报配置页面独立状态实体。
+    pub assets: Entity<AssetsState>,
+    /// 流量浏览器页面独立状态实体。
+    pub traffic: Entity<TrafficState>,
+    /// 设置页面独立状态实体。
+    pub settings_page: Entity<SettingsState>,
 
     // 任务工作区
     pub selected: Option<String>,
@@ -538,6 +556,32 @@ impl AppView {
             merge_restore_input: ops.merge_restore_input,
             search_input: ops.experience_search_input,
         });
+        let assets = cx.new(|_| AssetsState {
+            project_input: ops.asset_project_input,
+            targets_input: ops.asset_targets_input,
+            campaigns: Vec::new(),
+            campaign_detail: None,
+            intel_provider_input: ops.intel_provider_input,
+            intel_secret_input: ops.intel_secret_input,
+        });
+        let traffic = cx.new(|_| TrafficState {
+            session_input: ops.traffic_session_input,
+            query_input: ops.traffic_query_input,
+            errors_only: false,
+            hex_mode: false,
+            records: Vec::new(),
+            raw_records: Vec::new(),
+            detail: None,
+        });
+        let settings_page = cx.new(|_| SettingsState {
+            api_method_input: ops.api_method_input,
+            api_path_input: ops.api_path_input,
+            api_body_input: ops.api_body_input,
+            api_response: None,
+            storage_session_input: ops.storage_session_input,
+            storage_result: None,
+            update_status: "尚未检查更新".into(),
+        });
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -593,26 +637,9 @@ impl AppView {
             experience,
             rename_input: workspace.rename_input,
             session_model_input: workspace.session_model_input,
-            asset_project_input: ops.asset_project_input,
-            asset_targets_input: ops.asset_targets_input,
-            asset_campaigns: Vec::new(),
-            asset_campaign_detail: None,
-            intel_provider_input: ops.intel_provider_input,
-            intel_secret_input: ops.intel_secret_input,
-            traffic_session_input: ops.traffic_session_input,
-            traffic_query_input: ops.traffic_query_input,
-            traffic_errors_only: false,
-            traffic_hex_mode: false,
-            traffic_records: Vec::new(),
-            traffic_raw_records: Vec::new(),
-            traffic_detail: None,
-            api_method_input: ops.api_method_input,
-            api_path_input: ops.api_path_input,
-            api_body_input: ops.api_body_input,
-            api_response: None,
-            storage_session_input: ops.storage_session_input,
-            storage_result: None,
-            update_status: "尚未检查更新".into(),
+            assets,
+            traffic,
+            settings_page,
             selected: None,
             workspace_tab: WorkspaceTab::Events,
             workspace: WorkspaceSummary::default(),
