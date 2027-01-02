@@ -19,7 +19,9 @@ pub use models::{
     CreateSessionRequest, Health, PendingApproval, PendingQuestion, SessionItem, SessionList,
 };
 pub use sse::{SseEvent, SseParser};
-pub use transport::{ApiTransport, HttpTransport, RawResponse};
+#[cfg(feature = "http")]
+pub use transport::HttpTransport;
+pub use transport::{ApiTransport, RawResponse};
 
 /// URL 路径段编码，避免桌面端直接依赖 `urlencoding`。
 pub fn encode_path_segment(value: &str) -> String {
@@ -48,6 +50,7 @@ pub struct Client {
 }
 
 impl Client {
+    #[cfg(feature = "http")]
     pub fn new(base_url: impl Into<String>) -> Self {
         Self::from_transport(Arc::new(HttpTransport::new(base_url)))
     }
@@ -867,6 +870,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn base_url_is_normalised() {
         let transport = HttpTransport::new("http://127.0.0.1:8010/");

@@ -16,7 +16,7 @@ use spiritscout_api::{
 };
 use tower::ServiceExt;
 
-use crate::{ServerConfig, build_router};
+use crate::{AppState, ServerConfig, build_router_with_state};
 
 /// 单次内存响应体上限（64 MiB，覆盖导出 CSV/Zip 场景）。
 const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
@@ -24,6 +24,7 @@ const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 /// 进程内 `ApiTransport`：复用同一个 2 线程 Tokio 运行时与 Axum `Router`。
 pub struct InProcessTransport {
     router: Router,
+    state: Option<AppState>,
     rt: Arc<tokio::runtime::Runtime>,
     /// 简易 Cookie 缓存（仅保存 `name=value` 对），与远程 `ureq` 的 CookieJar 行为对齐。
     cookie: Mutex<Option<String>>,
@@ -33,8 +34,76 @@ impl InProcessTransport {
     pub fn new(router: Router, rt: Arc<tokio::runtime::Runtime>) -> Self {
         Self {
             router,
+            state: None,
             rt,
             cookie: Mutex::new(None),
+        }
+    }
+
+    /// 携带共享 `AppState` 构造进程内传输层，启用高频只读接口直调快路径。
+    pub fn with_state(router: Router, state: AppState, rt: Arc<tokio::runtime::Runtime>) -> Self {
+        Self {
+            router,
+            state: Some(state),
+            rt,
+            cookie: Mutex::new(None),
+        }
+    }
+
+    /// 仅在未启用认证或已持有有效会话 Cookie 时允许走直调快路径；
+    /// 其他情况一律回退到 `router.oneshot(req)` 走完整的 Fail-Closed 鉴权。
+    fn is_fast_path_authorized(&self, state: &AppState) -> bool {
+        let Some(auth) = &state.auth else {
+            return true;
+        };
+        match auth.has_admins() {
+            Ok(false) => true,
+            _ => {
+                let Some(cookie) = self
+                    .cookie
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone()
+                else {
+                    return false;
+                };
+                let token = cookie.strip_prefix("ss_session=").unwrap_or("");
+                auth.verify_session(token).is_some()
+            }
+        }
+    }
+
+    /// 高频只读接口跳过 Axum 路由匹配、中间件与 Tokio `block_on`，直接在内存中生成 JSON 字节。
+    fn try_fast_path(&self, method: &str, path: &str) -> Option<RawResponse> {
+        if method != "GET" {
+            return None;
+        }
+        let path_only = path.split('?').next().unwrap_or(path);
+        if path_only == "/api/health" {
+            let body = serde_json::to_vec(&serde_json::json!({
+                "status": "ok",
+                "version": crate::VERSION,
+            }))
+            .ok()?;
+            return Some(RawResponse { status: 200, body });
+        }
+        let state = self.state.as_ref()?;
+        if !self.is_fast_path_authorized(state) {
+            return None;
+        }
+        match path_only {
+            "/api/system/resources" => {
+                let snapshot = state.resources.snapshot();
+                let body = serde_json::to_vec(&snapshot).ok()?;
+                Some(RawResponse { status: 200, body })
+            }
+            "/api/sessions" => {
+                let workspace = state.workspace.as_ref()?;
+                let sessions = workspace.list_sessions();
+                let body = serde_json::to_vec(&serde_json::json!({ "sessions": sessions })).ok()?;
+                Some(RawResponse { status: 200, body })
+            }
+            _ => None,
         }
     }
 
@@ -101,6 +170,9 @@ impl ApiTransport for InProcessTransport {
         json_body: Option<&Value>,
         accept: &str,
     ) -> ApiResult<RawResponse> {
+        if let Some(fast) = self.try_fast_path(method, path) {
+            return Ok(fast);
+        }
         let req = self.build_request(method, path, json_body, accept)?;
         let router = self.router.clone();
         let (status, headers, bytes) = self.rt.block_on(async move {
@@ -187,8 +259,8 @@ pub fn spawn_in_process(cfg: ServerConfig) -> Result<Client, String> {
             .build()
             .map_err(|e| format!("创建 tokio 运行时失败：{e}"))?,
     );
-    let router = rt.block_on(async move { build_router(&cfg) })?;
-    let transport = Arc::new(InProcessTransport::new(router, rt));
+    let (router, state) = rt.block_on(async move { build_router_with_state(&cfg) })?;
+    let transport = Arc::new(InProcessTransport::with_state(router, state, rt));
     Ok(Client::from_transport(transport))
 }
 
@@ -212,6 +284,8 @@ mod tests {
         assert_eq!(client.base_url(), "in-process://spiritscout");
         let health = client.health().unwrap();
         assert_eq!(health.status, "ok");
+        let resources = client.get_value("/api/system/resources").unwrap();
+        assert!(resources["system"].get("cpu_percent").is_some());
         assert!(matches!(
             client.get_value("/api/definitely-missing"),
             Err(ApiError::Status { status: 404, .. })

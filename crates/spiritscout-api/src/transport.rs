@@ -3,13 +3,19 @@
 
 //! 统一传输层抽象：远程模式走 `ureq` HTTP，本机内嵌模式可直接注入内存服务实现。
 
+#[cfg(feature = "http")]
 use std::io::{BufRead, BufReader};
+#[cfg(feature = "http")]
 use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::sse::{SseEvent, SseParser};
-use crate::{ApiError, ApiResult, status_error};
+use crate::ApiResult;
+use crate::sse::SseEvent;
+#[cfg(feature = "http")]
+use crate::sse::SseParser;
+#[cfg(feature = "http")]
+use crate::{ApiError, status_error};
 
 /// 原始传输响应（状态码 + 字节体）。
 #[derive(Debug, Clone)]
@@ -44,11 +50,13 @@ pub trait ApiTransport: Send + Sync + 'static {
 }
 
 /// 基于 `ureq` 的默认 HTTP/SSE 传输实现（保持与旧版完全一致的超时与 Cookie 行为）。
+#[cfg(feature = "http")]
 pub struct HttpTransport {
     base: String,
     agent: ureq::Agent,
 }
 
+#[cfg(feature = "http")]
 impl HttpTransport {
     pub fn new(base_url: impl Into<String>) -> Self {
         let config = ureq::Agent::config_builder()
@@ -70,10 +78,12 @@ impl HttpTransport {
     }
 }
 
+#[cfg(feature = "http")]
 fn map_ureq_err(err: ureq::Error) -> ApiError {
     ApiError::Transport(err.to_string())
 }
 
+#[cfg(feature = "http")]
 impl ApiTransport for HttpTransport {
     fn base_url(&self) -> &str {
         &self.base
@@ -178,7 +188,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use super::*;
-    use crate::Client;
+    use crate::{ApiError, Client};
 
     struct MockTransport {
         calls: Mutex<Vec<(String, String)>>,
