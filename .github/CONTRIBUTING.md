@@ -2,34 +2,39 @@
 
 # 贡献指南（Contributing Guide）
 
-感谢参与 SpiritScout（灵枢）的开发。本仓库自 **`2.0.0`** 起为**纯 Rust 一体化工作区**（GPUI Kit 原生桌面端 + 内嵌 Axum 后端 + 单一 `resources/knowledge.db`），不再包含 Python 后端、Go 流量代理、Kotlin 桌面端或 Web 前端。
+感谢参与 SpiritScout（灵枢）的开发。本仓库为**纯 Rust 一体化工作区**（Rust Edition 2024：GPUI Kit 原生桌面端 + 零回环内嵌 Axum 后端 + 单一 `resources/knowledge.db`）。
 
 ## 开发环境准备
 
-- Rust stable（edition 2024，Windows 使用 MSVC 工具链）
+- Windows 10/11、Rust `stable`（`>= 1.88`，Edition 2024，MSVC 工具链）
 - Visual Studio Build Tools（含 C++ 桌面开发工具与 Windows SDK）
 - `rustfmt` 与 `clippy` 组件：`rustup component add rustfmt clippy`
+- 仓库已通过 [.cargo/config.toml](../.cargo/config.toml) 默认启用 `rust-lld.exe` 加速链接
 
 ## 本地检查与测试（与 CI 对齐）
 
-在仓库根目录执行（Windows 请使用 PowerShell）：
+在仓库根目录使用 PowerShell 执行：
 
 ```powershell
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
+cargo test --workspace --locked -- --test-threads=1
+
+# 纯离线性能与 FTS5 评测基线
+.\benchmarks\run-baseline.ps1
 ```
 
 打包与真窗冒烟（需要发布或验证启动链路时执行）：
 
 ```powershell
 .\packaging\build-windows.ps1
+.\packaging\build-windows.ps1 -Fast
 .\packaging\smoke.ps1 -ExePath .\target\release\spiritscout-desktop.exe
 ```
 
 ## 提交规范与 SPDX / DCO
 
-- 所有提交须遵守 **Developer Certificate of Origin 1.1**（见根目录 [DCO](DCO)），使用 `git commit -s` 签名。
+- 所有提交须遵守 **Developer Certificate of Origin 1.1**（见根目录 [DCO](../DCO)），使用 `git commit -s` 签名。
 - 新增源码文件顶部应包含 SPDX 版权与许可标识（Rust 使用 `//`）：
   ```rust
   // SPDX-FileCopyrightText: 2026 <your name or handle>
