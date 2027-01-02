@@ -592,6 +592,7 @@ impl AppView {
             .value()
             .trim()
             .to_owned();
+        let seq = TRAFFIC_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         if sid.is_empty() {
             self.set_toast("请先输入会话 ID", cx);
             cx.notify();
@@ -599,7 +600,6 @@ impl AppView {
         }
         let query = self.traffic_query_input.read(cx).value().to_string();
         let errors_only = self.traffic_errors_only;
-        let seq = TRAFFIC_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.session_traffic(&sid, &query, errors_only) })
