@@ -42,13 +42,16 @@ debug = "line-tables-only"
 debug = 0
 
 [profile.release]
+# opt-level = 2 相比默认 3 减少激进展开/向量化，显著缩短 gpui/windows/resvg 代码生成耗时并减小体积
+opt-level = 2
 lto = "thin"
 codegen-units = 16
 strip = "symbols"
 
 [profile.release-fast]
-# 本地快速测试打包配置：关闭 LTO、开启增量与更多 codegen-units，显著缩短链接耗时
+# 本地快速测试打包配置：opt-level = 1、关闭 LTO、开启增量与更多 codegen-units，显著缩短构建耗时
 inherits = "release"
+opt-level = 1
 lto = "off"
 codegen-units = 32
 incremental = true

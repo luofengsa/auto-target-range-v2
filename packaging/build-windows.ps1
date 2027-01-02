@@ -37,43 +37,38 @@ $OutputDir = [System.IO.Path]::GetFullPath($OutputDir)
 
 $profileName = if ($Fast) { 'release-fast' } else { 'release' }
 Write-Step "构建 SpiritScout Rust 单体桌面端 v$version ($profileName)"
+$buildWatch = [System.Diagnostics.Stopwatch]::StartNew()
 Push-Location $rustDir
 try {
+    # 仅编译主桌面端二进制，跳过 probe.exe，避免多余的 Release 编译与 ThinLTO 链接开销。
     if ($Fast) {
-        cargo build --profile release-fast --locked -p spiritscout-desktop
+        cargo build --profile release-fast --locked -p spiritscout-desktop --bin spiritscout-desktop
     } else {
-        cargo build --release --locked -p spiritscout-desktop
+        cargo build --release --locked -p spiritscout-desktop --bin spiritscout-desktop
     }
     if ($LASTEXITCODE -ne 0) { throw "cargo build 失败（退出码 $LASTEXITCODE）" }
 } finally {
     Pop-Location
 }
+$buildWatch.Stop()
+Write-Ok ("编译完成：耗时 {0:N1}s" -f $buildWatch.Elapsed.TotalSeconds)
 
 $exe = Join-Path $rustDir "target\$profileName\spiritscout-desktop.exe"
 if (-not (Test-Path -LiteralPath $exe)) {
     throw "未找到构建产物：$exe"
 }
 
-$packageRoot = Join-Path $repoRoot 'build\windows-desktop-rust\SpiritScout'
-if (Test-Path -LiteralPath $packageRoot) {
-    Remove-Item -LiteralPath $packageRoot -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
-Copy-Item -LiteralPath $exe -Destination (Join-Path $packageRoot 'SpiritScout.exe') -Force
-
-$resOutDir = Join-Path $packageRoot 'resources'
-New-Item -ItemType Directory -Force -Path $resOutDir | Out-Null
 $knowledgeDb = Join-Path $rustDir 'resources\knowledge.db'
 if (-not (Test-Path -LiteralPath $knowledgeDb)) {
     throw "缺少知识库文件：$knowledgeDb"
 }
-Copy-Item -LiteralPath $knowledgeDb -Destination (Join-Path $resOutDir 'knowledge.db') -Force
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 $zipPath = Join-Path $OutputDir "SpiritScout-$version-windows-x64-rust.zip"
 if (Test-Path -LiteralPath $zipPath) {
     Remove-Item -LiteralPath $zipPath -Force
 }
+$zipWatch = [System.Diagnostics.Stopwatch]::StartNew()
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $compression = if ($Fast) {
@@ -81,15 +76,14 @@ $compression = if ($Fast) {
 } else {
     [System.IO.Compression.CompressionLevel]::Optimal
 }
-# 显式使用 '/' 作为 ZIP 条目路径分隔符，兼容跨平台解压工具与 PowerShell 5.1 (.NET Framework 4.x)。
+# 直接从源产物写入 ZIP（跳过中间 staging 拷贝），并显式使用 '/' 分隔符兼容跨平台解压。
 $zipArchive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
 try {
-    $baseLen = $packageRoot.TrimEnd('\', '/').Length + 1
-    Get-ChildItem -LiteralPath $packageRoot -Recurse -File | ForEach-Object {
-        $entryName = $_.FullName.Substring($baseLen) -replace '\\', '/'
-        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipArchive, $_.FullName, $entryName, $compression)
-    }
+    [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipArchive, $exe, 'SpiritScout.exe', $compression)
+    [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipArchive, $knowledgeDb, 'resources/knowledge.db', $compression)
 } finally {
     $zipArchive.Dispose()
 }
-Write-Ok "打包完成：$zipPath"
+$zipWatch.Stop()
+$zipSizeMb = [math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 2)
+Write-Ok ("打包完成：{0}（{1} MB，压缩耗时 {2:N1}s）" -f $zipPath, $zipSizeMb, $zipWatch.Elapsed.TotalSeconds)

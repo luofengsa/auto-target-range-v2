@@ -26,6 +26,7 @@ env:
   CARGO_NET_RETRY: "3"
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
 
 jobs:
   # 门禁与 Release 构建并行运行，各自复用独立的缓存（gate 与 ci.yml 共享 windows-rust）
