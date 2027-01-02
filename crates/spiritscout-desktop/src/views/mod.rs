@@ -274,12 +274,14 @@ impl Render for AppView {
             .when(is_ready && self.show_new_task, |el| {
                 el.child(self.render_new_task_modal(cx))
             })
-            .when(is_ready && self.editing_skill.is_some(), |el| {
-                el.child(self.render_skill_editor_modal(cx))
-            })
-            .when(is_ready && self.editing_mcp.is_some(), |el| {
-                el.child(self.render_mcp_editor_modal(cx))
-            })
+            .when(
+                is_ready && self.mcp_skills.read(cx).editing_skill.is_some(),
+                |el| el.child(self.render_skill_editor_modal(cx)),
+            )
+            .when(
+                is_ready && self.mcp_skills.read(cx).editing_mcp.is_some(),
+                |el| el.child(self.render_mcp_editor_modal(cx)),
+            )
             .when(
                 is_ready && self.experience.read(cx).viewing.is_some(),
                 |el| el.child(self.render_experience_viewer_modal(cx)),

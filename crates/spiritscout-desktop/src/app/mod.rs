@@ -156,6 +156,38 @@ pub struct SettingsState {
     pub update_status: SharedString,
 }
 
+/// 模型、供应商、命名链、OAuth 与智能体模型绑定独立状态实体。
+pub struct ModelsState {
+    pub provider_name: Entity<InputState>,
+    pub provider_base_url: Entity<InputState>,
+    pub provider_api_key: Entity<InputState>,
+    pub new_model_provider: Entity<InputState>,
+    pub new_model_id: Entity<InputState>,
+    pub providers: Vec<Row>,
+    pub editing_provider: Option<String>,
+    pub naming_chain: Vec<String>,
+    pub naming_input: Entity<InputState>,
+    pub agent_assignments: HashMap<String, String>,
+    pub agent_model_input: Entity<InputState>,
+    /// 最近一次 OAuth flow_id：provider_name -> flow_id。
+    pub oauth_flows: HashMap<String, String>,
+}
+
+/// MCP 与 Skill 管理页面独立状态实体。
+pub struct McpSkillsState {
+    pub editing_mcp: Option<(String, i64)>,
+    pub mcp_name_input: Entity<InputState>,
+    pub mcp_editor: Entity<TextareaState>,
+    pub skill_query: Entity<InputState>,
+    /// 正在编辑的 Skill：`(skill_id, expected_version, file_path)`。
+    pub editing_skill: Option<(String, i64, String)>,
+    /// Skill 弹窗是否处于只读全文浏览模式（`false` 为编辑模式）。
+    pub skill_preview_mode: bool,
+    /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
+    pub skill_grid_mode: bool,
+    pub skill_editor: Entity<TextareaState>,
+}
+
 /// 经验列表加载/检索共用单调序号，防止慢响应覆盖新结果。
 pub(super) static EXPERIENCE_SEQ: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
@@ -204,18 +236,10 @@ pub struct AppView {
     // 专用业务页输入与状态
     pub project_name: Entity<InputState>,
     pub project_desc: Entity<InputState>,
-    pub provider_name: Entity<InputState>,
-    pub provider_base_url: Entity<InputState>,
-    pub provider_api_key: Entity<InputState>,
-    pub new_model_provider: Entity<InputState>,
-    pub new_model_id: Entity<InputState>,
-    pub providers: Vec<Row>,
-    pub editing_provider: Option<String>,
-    pub naming_chain: Vec<String>,
-    pub naming_input: Entity<InputState>,
-    pub editing_mcp: Option<(String, i64)>,
-    pub mcp_name_input: Entity<InputState>,
-    pub mcp_editor: Entity<TextareaState>,
+    /// 模型、供应商、命名链与智能体指派独立状态实体。
+    pub models: Entity<ModelsState>,
+    /// MCP 与 Skill 管理页面独立状态实体。
+    pub mcp_skills: Entity<McpSkillsState>,
     pub proxy_sub_name: Entity<InputState>,
     pub proxy_sub_url: Entity<InputState>,
     pub proxy_import_input: Entity<InputState>,
@@ -224,16 +248,6 @@ pub struct AppView {
     pub bacc_name_input: Entity<InputState>,
     pub bacc_origin_input: Entity<InputState>,
     pub bacc_version: i64,
-    pub agent_assignments: HashMap<String, String>,
-    pub agent_model_input: Entity<InputState>,
-    pub skill_query: Entity<InputState>,
-    /// 正在编辑的 Skill：`(skill_id, expected_version, file_path)`。
-    pub editing_skill: Option<(String, i64, String)>,
-    /// Skill 弹窗是否处于只读全文浏览模式（`false` 为编辑模式）。
-    pub skill_preview_mode: bool,
-    /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
-    pub skill_grid_mode: bool,
-    pub skill_editor: Entity<TextareaState>,
     /// 经验提炼页面独立状态实体。
     pub experience: Entity<ExperienceState>,
     pub rename_input: Entity<InputState>,
@@ -263,8 +277,6 @@ pub struct AppView {
     pub question_choices: HashMap<String, Vec<i64>>,
     pub side_actor_input: Entity<InputState>,
     pub side_mission_input: Entity<InputState>,
-    /// 最近一次 OAuth flow_id：provider_name -> flow_id。
-    pub oauth_flows: HashMap<String, String>,
 
     // 启动 / 登录 / 远程后端连接
     pub boot_started: Instant,
@@ -582,6 +594,30 @@ impl AppView {
             storage_result: None,
             update_status: "尚未检查更新".into(),
         });
+        let models = cx.new(|_| ModelsState {
+            provider_name: resources.provider_name,
+            provider_base_url: resources.provider_base_url,
+            provider_api_key: resources.provider_api_key,
+            new_model_provider: resources.new_model_provider,
+            new_model_id: resources.new_model_id,
+            providers: Vec::new(),
+            editing_provider: None,
+            naming_chain: Vec::new(),
+            naming_input: resources.naming_input,
+            agent_assignments: HashMap::new(),
+            agent_model_input: resources.agent_model_input,
+            oauth_flows: HashMap::new(),
+        });
+        let mcp_skills = cx.new(|_| McpSkillsState {
+            editing_mcp: None,
+            mcp_name_input: resources.mcp_name_input,
+            mcp_editor: resources.mcp_editor,
+            skill_query: resources.skill_query,
+            editing_skill: None,
+            skill_preview_mode: false,
+            skill_grid_mode: true,
+            skill_editor: resources.skill_editor,
+        });
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -607,18 +643,8 @@ impl AppView {
             creating_task: false,
             project_name: resources.project_name,
             project_desc: resources.project_desc,
-            provider_name: resources.provider_name,
-            provider_base_url: resources.provider_base_url,
-            provider_api_key: resources.provider_api_key,
-            new_model_provider: resources.new_model_provider,
-            new_model_id: resources.new_model_id,
-            providers: Vec::new(),
-            editing_provider: None,
-            naming_chain: Vec::new(),
-            naming_input: resources.naming_input,
-            editing_mcp: None,
-            mcp_name_input: resources.mcp_name_input,
-            mcp_editor: resources.mcp_editor,
+            models,
+            mcp_skills,
             proxy_sub_name: resources.proxy_sub_name,
             proxy_sub_url: resources.proxy_sub_url,
             proxy_import_input: resources.proxy_import_input,
@@ -627,13 +653,6 @@ impl AppView {
             bacc_name_input: resources.bacc_name_input,
             bacc_origin_input: resources.bacc_origin_input,
             bacc_version: 0,
-            agent_assignments: HashMap::new(),
-            agent_model_input: resources.agent_model_input,
-            skill_query: resources.skill_query,
-            editing_skill: None,
-            skill_preview_mode: false,
-            skill_grid_mode: true,
-            skill_editor: resources.skill_editor,
             experience,
             rename_input: workspace.rename_input,
             session_model_input: workspace.session_model_input,
@@ -656,7 +675,6 @@ impl AppView {
             question_choices: HashMap::new(),
             side_actor_input: workspace.side_actor_input,
             side_mission_input: workspace.side_mission_input,
-            oauth_flows: HashMap::new(),
             boot_started: Instant::now(),
             boot_elapsed: None,
             remote_url: auth.remote_url,
@@ -908,11 +926,15 @@ impl AppView {
             }
             had
         });
-        if closed_exp
-            || self.editing_skill.take().is_some()
-            || self.editing_mcp.take().is_some()
-            || std::mem::take(&mut self.show_new_task)
-        {
+        let closed_ms = self.mcp_skills.update(cx, |ms, cx| {
+            let had_skill = ms.editing_skill.take().is_some();
+            let had_mcp = ms.editing_mcp.take().is_some();
+            if had_skill || had_mcp {
+                cx.notify();
+            }
+            had_skill || had_mcp
+        });
+        if closed_exp || closed_ms || std::mem::take(&mut self.show_new_task) {
             self.new_task_error = None;
             cx.notify();
         }
@@ -947,10 +969,14 @@ impl AppView {
                         if section == Section::Agents
                             && let Some(map) = value.get("assignments").and_then(Value::as_object)
                         {
-                            view.agent_assignments = map
+                            let assignments: HashMap<String, String> = map
                                 .iter()
                                 .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
                                 .collect();
+                            view.models.update(cx, |m, cx| {
+                                m.agent_assignments = assignments;
+                                cx.notify();
+                            });
                         }
                         page.rows = Rc::new(pages::rows_from(&value));
                         page.error = None;

@@ -21,13 +21,36 @@ use super::common::{card, empty_hint, section_title, tag};
 
 impl AppView {
     pub(crate) fn render_models_page(&self, cx: &mut Context<Self>) -> Div {
-        let editing = self.editing_provider.is_some();
+        let (
+            editing,
+            provider_name,
+            provider_base_url,
+            provider_api_key,
+            providers,
+            naming_input,
+            naming_chain,
+            new_model_provider,
+            new_model_id,
+        ) = {
+            let m = self.models.read(cx);
+            (
+                m.editing_provider.is_some(),
+                m.provider_name.clone(),
+                m.provider_base_url.clone(),
+                m.provider_api_key.clone(),
+                m.providers.clone(),
+                m.naming_input.clone(),
+                m.naming_chain.clone(),
+                m.new_model_provider.clone(),
+                m.new_model_id.clone(),
+            )
+        };
         let provider_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(div().w(px(160.)).child(Input::new(&self.provider_name)))
-                .child(div().flex_1().child(Input::new(&self.provider_base_url)))
-                .child(div().w(px(160.)).child(Input::new(&self.provider_api_key)))
+                .child(div().w(px(160.)).child(Input::new(&provider_name)))
+                .child(div().flex_1().child(Input::new(&provider_base_url)))
+                .child(div().w(px(160.)).child(Input::new(&provider_api_key)))
                 .child(
                     Button::new("add-provider")
                         .primary()
@@ -45,9 +68,10 @@ impl AppView {
                 }),
         );
 
+        let has_providers = !providers.is_empty();
         let mut providers_section = v_flex().gap(px(6.));
-        if !self.providers.is_empty() {
-            for (index, row) in self.providers.iter().enumerate() {
+        if has_providers {
+            for (index, row) in providers.iter().enumerate() {
                 let name_edit = row.title.clone();
                 let url_edit = row.subtitle.clone();
                 let name_quota = row.title.clone();
@@ -169,7 +193,7 @@ impl AppView {
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .child(div().flex_1().child(Input::new(&self.naming_input)))
+                    .child(div().flex_1().child(Input::new(&naming_input)))
                     .child(
                         Button::new("save-naming-chain")
                             .label("保存命名链")
@@ -178,24 +202,20 @@ impl AppView {
                             })),
                     ),
             )
-            .when(!self.naming_chain.is_empty(), |el| {
+            .when(!naming_chain.is_empty(), |el| {
                 el.child(
                     div()
                         .text_size(px(theme::FONT_SIZE_SUB))
                         .text_color(cx.theme().muted_foreground)
-                        .child(format!("当前命名链：{}", self.naming_chain.join(" → "))),
+                        .child(format!("当前命名链：{}", naming_chain.join(" → "))),
                 )
             });
 
         let model_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(
-                    div()
-                        .w(px(200.))
-                        .child(Input::new(&self.new_model_provider)),
-                )
-                .child(div().flex_1().child(Input::new(&self.new_model_id)))
+                .child(div().w(px(200.)).child(Input::new(&new_model_provider)))
+                .child(div().flex_1().child(Input::new(&new_model_id)))
                 .child(
                     Button::new("add-model")
                         .label("添加模型")
@@ -274,7 +294,7 @@ impl AppView {
                 .gap(px(12.))
                 .child(section_title("供应商配置", cx))
                 .child(provider_bar)
-                .when(!self.providers.is_empty(), |el| el.child(providers_section))
+                .when(has_providers, |el| el.child(providers_section))
                 .child(section_title("会话命名链", cx))
                 .child(naming_bar)
                 .child(section_title("已注册模型", cx))
@@ -284,10 +304,14 @@ impl AppView {
     }
 
     pub(crate) fn render_agents_page(&self, cx: &mut Context<Self>) -> Div {
+        let (agent_model_input, agent_assignments) = {
+            let m = self.models.read(cx);
+            (m.agent_model_input.clone(), m.agent_assignments.clone())
+        };
         let model_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(div().flex_1().child(Input::new(&self.agent_model_input)))
+                .child(div().flex_1().child(Input::new(&agent_model_input)))
                 .child(
                     div()
                         .text_size(px(theme::FONT_SIZE_SUB))
@@ -318,11 +342,7 @@ impl AppView {
                         let index = row_idx * cols + col_idx;
                         let key_assign = row.id.clone();
                         let key_clear = row.id.clone();
-                        let assigned = self
-                            .agent_assignments
-                            .get(&row.id)
-                            .cloned()
-                            .unwrap_or_default();
+                        let assigned = agent_assignments.get(&row.id).cloned().unwrap_or_default();
                         let mut tags = h_flex().flex_wrap().gap(px(6.));
                         if !assigned.is_empty() {
                             tags = tags.child(tag(format!("已指派: {assigned}"), cx));
@@ -405,6 +425,8 @@ impl AppView {
                                             .label("指派模型")
                                             .on_click(cx.listener(move |view, _, _, cx| {
                                                 let model = view
+                                                    .models
+                                                    .read(cx)
                                                     .agent_model_input
                                                     .read(cx)
                                                     .value()

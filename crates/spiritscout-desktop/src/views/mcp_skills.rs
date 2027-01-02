@@ -24,7 +24,16 @@ use super::common::{card, empty_hint, tag};
 impl AppView {
     pub(crate) fn render_mcp_editor_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme();
-        let (orig_name, version) = self.editing_mcp.clone().unwrap_or_default();
+        let (orig_name, version, mcp_name_input, mcp_editor) = {
+            let ms = self.mcp_skills.read(cx);
+            let (orig_name, version) = ms.editing_mcp.clone().unwrap_or_default();
+            (
+                orig_name,
+                version,
+                ms.mcp_name_input.clone(),
+                ms.mcp_editor.clone(),
+            )
+        };
         let title = if orig_name.is_empty() {
             "新建 MCP 服务".to_owned()
         } else {
@@ -75,16 +84,12 @@ impl AppView {
                                     ),
                             ),
                     )
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .child(Input::new(&self.mcp_name_input)),
-                    )
+                    .child(div().flex_shrink_0().child(Input::new(&mcp_name_input)))
                     .child(
                         div()
                             .flex_1()
                             .min_h_0()
-                            .child(Textarea::new(&self.mcp_editor).h(relative(1.))),
+                            .child(Textarea::new(&mcp_editor).h(relative(1.))),
                     )
                     .child(
                         h_flex()
@@ -243,9 +248,18 @@ impl AppView {
 
     pub(crate) fn render_skill_editor_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme();
-        let (skill_id, version, path) = self.editing_skill.clone().unwrap_or_default();
-        let preview = self.skill_preview_mode;
-        let full_text = self.skill_editor.read(cx).value().to_string();
+        let (skill_id, version, path, preview, skill_editor) = {
+            let ms = self.mcp_skills.read(cx);
+            let (skill_id, version, path) = ms.editing_skill.clone().unwrap_or_default();
+            (
+                skill_id,
+                version,
+                path,
+                ms.skill_preview_mode,
+                ms.skill_editor.clone(),
+            )
+        };
+        let full_text = skill_editor.read(cx).value().to_string();
         let header_title = if preview {
             format!("浏览 Skill：{skill_id} ({path} · v{version})")
         } else {
@@ -265,7 +279,7 @@ impl AppView {
                 .child(div().w_full().child(full_text))
                 .into_any_element()
         } else {
-            Textarea::new(&self.skill_editor)
+            Textarea::new(&skill_editor)
                 .h(relative(1.))
                 .into_any_element()
         };
@@ -361,11 +375,14 @@ impl AppView {
 
     pub(crate) fn render_skills_page(&self, cx: &mut Context<Self>) -> Div {
         let count = self.pages.get(&Section::Skills).map_or(0, |p| p.rows.len());
-        let is_grid = self.skill_grid_mode;
+        let (is_grid, skill_query) = {
+            let ms = self.mcp_skills.read(cx);
+            (ms.skill_grid_mode, ms.skill_query.clone())
+        };
         let search_bar = card(cx).p(px(12.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(div().flex_1().child(Input::new(&self.skill_query)))
+                .child(div().flex_1().child(Input::new(&skill_query)))
                 .child(tag(format!("共 {count} 项"), cx))
                 .child(
                     if is_grid {
