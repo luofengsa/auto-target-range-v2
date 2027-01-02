@@ -1,154 +1,251 @@
+<!-- SPDX-FileCopyrightText: 2026 luofengsa and contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
 <div align="center">
 
+<br />
+
 <img src="docs/images/logo.png" alt="SpiritScout Logo" width="112" height="112" />
 
-# SpiritScout
+<h1>SpiritScout · 灵枢</h1>
 
-**Pure-Rust, all-in-one multi-agent security testing workbench**
+<p><strong>Pure-Rust, all-in-one multi-agent security testing workbench</strong></p>
 
-GPUI Kit native desktop + in-process Axum backend + unified `resources/knowledge.db` (586 experience insights with FTS5 + 298 skills).  
-Zero Python, zero Go, zero Web frontend — portable and ready out of the box.
+<p>
+  GPUI Kit native desktop · Zero-loopback <code>InProcessTransport</code> Axum backend · Unified FTS5 knowledge base<br />
+  <sub>Zero Python · Zero Go · Zero Web frontend · Zero local port binding · Single portable executable</sub>
+</p>
 
-**[简体中文](README.md) · English**
+<p>
+  <a href="README.md">简体中文</a> · <strong>English</strong>
+</p>
 
-[![Release](https://img.shields.io/github/v/release/luofengsa/auto-target-range-v2?style=flat-square&color=2563eb&label=release)](https://github.com/luofengsa/auto-target-range-v2/releases/latest)
-[![Rust](https://img.shields.io/badge/Rust-edition%202024-orange?style=flat-square)](Cargo.toml)
-[![CI](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square)](LICENSE)
-[![DCO](https://img.shields.io/badge/DCO-1.1-16a34a?style=flat-square)](DCO)
+<p>
+  <a href="https://github.com/luofengsa/auto-target-range-v2/releases/latest">
+    <img src="https://img.shields.io/github/v/release/luofengsa/auto-target-range-v2?style=flat-square&color=2563eb&label=Release" alt="Release" />
+  </a>
+  <a href="Cargo.toml">
+    <img src="https://img.shields.io/badge/Rust-Edition%202024-ea580c?style=flat-square&logo=rust&logoColor=white" alt="Rust Edition 2024" />
+  </a>
+  <a href="crates/spiritscout-desktop/Cargo.toml">
+    <img src="https://img.shields.io/badge/UI-GPUI%20Kit%20Native-4f46e5?style=flat-square" alt="GPUI Kit Native" />
+  </a>
+  <a href="https://github.com/luofengsa/auto-target-range-v2/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/luofengsa/auto-target-range-v2/ci.yml?branch=main&style=flat-square&label=Windows%20CI" alt="CI" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-Apache--2.0-16a34a?style=flat-square" alt="Apache-2.0" />
+  </a>
+  <a href="DCO">
+    <img src="https://img.shields.io/badge/DCO-1.1-0f766e?style=flat-square" alt="DCO 1.1" />
+  </a>
+</p>
 
-[Download](#download) · [Architecture](#architecture) · [Modes](#modes) · [Capabilities](#capabilities) · [Build from Source](#build-from-source) · [CI & Releases](#ci--releases) · [Docs](docs/README.md)
+<p>
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#architecture-highlights">Architecture</a> ·
+  <a href="#modes">Modes</a> ·
+  <a href="#capabilities">Capabilities</a> ·
+  <a href="#build--benchmarks">Build &amp; Benchmarks</a> ·
+  <a href="docs/README.md">Docs</a>
+</p>
 
 </div>
 
-> **Maintenance**: Independently developed; no longer tracks or syncs the original [FLIAZ/SpiritScout](https://github.com/FLIAZ/SpiritScout). See [NOTICE](NOTICE) for copyright attribution.  
-> **Authorization**: Use only against authorized targets and competitions. Report security issues privately per [SECURITY.md](.github/SECURITY.md).
+---
+
+<div align="center">
+
+| ⚡ In-Process Latency | 🚀 Zero-Port Startup | 📚 Unified Knowledge DB | 📦 Portable Archive | ✅ Quality Gate |
+| :---: | :---: | :---: | :---: | :---: |
+| **`2 µs`** | **`0.35 s`** | **`586` Insights + `298` Skills** | **`14.66 MiB`** | **`88 / 88` Passing** |
+| `InProcessTransport` p50 / p95 | Zero loopback · No firewall prompt | Single `knowledge.db` + FTS5 | Single `SpiritScout.exe` ZIP | `fmt` + `clippy -D` + bench |
+
+</div>
+
+> [!IMPORTANT]
+> **Authorization**: Use only against explicitly authorized targets, self-owned labs, and competitions. Report vulnerabilities in SpiritScout privately per [SECURITY.md](.github/SECURITY.md).  
+> **Maintenance**: Independently evolved; no longer tracks or syncs [FLIAZ/SpiritScout](https://github.com/FLIAZ/SpiritScout). See [NOTICE](NOTICE) for copyright and third-party attributions.
 
 ---
 
-## Download
+## Quick Start
 
-Grab `SpiritScout-<version>-windows-x64-rust.zip` from [Releases](https://github.com/luofengsa/auto-target-range-v2/releases/latest) (Windows x64 portable bundle containing `SpiritScout.exe` and `resources/knowledge.db`), extract, and launch directly.
+Download `SpiritScout-<version>-windows-x64-rust.zip` from [**GitHub Releases**](https://github.com/luofengsa/auto-target-range-v2/releases/latest) (portable bundle containing `SpiritScout.exe` and `resources/knowledge.db`), extract, and launch directly — no Python, Node.js, or external database required.
 
-> **Note (Windows SmartScreen prompt)**: Release archives are not signed with a paid code-signing certificate, so Windows adds a Mark-of-the-Web tag on download. If prompted when launching, run once in PowerShell:
->
-> ```powershell
-> Unblock-File .\SpiritScout-*-windows-x64-rust.zip
-> # Or unblock an already-extracted folder
-> Get-ChildItem .\SpiritScout -Recurse | Unblock-File
-> ```
+<details>
+<summary><strong>Unblocking Windows SmartScreen (Mark-of-the-Web)</strong></summary>
+
+Release archives are not signed with a paid code-signing certificate, so Windows adds a Mark-of-the-Web tag on browser download. Run once in PowerShell if prompted:
+
+```powershell
+# Unblock the archive before extracting
+Unblock-File .\SpiritScout-2.2.0-windows-x64-rust.zip
+
+# Or unblock an already-extracted folder
+Get-ChildItem .\SpiritScout -Recurse | Unblock-File
+```
+
+</details>
 
 ---
 
-## Architecture
+## Architecture Highlights
 
-Since `v2.0.0`, the legacy Python backend, Go traffic proxy, Kotlin Compose desktop, and Web frontend have all been replaced by a single Rust workspace:
+Since the pure-Rust migration (`v2.0.0`) and `v2.2.0`'s zero-loopback transport & desktop entity consolidation, the entire stack compiles from a single Cargo workspace and runs in one port-free process:
 
 ```mermaid
 flowchart LR
-  UI["spiritscout-desktop<br/>GPUI Kit Native UI (10 Page Entities)"] --> API["spiritscout-api<br/>ApiTransport (In-Process / Optional ureq)"]
-  UI -. Zero-port in-process Tokio runtime .-> SRV["spiritscout-server<br/>Axum Backend (InProcessTransport)"]
-  API --> SRV
-  SRV --> DB["resources/knowledge.db<br/>586 Insights + FTS5 + 298 Skills (SqliteHandle)"]
-  SRV --> PX["traffic_proxy<br/>rcgen CA + traffic.db"]
-  SRV --> WS["resources/workspace/<br/>Persistent WAL SQLite + Atomic Writes"]
+  subgraph DESKTOP["spiritscout-desktop · GPUI Kit Native UI"]
+    UI["Mica Window / 16 Pages / uniform_list Virtualization<br/>10 Domain-Scoped GPUI Entities"]
+  end
+
+  subgraph API["spiritscout-api · Transport Layer"]
+    TR["ApiTransport trait<br/>In-Process Direct / Optional ureq Remote"]
+  end
+
+  subgraph SERVER["spiritscout-server · Embedded Axum Backend"]
+    IPC["InProcessTransport<br/>Fast-Path Dispatch + Router::oneshot"]
+    ORCH["DAG Runner · SRC Approval Gate · MCP / Gateway"]
+    PX["traffic_proxy · rcgen Ephemeral CA"]
+  end
+
+  subgraph STORE["resources/ · Persistent Storage & KB"]
+    KB[("knowledge.db<br/>586 Insights + FTS5 + 298 Skills")]
+    DB[("catalog.db / admin.db / workspace<br/>SqliteHandle + Fernet Crypto")]
+  end
+
+  UI --> TR --> IPC --> ORCH
+  IPC --> PX
+  ORCH --> KB
+  ORCH --> DB
+  PX --> DB
 ```
 
-- **Zero-loopback in-process transport (v2.2.0)**: Local desktop sessions dispatch requests and SSE streams directly in memory via `InProcessTransport` — **zero TCP port binding, zero loopback overhead, zero Windows Firewall prompts** (~`2 µs` p50/p95 for `GET /api/health` fast path). Remote backends seamlessly use `HttpTransport` (`ureq` is an optional default feature).
-- **Native desktop polish**: Theme-integrated custom `TitleBar` (native min/max/restore/close controls), full Lucide icon set, pinned sidebar & header, 10 domain-scoped GPUI page entities, full-height responsive Skill/MCP editors with a read-only full-text preview toggle, Experience detail viewer, and live-refreshing localized resource metrics.
-- **Single knowledge DB**: All **586 experience insights** (with pre-built SQLite **FTS5** index and sync triggers) and **298 deduplicated skills** live in `resources/knowledge.db` (2.22 MB). Bulk upsert supported via `POST /api/experience/import`.
-- **Reliable & encrypted storage**: Persistent `SqliteHandle` connection reuse across `catalog.db`, `admin.db`, and `knowledge.db` (unified `WAL`, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`); blocking DB/crypto handlers offloaded to `spawn_blocking`; atomic temp-file writes for state files; pure-Rust `fernet` (`rustcrypto`, no OpenSSL) for API keys and secrets.
-- **Embedded Windows icon**: Multi-size [icon.ico](crates/spiritscout-desktop/assets/icon.ico) compiled at integer resource ID `1` via `spiritscout.rc` so Explorer, taskbar, Alt-Tab, and window frames stay consistent.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>⚡ Zero-Loopback In-Process Transport</h3>
+      Local desktop sessions dispatch requests and SSE streams directly in memory via <code>InProcessTransport</code> — <strong>zero TCP ports, zero loopback overhead, zero Windows Firewall prompts</strong>. Hot read endpoints (<code>/api/health</code>, <code>/api/system/resources</code>, <code>/api/sessions</code>) bypass router middleware directly while preserving Fail-Closed auth; remote mode seamlessly switches to optional <code>HttpTransport</code>.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎨 Native GPUI Kit &amp; Mica Polish</h3>
+      Windows 11 DWM Mica surfaces, theme-integrated borderless <code>TitleBar</code>, full Lucide icon set, <code>uniform_list</code> virtualization with zero-copy <code>Rc&lt;Vec&lt;Row&gt;&gt;</code>; 77 domain fields refactored out of <code>AppView</code> into <strong>10 independent GPUI Entities</strong>, plus full-height Skill/MCP editors and Experience viewer modals.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🗄️ Persistent SQLite &amp; Async Offload</h3>
+      <code>catalog.db</code>, <code>admin.db</code>, and <code>knowledge.db</code> share persistent <code>SqliteHandle</code> connections (<code>WAL</code> + <code>busy_timeout=5000</code> + <code>foreign_keys=ON</code>); blocking DB and crypto handlers across <code>mcp</code> / <code>skill</code> / <code>assets</code> / <code>queries</code> / <code>auth</code> run on <code>spawn_blocking</code>; secrets use pure-Rust <code>fernet</code> (<code>rustcrypto</code>, zero OpenSSL).
+    </td>
+    <td width="50%" valign="top">
+      <h3>🛡️ Deterministic Guardrails &amp; Benchmarks</h3>
+      SRC mode enforces an approval gate on high-risk tools with atomic persistence; all outbound HTTP calls share a redirect-disabled <code>reqwest::Client</code> pool; built-in <code>benchmarks/</code> suite measures in-process latency and FTS5 recall offline with zero paid API calls.
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## Modes
 
-| Mode | Typical use | High-risk actions | Unattended |
-| --- | --- | --- | --- |
-| **SRC** | Authorized asset assessment & reports | Approval per action | No |
-| **CTF** | Web, Pwn, Reverse, Crypto, Misc | Pre-authorized, audited | Optional |
-| **Competition** | Platform-hosted multi-challenge runs | Pre-authorized, audited | Yes |
+| Mode | Typical Use | High-Risk Actions | Unattended |
+| :--- | :--- | :--- | :---: |
+| **SRC** | Authorized asset assessment, verification & reporting | Deterministic approval gate per action | No |
+| **CTF** | Web, Pwn, Reverse, Crypto, Misc challenges | Pre-authorized + full `audit.jsonl` trail | Optional |
+| **Competition** | Platform-hosted multi-challenge orchestration | Pre-authorized + full `audit.jsonl` trail | Yes |
 
 ---
 
 ## Capabilities
 
 | Area | Highlights |
-| --- | --- |
-| **Model gateway & DAG** | OpenAI-compatible multi-turn `tool_calls` and native Anthropic support; DAG runner injects top-5 relevant experiences (FTS5 `bm25` + substring fallback) and top-5 matching skills into agent prompts; no hard turn cap. |
-| **Providers & auth** | Provider CRUD, live balance queries (DeepSeek / OpenRouter / Kimi), OAuth device flow, naming chains, and credential auto-resolution for connectivity tests. |
-| **MCP / Skills / Experience** | MCP HTTP & stdio 1.x client; Skill full-text reader, full-height editor, safe path checks, and sanitized ZIP export; experience FTS5 search, archive-backed merge/restore, and bulk upsert. |
-| **Traffic & browser** | Native Rust recording proxy (32 MiB cap / SHA-256, constant-time `Basic` auth, `rcgen` ephemeral session CA, live `traffic.db` inserts); Chromium/CDP browser account lifecycle management. |
-| **Assets & ops** | Asset campaign management, formula-safe CSV export, live SSE event stream, live resource metric refresh, read-only GitHub Release update checks, and local tool scanning. |
+| :--- | :--- |
+| **Model Gateway & DAG** | OpenAI-compatible multi-turn `tool_calls` and native Anthropic support; no hard turn cap; DAG runner with `propagate_blocked` cascade and orphan recovery injects top-5 experiences (FTS5 `bm25` + substring fallback) and top-5 skills into prompts. |
+| **Providers & Auth** | Provider CRUD, live balance queries (DeepSeek / OpenRouter / Kimi), OAuth device flow, naming chains, shared redirect-disabled outbound pool, and domain-matched credential auto-resolution. |
+| **MCP · Skills · Experience** | MCP HTTP & stdio 1.x client (4 MiB cap); Skill read-only preview / full-height editor, safe path validation, and sanitized ZIP export; FTS5 search, archive-backed merge/restore, and bulk upsert. |
+| **Traffic & Browser** | Native Rust recording proxy (`rcgen` session CA, 32 MiB bounded streaming + SHA-256, constant-time CSPRNG `Basic` auth, live `traffic.db`); Chromium/CDP browser profile isolation and lifecycle management. |
+| **Assets & Operations** | Asset campaign orchestration, formula-safe CSV export, live SSE status streams, live resource metrics, read-only GitHub Release update checks (SemVer prerelease-aware), and local tool scanning. |
 
 ---
 
-## Repository Structure
+## Build & Benchmarks
+
+Requires Windows 10/11, Rust `stable` (edition 2024, `rust-version = "1.88"`, MSVC toolchain), and Visual Studio C++ Build Tools (`.cargo/config.toml` enables `rust-lld.exe` automatically).
+
+```powershell
+# 1. Format, lint, and full test suite (matches CI)
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked -- --test-threads=1
+
+# 2. Run pure-offline performance & FTS5 baseline (writes benchmarks/results/latest.json)
+.\benchmarks\run-baseline.ps1
+
+# 3. Build Windows portable archive (-Fast uses opt-level=1 incremental; -NoZip skips compression)
+.\packaging\build-windows.ps1
+.\packaging\build-windows.ps1 -Fast
+
+# 4. Real-window smoke test (core native endpoints + zero Python child processes)
+.\packaging\smoke.ps1 -ExePath .\target\release\spiritscout-desktop.exe
+```
+
+<details>
+<summary><strong>Repository Structure &amp; v2.2.0 Offline Baseline Metrics</strong></summary>
+
+#### Repository Layout
 
 ```text
 spiritscout/
 ├── Cargo.toml / Cargo.lock      Workspace root (single version source, currently 2.2.0)
+├── .cargo/config.toml           Windows MSVC rust-lld.exe linker config
 ├── crates/
 │   ├── spiritscout-api/         ApiTransport trait, optional ureq client & SSE parser
 │   ├── spiritscout-desktop/     GPUI Kit native desktop (16 pages + 10 page entities)
-│   │   ├── assets/              Multi-size icon.ico and icon.png
-│   │   └── src/                 app / views / metrics / shell / theme / nav / stream
-│   └── spiritscout-server/      Embedded Axum backend (InProcessTransport / SqliteHandle / DAG / MCP / proxy / FTS5)
-├── benchmarks/                  Offline performance & FTS5 baseline suite (run-baseline.ps1)
+│   └── spiritscout-server/      Embedded Axum backend (InProcessTransport / SqliteHandle / DAG / MCP / proxy)
+├── benchmarks/                  Pure-offline performance & FTS5 baseline suite (run-baseline.ps1)
 ├── resources/
-│   ├── knowledge.db             Canonical knowledge DB (tracked in Git)
+│   ├── knowledge.db             Canonical knowledge DB (586 insights + FTS5 + 298 skills, tracked)
 │   ├── configs/                 Local private models.yaml / system.yaml (gitignored)
-│   ├── logs/                    Runtime logs (gitignored)
-│   └── workspace/               Runtime workspace (gitignored)
-├── packaging/                   Windows build (build-windows.ps1, supports -Fast) & smoke test (smoke.ps1)
+│   ├── logs/ & workspace/       Runtime logs & session workspaces (gitignored)
+├── packaging/                   Windows build (build-windows.ps1) & smoke test (smoke.ps1)
 ├── docs/                        Design docs (design/), guides (guides/), logo & screenshots (images/)
 └── .github/                     CI & Release workflows, DCO script, governance docs
 ```
 
----
+#### v2.2.0 Offline Baseline Reference
 
-## Build from Source
+| Metric | Measured | Notes |
+| :--- | :--- | :--- |
+| `in_process_health_p50_us` / `p95_us` | `2 µs` / `2 µs` | `InProcessTransport` `GET /api/health` × 100 |
+| `in_process_resources_avg_ms` | `1.98 ms` | `GET /api/system/resources` × 20 average |
+| `knowledge_experience_count` | `586` | Measured on copied bundled `resources/knowledge.db` |
+| `fts5_hits` / `fts5_hit_rate` | `6 / 6` (`1.0`) | FTS5 + CJK substring fallback hit rate |
+| `probe` zero-port startup | `0.35 s` | `in-process://spiritscout` ready & probed |
 
-Requires Windows 10/11, Rust `stable` (MSVC toolchain), and Visual Studio Build Tools.
-
-```powershell
-# 1. Format, lint, and unit tests (matches CI)
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-
-# 2. Build Windows portable zip
-.\packaging\build-windows.ps1
-
-# 3. Real-window smoke test (16 core native endpoints, zero Python child processes)
-.\packaging\smoke.ps1 -ExePath .\target\release\spiritscout-desktop.exe
-```
+</details>
 
 ---
 
 ## CI & Releases
 
 | Workflow | Triggers | Purpose |
-| --- | --- | --- |
-| [`ci.yml`](.github/workflows/ci.yml) | PRs, pushes to `main`, manual | Fast `fmt` check before cache restore, `clippy -D warnings`, and `cargo test --no-fail-fast` (no duplicate packaging, CI debuginfo disabled) |
-| [`windows-release.yml`](.github/workflows/windows-release.yml) | `v*` tag push, manual on `main` | Gate checks + single-exe portable ZIP build + size & SHA256 verification + auto-extracted `CHANGELOG.md` GitHub Release |
-
-All workflows target `actions/checkout@v7` (native Node.js 24 support) with zero deprecation warnings.
+| :--- | :--- | :--- |
+| [`ci.yml`](.github/workflows/ci.yml) | PRs, pushes to `main`, manual | Fast `fmt` check before cache → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast` (~**1.5–3 min**) |
+| [`windows-release.yml`](.github/workflows/windows-release.yml) | `v*` tag push, manual on `main` | Parallel `gate` + `build` → desktop-only binary + zero-copy direct ZIP + integrity & SHA256 checks → auto-extracted `CHANGELOG.md` GitHub Release |
 
 ---
 
-## Links
+## Documentation & Community
 
-- Documentation index: [docs/README.md](docs/README.md)
-- Changelog: [CHANGELOG.md](CHANGELOG.md)
-- Offline benchmarks: [benchmarks/README.md](benchmarks/README.md)
-- Packaging & troubleshooting: [packaging/README.md](packaging/README.md)
-- Agent coding guidelines: [AGENTS.md](AGENTS.md)
-- Contributing (with DCO sign-off): [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)
-- Security policy: [.github/SECURITY.md](.github/SECURITY.md)
+| Resource | Description |
+| :--- | :--- |
+| [docs/README.md](docs/README.md) | Full documentation index (architecture, security boundaries, algorithms, guides) |
+| [CHANGELOG.md](CHANGELOG.md) | Detailed release history |
+| [benchmarks/README.md](benchmarks/README.md) | Offline performance & FTS5 benchmark methodology |
+| [packaging/README.md](packaging/README.md) | Windows packaging, `-Fast`/`-NoZip` flags, and SmartScreen guide |
+| [AGENTS.md](AGENTS.md) | Engineering conventions, architecture constraints, and safety rules |
+| [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) | Contributing guide and DCO 1.1 sign-off (`git commit -s`) |
 
 ## License
 
