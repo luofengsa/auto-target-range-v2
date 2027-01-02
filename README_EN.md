@@ -304,9 +304,9 @@ spiritscout/
 
 | Trigger (Unified [`ci.yml`](.github/workflows/ci.yml)) | Jobs & Responsibilities |
 | :--- | :--- |
-| PRs / default manual dispatch | `check`: pre-installed Rust toolchain + pre-cache Defender exclusions → fast `fmt` check → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast` → headless `probe` smoke (**~1.5 min**) |
-| Push to `main` | Runs `check` and `release-cache` in parallel (warms `v3-rust-release` dependency cache on `main`; skipped on exact hit) |
-| `v*` tag push / manual release on `main` | Runs single-job `release` only (skips redundant gate, hits `main`'s warm cache, skips dead tag uploads via `save-if`) → desktop-only build + ZIP & `SHA256SUMS.txt` verification → single-step GitHub Release from `CHANGELOG.md` (**~1.5 min**) |
+| PRs / default manual dispatch | `check`: pre-installed Rust toolchain + pre-cache Defender exclusions → fast `fmt` check → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast` → headless `probe` smoke (**`2m 24s`** warm measured) |
+| Push to `main` | Runs `check` and `release-cache` in parallel (warms `v3-rust-release` dependency cache on `main`; skipped on exact hit in **`43s`** measured) |
+| `v*` tag push / manual release on `main` | Runs single-job `release` only (skips redundant gate, hits `main`'s warm cache, skips dead tag uploads via `save-if`) → desktop-only build (`81s` compile + ZIP) + `SHA256SUMS.txt` verification → single-step GitHub Release from `CHANGELOG.md` (**`2m 22s`** end-to-end measured, **4.4×** faster than `10m 28s`) |
 
 ---
 
