@@ -2,9 +2,9 @@
 
 本目录提供纯离线、零真实付费端点、零外部靶场依赖的可量化回归基线，用于持续对比架构改动前后的真实性能与门禁行为指标。
 
-## 核心指标与 `v2.2.0` 参考基线
+## 核心指标与 `v2.3.0` 参考基线
 
-| 指标键 | 含义 | `v2.2.0` 参考值 | 来源 |
+| 指标键 | 含义 | `v2.3.0` 参考值 | 来源 |
 | :--- | :--- | :---: | :--- |
 | `in_process_health_p50_us` / `p95_us` | `InProcessTransport` `GET /api/health` 100 次直调延迟（微秒） | `2 µs` / `2 µs` | `benchmark_baseline` |
 | `in_process_resources_avg_ms` | `GET /api/system/resources` 20 次直调平均耗时（毫秒） | `1.98 ms` | `benchmark_baseline` |

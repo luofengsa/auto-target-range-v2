@@ -61,7 +61,7 @@
 
 | ⚡ 内存直调延迟 | 🚀 零端口冷启动 | 📚 权威知识库 | 📦 便携发布包 | ✅ 自动化门禁 |
 | :---: | :---: | :---: | :---: | :---: |
-| **`2 µs`** | **`0.35 s`** | **`586` 经验 + `298` 技能** | **`14.66 MiB`** | **`88 / 88` 全绿** |
+| **`2 µs`** | **`0.35 s`** | **`586` 经验 + `298` 技能** | **`14.66 MiB`** | **`93 / 93` 全绿** |
 | `InProcessTransport` p50 / p95 | 零 TCP 回环 · 零防火墙弹窗 | 单一 `knowledge.db` + FTS5 | 单体 `SpiritScout.exe` ZIP | `fmt` + `clippy -D` + 基线 |
 
 </div>
@@ -81,7 +81,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>🎨 原生 GPUI Kit 云母界面</h3>
-      Windows 11 原生 DWM Mica 云母表面、主题融合无边框 <code>TitleBar</code>、全套 Lucide 图标、<code>uniform_list</code> 虚拟滚动与 <code>Rc&lt;Vec&lt;Row&gt;&gt;</code> 零拷贝；<code>AppView</code> 已按业务域收口为 <strong>10 个独立 GPUI Entity</strong>，内置 Skill/MCP 全高编辑器、经验全文详情大弹窗与快捷键导航。
+      Windows 11 原生 DWM Mica 云母表面、主题融合无边框 <code>TitleBar</code>、全套 Lucide 图标、<code>uniform_list</code> 虚拟滚动与 <code>Rc&lt;Vec&lt;Row&gt;&gt;</code> 零拷贝；<code>AppView</code> 按域收口为 <strong>10 个状态 Entity + 6 个独立 <code>impl Render</code> 局部重绘子视图</strong>，内置 <code>Ctrl+K</code> 快切、任务筛选、一键复制与报告导出。
     </td>
   </tr>
   <tr>
@@ -121,7 +121,7 @@
 
 ```powershell
 # 对 ZIP 包解除锁定后再解压
-Unblock-File .\SpiritScout-2.2.0-windows-x64-rust.zip
+Unblock-File .\SpiritScout-2.3.0-windows-x64-rust.zip
 
 # 或对已解压目录批量解除锁定
 Get-ChildItem .\SpiritScout -Recurse | Unblock-File
@@ -226,7 +226,7 @@ flowchart LR
 | **确定性审批门禁** | SRC 模式下 `run_command` / `mcp_stdio` / `mcp_http` 等高风险工具触发硬拦截，原子写入待审批队列，入队失败显式告警并记入审计 |
 | **纯 Rust 加密与鉴权** | 凭据与配置由 `fernet`（`rustcrypto`，零 OpenSSL）加密；可选管理员模式采用 `scrypt` + HMAC-SHA256 + CSPRNG nonce + 登录失败限流 + 同源 `Origin` 校验 |
 | **出站与执行护栏** | 全出站共享禁用自动重定向的 `reqwest::Client` 连接池（防跨源泄漏 API Key），4 MiB 响应体上限；外部命令具备有界管道读取、UTF-8 安全截断与排空超时 |
-| **文件与导出安全** | Skill 路径严格相对校验与 Zip-Slip 清洗；CSV 导出防公式注入转义；关键状态文件统一使用唯一临时文件原子落盘 |
+| **文件与路径安全** | 工作区会话路径经 `api_error::ensure_within_root` 做 `canonicalize` 防软链逃逸；全服务端 HTTP 500 统一脱敏；Skill 相对路径校验与 Zip-Slip 清洗；CSV 防公式注入；原子临时文件写入 |
 | **有界流量录制代理** | 原生 Rust `rcgen` 按会话生成临时 CA、32 MiB 请求/响应体流式上限与 SHA-256 校验、CSPRNG 常量时间 `Basic` 鉴权 |
 
 ---
@@ -253,13 +253,13 @@ cargo test --workspace --locked -- --test-threads=1
 ```
 
 <details>
-<summary><strong>查看仓库目录结构、构建 Profile 与 v2.2.0 实测基线</strong></summary>
+<summary><strong>查看仓库目录结构、构建 Profile 与 v2.3.0 实测基线</strong></summary>
 
 #### 仓库结构
 
 ```text
 spiritscout/
-├── Cargo.toml / Cargo.lock      工作区清单（唯一版本来源，当前 2.2.0）与依赖锁定
+├── Cargo.toml / Cargo.lock      工作区清单（唯一版本来源，当前 2.3.0）与依赖锁定
 ├── .cargo/config.toml           Windows MSVC 默认 rust-lld.exe 链接器配置
 ├── crates/
 │   ├── spiritscout-api/         ApiTransport 抽象、可选 ureq 客户端与 SSE 解析器
@@ -283,15 +283,18 @@ spiritscout/
 | `release-fast` | 本地 `-Fast` 快速测试打包 | `opt-level = 1` · `incremental = true` · `codegen-units = 32` |
 | `test` / `dev` | 日常开发与单测回归 | `test` `debug = 0`；`dev` `debug = "line-tables-only"`，显著缩短 Windows PDB 写入耗时 |
 
-#### v2.2.0 纯离线基线实测参考
+#### v2.3.0 纯离线基线实测参考
 
 | 指标 | 实测值 | 口径说明 |
 | :--- | :--- | :--- |
 | `in_process_health_p50_us` / `p95_us` | `2 µs` / `2 µs` | `InProcessTransport` `GET /api/health` 100 次直调 |
-| `in_process_resources_avg_ms` | `1.98 ms` | `GET /api/system/resources` 20 次直调平均耗时 |
+| `in_process_resources_avg_ms` | `1.50 ms` | `GET /api/system/resources` 20 次直调平均耗时 |
 | `knowledge_experience_count` | `586` 条 | 捆绑 `resources/knowledge.db` 隔离副本实测 |
 | `fts5_hits` / `fts5_hit_rate` | `6 / 6`（`1.0`） | FTS5 `bm25` + 中文子串回退检索命中率 |
-| `probe` 零端口启动耗时 | `0.35 s` | `in-process://spiritscout` 就绪至探针完成 |
+| `mock_multi_turn_dag_ok` / `tokens` | `true` / `95` | 纯离线 Mock LLM 多轮工具 DAG 与 Token 精确累加 |
+| `src_approval_gate_hit_rate` | `1.0` | SRC 高风险工具确定性审批拦截命中率 |
+| `cancel_latency_ms` | `69 ms` | 阻塞中 LLM 收到取消信号后的实际中断耗时 |
+| `report_export_ok` | `true` | 会话 Markdown 交付报告动态合成与导出校验 |
 
 </details>
 

@@ -61,7 +61,7 @@
 
 | ⚡ In-Process Latency | 🚀 Zero-Port Startup | 📚 Unified Knowledge DB | 📦 Portable Archive | ✅ Quality Gate |
 | :---: | :---: | :---: | :---: | :---: |
-| **`2 µs`** | **`0.35 s`** | **`586` Insights + `298` Skills** | **`14.66 MiB`** | **`88 / 88` Passing** |
+| **`2 µs`** | **`0.35 s`** | **`586` Insights + `298` Skills** | **`14.66 MiB`** | **`93 / 93` Passing** |
 | `InProcessTransport` p50 / p95 | Zero loopback · No firewall prompt | Single `knowledge.db` + FTS5 | Single `SpiritScout.exe` ZIP | `fmt` + `clippy -D` + bench |
 
 </div>
@@ -81,7 +81,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>🎨 Native GPUI Kit &amp; Mica UI</h3>
-      Windows 11 DWM Mica surfaces, theme-integrated borderless <code>TitleBar</code>, embedded Lucide icon set, <code>uniform_list</code> virtualization with zero-copy <code>Rc&lt;Vec&lt;Row&gt;&gt;</code>; <code>AppView</code> domain state is consolidated into <strong>10 independent GPUI Entities</strong>, with full-height Skill/MCP editors, rich Experience modals, and keyboard shortcuts.
+      Windows 11 DWM Mica surfaces, theme-integrated borderless <code>TitleBar</code>, embedded Lucide icon set, <code>uniform_list</code> virtualization with zero-copy <code>Rc&lt;Vec&lt;Row&gt;&gt;</code>; <code>AppView</code> domain state consolidated into <strong>10 GPUI Entities + 6 independent <code>impl Render</code> page sub-views</strong>, with <code>Ctrl+K</code> quick switch, session filtering, clipboard copy &amp; Markdown report export.
     </td>
   </tr>
   <tr>
@@ -121,7 +121,7 @@ Release archives are not signed with a paid code-signing certificate, so Windows
 
 ```powershell
 # Unblock the archive before extracting
-Unblock-File .\SpiritScout-2.2.0-windows-x64-rust.zip
+Unblock-File .\SpiritScout-2.3.0-windows-x64-rust.zip
 
 # Or unblock an already-extracted folder
 Get-ChildItem .\SpiritScout -Recurse | Unblock-File
@@ -226,7 +226,7 @@ The desktop app organizes **16 sidebar pages across 4 navigation groups plus a d
 | **Deterministic SRC Gate** | High-risk tools (`run_command`, `mcp_stdio`, `mcp_http`) pause deterministically in SRC mode with atomic approval queue persistence and explicit failure auditing |
 | **Pure-Rust Crypto & Auth** | Config secrets encrypted via `fernet` (`rustcrypto`, zero OpenSSL); optional admin auth uses `scrypt`, HMAC-SHA256, CSPRNG nonces, login rate limiting & same-origin checks |
 | **Outbound & Exec Limits** | Shared redirect-disabled `reqwest::Client` pool prevents cross-origin API key leaks; 4 MiB response body cap; bounded subprocess pipes with UTF-8 safe truncation and drain timeouts |
-| **File & Export Hygiene** | Strict relative path validation and Zip-Slip sanitization for Skills; formula-injection neutralization on CSV export; atomic temporary-file writes for session/task state |
+| **File, Path & Error Hygiene** | `canonicalize`-anchored workspace boundaries (`api_error::ensure_within_root`) block symlink escapes; sanitized HTTP 500 responses (`api_error::internal_error`); strict Skill path & Zip-Slip checks; CSV formula neutralization; atomic temp-file writes |
 | **Bounded Traffic Proxy** | Ephemeral per-session CA via `rcgen`, 32 MiB streaming capture cap with SHA-256 hashing, and constant-time CSPRNG `Basic` authentication |
 
 ---
@@ -253,13 +253,13 @@ cargo test --workspace --locked -- --test-threads=1
 ```
 
 <details>
-<summary><strong>Repository Structure, Build Profiles &amp; v2.2.0 Offline Baseline</strong></summary>
+<summary><strong>Repository Structure, Build Profiles &amp; v2.3.0 Offline Baseline</strong></summary>
 
 #### Repository Layout
 
 ```text
 spiritscout/
-├── Cargo.toml / Cargo.lock      Workspace root (single version source, currently 2.2.0)
+├── Cargo.toml / Cargo.lock      Workspace root (single version source, currently 2.3.0)
 ├── .cargo/config.toml           Windows MSVC rust-lld.exe linker config
 ├── crates/
 │   ├── spiritscout-api/         ApiTransport trait, optional ureq client & SSE parser
@@ -283,15 +283,18 @@ spiritscout/
 | `release-fast` | Fast local `-Fast` test builds | `opt-level = 1` · `incremental = true` · `codegen-units = 32` |
 | `test` / `dev` | Daily development & test runs | `test` `debug = 0`; `dev` `debug = "line-tables-only"` for faster Windows PDB writes |
 
-#### v2.2.0 Offline Baseline Reference
+#### v2.3.0 Offline Baseline Reference
 
 | Metric | Measured | Methodology |
 | :--- | :--- | :--- |
 | `in_process_health_p50_us` / `p95_us` | `2 µs` / `2 µs` | `InProcessTransport` `GET /api/health` × 100 |
-| `in_process_resources_avg_ms` | `1.98 ms` | `GET /api/system/resources` × 20 average |
+| `in_process_resources_avg_ms` | `1.50 ms` | `GET /api/system/resources` × 20 average |
 | `knowledge_experience_count` | `586` | Isolated copy of bundled `resources/knowledge.db` |
 | `fts5_hits` / `fts5_hit_rate` | `6 / 6` (`1.0`) | FTS5 `bm25` + CJK substring fallback hit rate |
-| `probe` zero-port startup | `0.35 s` | `in-process://spiritscout` ready & probed |
+| `mock_multi_turn_dag_ok` / `tokens` | `true` / `95` | Pure-offline Mock LLM multi-turn tool DAG & exact token accounting |
+| `src_approval_gate_hit_rate` | `1.0` | Deterministic SRC high-risk tool approval interception |
+| `cancel_latency_ms` | `69 ms` | Cooperative cancellation abort latency for stalled LLM calls |
+| `report_export_ok` | `true` | Dynamic session Markdown report synthesis & export check |
 
 </details>
 
