@@ -24,8 +24,10 @@ env:
   CARGO_TERM_PROGRESS_WHEN: "never"
   CARGO_INCREMENTAL: "0"
   CARGO_NET_RETRY: "3"
+  CARGO_HTTP_MULTIPLEXING: "true"
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
 
 jobs:
   # 门禁与 Release 构建并行运行，各自复用独立的缓存（gate 与 ci.yml 共享 windows-rust）
@@ -55,7 +57,12 @@ jobs:
 
       - name: 静态检查（clippy -D warnings）
         shell: pwsh
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: |
+          try {
+            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome -ErrorAction SilentlyContinue
+          } catch {}
+          cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: 单元测试
         shell: pwsh
@@ -108,12 +115,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
+          prefix-key: v2-rust-release
           shared-key: windows-rust-release
           cache-on-failure: true
 
       - name: 构建 Windows 纯 Rust 便携包
         shell: pwsh
-        run: ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust
+        run: |
+          try {
+            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome -ErrorAction SilentlyContinue
+          } catch {}
+          ./packaging/build-windows.ps1 -OutputDir dist\windows\desktop-rust
 
       - name: 校验产物完整性并生成 SHA256
         shell: pwsh

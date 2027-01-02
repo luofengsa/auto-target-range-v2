@@ -24,6 +24,7 @@ env:
   CARGO_TERM_PROGRESS_WHEN: "never"
   CARGO_INCREMENTAL: "0"
   CARGO_NET_RETRY: "3"
+  CARGO_HTTP_MULTIPLEXING: "true"
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
 
@@ -47,6 +48,12 @@ jobs:
           shared-key: windows-rust
           cache-on-failure: true
       - name: 静态检查（clippy -D warnings）
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        shell: pwsh
+        run: |
+          try {
+            $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+            Add-MpPreference -ExclusionPath (Join-Path $env:GITHUB_WORKSPACE 'target'), $cargoHome -ErrorAction SilentlyContinue
+          } catch {}
+          cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: 单元测试
         run: cargo test --workspace --locked --no-fail-fast

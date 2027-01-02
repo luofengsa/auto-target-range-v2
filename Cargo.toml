@@ -42,13 +42,22 @@ debug = "line-tables-only"
 debug = 0
 
 [profile.release]
-lto = "thin"
+# opt-level = 2 + lto = "off" 消除 300+ 依赖的 LLVM bitcode 生成与跨 crate ThinLTO 瓶颈，
+# 显著缩短冷编、链接与 CI 缓存传输耗时，同时保留 strip = "symbols" 控制二进制体积。
+opt-level = 2
+lto = "off"
 codegen-units = 16
 strip = "symbols"
 
+[profile.release.build-override]
+# 过程宏与构建脚本无需高优化，最大化并行编译速度
+opt-level = 0
+codegen-units = 256
+
 [profile.release-fast]
-# 本地快速测试打包配置：关闭 LTO、开启增量与更多 codegen-units，显著缩短链接耗时
+# 本地快速测试打包配置：opt-level = 1、开启增量与更多 codegen-units，显著缩短构建耗时
 inherits = "release"
+opt-level = 1
 lto = "off"
 codegen-units = 32
 incremental = true
