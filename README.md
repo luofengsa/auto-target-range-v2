@@ -304,9 +304,9 @@ spiritscout/
 
 | 触发场景（统一工作流 [`ci.yml`](.github/workflows/ci.yml)） | 执行任务与职责 |
 | :--- | :--- |
-| PR / 默认手动触发 | `check`：复用预装 Rust 工具链 + 前置 Defender 排除 → 缓存前快速 `fmt` → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast` → 无头 `probe` 冒烟（**~1.5 分钟**） |
-| 推送 `main` | 并行执行 `check` 与 `release-cache`（预热 `v3-rust-release` 第三方依赖缓存，依赖未变精确命中直接跳过） |
-| `v*` 标签推送 / `main` 手动勾选发布 | 仅执行单 Job `release`（跳过重复门禁，直读 `main` 预热缓存、tag 不回写死缓存）→ 构建桌面端便携包 + ZIP 完整性与 `SHA256SUMS.txt` 校验 → 一步提取 `CHANGELOG.md` 发布 GitHub Release（**~1.5 分钟**） |
+| PR / 默认手动触发 | `check`：复用预装 Rust 工具链 + 前置 Defender 排除 → 缓存前快速 `fmt` → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast` → 无头 `probe` 冒烟（热缓存实测 **`2m 24s`**） |
+| 推送 `main` | 并行执行 `check` 与 `release-cache`（预热 `v3-rust-release` 第三方依赖缓存，依赖未变精确命中直接跳过，实测 **`43s`**） |
+| `v*` 标签推送 / `main` 手动勾选发布 | 仅执行单 Job `release`（跳过重复门禁，直读 `main` 预热缓存、tag 不回写死缓存）→ 构建桌面端便携包（编译 + ZIP 实测 `81s`）与 `SHA256SUMS.txt` 校验 → 一步提取 `CHANGELOG.md` 发布 GitHub Release（端到端实测 **`2m 22s`**，较此前 `10m 28s` 提速 **4.4×**） |
 
 ---
 
