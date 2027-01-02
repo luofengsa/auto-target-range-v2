@@ -33,6 +33,11 @@ impl AppView {
             let aid = approval.key().to_owned();
             let allow_id = aid.clone();
             let deny_id = aid.clone();
+            let copy_payload = if approval.summary().is_empty() {
+                approval.action.clone()
+            } else {
+                format!("{}\n{}", approval.action, approval.summary())
+            };
             stack = stack.child(
                 card(cx)
                     .p(px(12.))
@@ -48,6 +53,13 @@ impl AppView {
                                     .truncate()
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(approval.action.clone()),
+                            )
+                            .child(
+                                Button::new(SharedString::from(format!("copy-appr-{aid}")))
+                                    .label("复制参数")
+                                    .on_click(cx.listener(move |view, _, _, cx| {
+                                        view.copy_to_clipboard("审批参数", copy_payload.clone(), cx)
+                                    })),
                             )
                             .child(
                                 Button::new(SharedString::from(format!("allow-{aid}")))
@@ -212,6 +224,15 @@ impl AppView {
                 .track_scroll(&self.events_scroll);
                 let border_color = cx.theme().border;
                 let muted_fg = cx.theme().muted_foreground;
+                let recent_log = self
+                    .events
+                    .iter()
+                    .rev()
+                    .take(50)
+                    .rev()
+                    .map(|e| format!("[{}] {}", e.kind, e.summary))
+                    .collect::<Vec<_>>()
+                    .join("\n");
                 card(cx)
                     .flex_1()
                     .min_h_0()
@@ -219,11 +240,20 @@ impl AppView {
                         h_flex()
                             .px(px(16.))
                             .py(px(8.))
+                            .justify_between()
+                            .gap(px(8.))
                             .border_b_1()
                             .border_color(border_color)
                             .text_size(px(theme::FONT_SIZE_SUB))
                             .text_color(muted_fg)
-                            .child(self.stream_status.clone()),
+                            .child(self.stream_status.clone())
+                            .child(
+                                Button::new("copy-recent-events")
+                                    .label("复制最近日志")
+                                    .on_click(cx.listener(move |view, _, _, cx| {
+                                        view.copy_to_clipboard("最近日志", recent_log.clone(), cx)
+                                    })),
+                            ),
                     )
                     .child(div().flex_1().min_h_0().child(events))
             }
@@ -268,6 +298,7 @@ impl AppView {
             }
             WorkspaceTab::Report => {
                 if let Some(text) = &self.workspace_state.read(cx).report {
+                    let report_copy = text.to_string();
                     let theme = cx.theme();
                     let mut doc = v_flex()
                         .id("wreport")
@@ -324,10 +355,32 @@ impl AppView {
                             );
                         }
                     }
-                    div()
-                        .flex_1()
-                        .min_h_0()
-                        .child(card(cx).size_full().child(doc))
+                    let report_actions = h_flex()
+                        .justify_end()
+                        .gap(px(8.))
+                        .px(px(16.))
+                        .py(px(8.))
+                        .border_b_1()
+                        .border_color(theme.border)
+                        .child(Button::new("copy-report-md").label("复制报告").on_click(
+                            cx.listener(move |view, _, _, cx| {
+                                view.copy_to_clipboard("会话报告", report_copy.clone(), cx)
+                            }),
+                        ))
+                        .child(
+                            Button::new("export-report-md-tab")
+                                .primary()
+                                .label("导出 Markdown")
+                                .on_click(
+                                    cx.listener(|view, _, _, cx| view.export_selected_report(cx)),
+                                ),
+                        );
+                    div().flex_1().min_h_0().child(
+                        card(cx)
+                            .size_full()
+                            .child(report_actions)
+                            .child(div().flex_1().min_h_0().child(doc)),
+                    )
                 } else if let Some(err) = self
                     .workspace_tabs
                     .get(&WorkspaceTab::Report)
@@ -438,6 +491,22 @@ impl AppView {
             .or_else(|| self.selected.clone())
             .unwrap_or_default();
         let paused = self.selected_session().is_some_and(|s| s.paused);
+        let (tokens, rounds) = self
+            .selected_session()
+            .map(|s| (s.tokens, s.rounds))
+            .unwrap_or((0, 0));
+        let dag_total = self.workspace.task_rows.len();
+        let dag_done = self
+            .workspace
+            .task_rows
+            .iter()
+            .filter(|r| {
+                r.tags.iter().any(|t| {
+                    let lower = t.to_lowercase();
+                    lower.contains("completed") || lower.contains("done") || lower.contains("完成")
+                })
+            })
+            .count();
         let toolbar = h_flex()
             .gap(px(8.))
             .pb(px(8.))
@@ -454,9 +523,18 @@ impl AppView {
                     .font_weight(FontWeight::MEDIUM)
                     .child(title),
             )
+            .when(dag_total > 0, |el| {
+                el.child(tag(format!("DAG {dag_done}/{dag_total}"), cx))
+            })
+            .child(tag(format!("第 {rounds} 轮 · {tokens} tok"), cx))
             .child(tag(format!("发现 {}", self.workspace.findings), cx))
             .child(tag(format!("漏洞 {}", self.workspace.vulnerabilities), cx))
             .child(tag(format!("Flag {}", self.workspace.flags), cx))
+            .child(
+                Button::new("export-session-report")
+                    .label("导出报告")
+                    .on_click(cx.listener(|view, _, _, cx| view.export_selected_report(cx))),
+            )
             .child(
                 Button::new("run-dag")
                     .primary()

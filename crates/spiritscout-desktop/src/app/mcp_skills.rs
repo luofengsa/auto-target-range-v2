@@ -52,6 +52,7 @@ impl AppView {
                     Err(ApiError::Unauthorized) => view.phase = Phase::Login,
                     Err(err) => page.error = Some(err.to_string().into()),
                 }
+                view.skills_view.update(cx, |_, cx| cx.notify());
                 cx.notify();
             })
             .ok();
@@ -351,7 +352,6 @@ impl AppView {
             ms.skill_grid_mode = grid;
             cx.notify();
         });
-        cx.notify();
     }
 
     fn open_skill_modal(

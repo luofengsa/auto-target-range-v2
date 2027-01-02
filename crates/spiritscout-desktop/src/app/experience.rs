@@ -42,7 +42,6 @@ impl AppView {
             exp.grid_mode = grid;
             cx.notify();
         });
-        cx.notify();
     }
 
     pub fn clear_experience_merge_candidates(&mut self, cx: &mut Context<Self>) {
@@ -163,6 +162,7 @@ impl AppView {
                         }
                     }
                 };
+                view.experience_view.update(cx, |_, cx| cx.notify());
                 view.set_toast(toast, cx);
                 cx.notify();
             })

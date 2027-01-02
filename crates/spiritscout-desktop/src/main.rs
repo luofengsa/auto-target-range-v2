@@ -91,7 +91,7 @@ impl AssetSource for CombinedAssets {
     }
 }
 
-actions!(spiritscout, [Quit, CloseModal, RefreshPage]);
+actions!(spiritscout, [Quit, CloseModal, RefreshPage, QuickSwitch]);
 
 pub const VERSION: &str = env!("SPIRITSCOUT_VERSION");
 
@@ -107,6 +107,7 @@ fn main() {
                 KeyBinding::new("escape", CloseModal, None),
                 KeyBinding::new("f5", RefreshPage, None),
                 KeyBinding::new("ctrl-r", RefreshPage, None),
+                KeyBinding::new("ctrl-k", QuickSwitch, None),
             ]);
             cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
             // 关闭最后一个窗口即退出；进程退出时 Job Object 回收后端进程树。

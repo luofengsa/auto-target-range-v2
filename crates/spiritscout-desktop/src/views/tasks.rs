@@ -282,12 +282,77 @@ impl AppView {
                 .size_full()
                 .child(card(cx).child(empty_hint("暂无任务，点击右上角「新建任务」开始。", cx)));
         }
+        let needle = self
+            .task_filter_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_lowercase();
+        let mode_filter = self.task_mode_filter.as_str();
+        let filtered_indices: Rc<Vec<usize>> = Rc::new(
+            self.sessions
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| {
+                    if !mode_filter.is_empty() && !s.mode.eq_ignore_ascii_case(mode_filter) {
+                        return false;
+                    }
+                    if needle.is_empty() {
+                        return true;
+                    }
+                    s.display_title().to_lowercase().contains(&needle)
+                        || s.session_id.to_lowercase().contains(&needle)
+                        || s.target.to_lowercase().contains(&needle)
+                        || s.status.to_lowercase().contains(&needle)
+                })
+                .map(|(i, _)| i)
+                .collect(),
+        );
+        let matched = filtered_indices.len();
+        let total = self.sessions.len();
+        let modes = [
+            ("", "全部"),
+            ("src", "SRC"),
+            ("ctf", "CTF"),
+            ("competition", "竞赛"),
+        ];
+        let mut mode_btns = h_flex().gap(px(6.)).flex_shrink_0();
+        for (val, label) in modes {
+            let active = self.task_mode_filter == val;
+            let btn = if active {
+                Button::new(SharedString::from(format!("task-filter-mode-{val}")))
+                    .primary()
+                    .label(label)
+            } else {
+                Button::new(SharedString::from(format!("task-filter-mode-{val}"))).label(label)
+            }
+            .on_click(cx.listener(move |view, _, _, cx| view.set_task_mode_filter(val, cx)));
+            mode_btns = mode_btns.child(btn);
+        }
+        let filter_bar = card(cx).p(px(10.)).child(
+            h_flex()
+                .gap(px(8.))
+                .child(div().flex_1().child(Input::new(&self.task_filter_input)))
+                .child(mode_btns)
+                .child(tag(format!("{matched} / {total}"), cx)),
+        );
+        if matched == 0 {
+            return v_flex()
+                .size_full()
+                .gap(px(10.))
+                .child(filter_bar)
+                .child(card(cx).child(empty_hint("没有符合筛选条件的任务。", cx)));
+        }
+        let idx_map = Rc::clone(&filtered_indices);
         let vlist = uniform_list(
             "session-list-vlist",
-            self.sessions.len(),
+            matched,
             cx.processor(move |view, range: std::ops::Range<usize>, _window, cx| {
                 let mut out = Vec::with_capacity(range.len());
-                for index in range {
+                for pos in range {
+                    let Some(&index) = idx_map.get(pos) else {
+                        continue;
+                    };
                     let Some(session) = view.sessions.get(index) else {
                         continue;
                     };
@@ -371,7 +436,11 @@ impl AppView {
             }),
         )
         .size_full();
-        div().size_full().overflow_hidden().child(vlist)
+        v_flex()
+            .size_full()
+            .gap(px(10.))
+            .child(filter_bar)
+            .child(div().flex_1().min_h_0().overflow_hidden().child(vlist))
     }
 
     pub(crate) fn render_rows(

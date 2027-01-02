@@ -16,7 +16,8 @@ use gpui_kit::component::{
 // 不要 `use gpui_kit::*`：它会导入 GPUI 的 `test` 宏，盖住标准库的 `#[test]`。
 use crate::log::LogSink;
 use gpui_kit::{
-    AppContext as _, Context, Entity, Pixels, SharedString, Size, Subscription, Task, Window,
+    AppContext as _, ClipboardItem, Context, Entity, Pixels, SharedString, Size, Subscription,
+    Task, Window,
 };
 use serde_json::Value;
 use spiritscout_api::{ApiError, Client, PendingApproval, PendingQuestion, SessionItem};
@@ -261,6 +262,10 @@ pub struct AppView {
     toast_seq: u64,
 
     pub sessions: Vec<SessionItem>,
+    pub task_filter_input: Entity<InputState>,
+    pub task_mode_filter: String,
+    pub quick_switch_open: bool,
+    pub quick_switch_input: Entity<InputState>,
     pub pages: HashMap<Section, PageState>,
     /// 仪表盘 / 设置的键值数据。
     pub metrics: Vec<(String, String)>,
@@ -285,6 +290,13 @@ pub struct AppView {
     pub traffic: Entity<TrafficState>,
     /// 设置页面独立状态实体。
     pub settings_page: Entity<SettingsState>,
+    /// 独立 `impl Render` 的页面子视图实体（页内状态变更仅触发局部重绘）。
+    pub traffic_view: Entity<crate::views::TrafficPageView>,
+    pub experience_view: Entity<crate::views::ExperiencePageView>,
+    pub settings_view: Entity<crate::views::SettingsPageView>,
+    pub assets_view: Entity<crate::views::AssetsPageView>,
+    pub mcp_view: Entity<crate::views::McpPageView>,
+    pub skills_view: Entity<crate::views::SkillsPageView>,
 
     // 任务工作区
     pub selected: Option<String>,
@@ -577,8 +589,26 @@ impl AppView {
         let workspace = WorkspaceInputs::new(window, cx);
         let resources = ResourceInputs::new(window, cx);
         let ops = OpsInputs::new(window, cx);
-        let subscriptions =
+        let task_filter_input = new_input(window, cx, "按任务标题、目标或会话 ID 筛选…");
+        let quick_switch_input = new_input(window, cx, "输入页面名称或任务关键词，Enter 跳转…");
+        let mut subscriptions =
             register_input_subscriptions(window, cx, &auth, &workspace, &resources, &ops);
+        subscriptions.push(
+            cx.subscribe_in(&task_filter_input, window, |_, _, event, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            }),
+        );
+        subscriptions.push(cx.subscribe_in(
+            &quick_switch_input,
+            window,
+            |this, _, event, _, cx| match event {
+                InputEvent::Change => cx.notify(),
+                InputEvent::PressEnter { .. } => this.jump_quick_switch_first(cx),
+                _ => {}
+            },
+        ));
         let experience = cx.new(|_| ExperienceState {
             grid_mode: false,
             viewing: None,
@@ -676,6 +706,21 @@ impl AppView {
             name: resources.project_name,
             desc: resources.project_desc,
         });
+        let weak_app = cx.entity().downgrade();
+        let traffic_view =
+            cx.new(|cx| crate::views::TrafficPageView::new(weak_app.clone(), traffic.clone(), cx));
+        let experience_view = cx.new(|cx| {
+            crate::views::ExperiencePageView::new(weak_app.clone(), experience.clone(), cx)
+        });
+        let settings_view = cx.new(|cx| {
+            crate::views::SettingsPageView::new(weak_app.clone(), settings_page.clone(), cx)
+        });
+        let assets_view =
+            cx.new(|cx| crate::views::AssetsPageView::new(weak_app.clone(), assets.clone(), cx));
+        let mcp_view =
+            cx.new(|cx| crate::views::McpPageView::new(weak_app.clone(), mcp_skills.clone(), cx));
+        let skills_view = cx
+            .new(|cx| crate::views::SkillsPageView::new(weak_app.clone(), mcp_skills.clone(), cx));
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -685,6 +730,10 @@ impl AppView {
             toast: None,
             toast_seq: 0,
             sessions: Vec::new(),
+            task_filter_input,
+            task_mode_filter: String::new(),
+            quick_switch_open: false,
+            quick_switch_input,
             pages: HashMap::new(),
             metrics: Vec::new(),
             new_task: new_task_state,
@@ -697,6 +746,12 @@ impl AppView {
             assets,
             traffic,
             settings_page,
+            traffic_view,
+            experience_view,
+            settings_view,
+            assets_view,
+            mcp_view,
+            skills_view,
             selected: None,
             workspace_tab: WorkspaceTab::Events,
             workspace: WorkspaceSummary::default(),
@@ -899,6 +954,7 @@ impl AppView {
                                     pages::flatten(value, "", &mut out);
                                     if !out.is_empty() && view.metrics != out {
                                         view.metrics = out;
+                                        view.settings_view.update(cx, |_, cx| cx.notify());
                                         changed = true;
                                     }
                                 }
@@ -927,8 +983,94 @@ impl AppView {
     /// 打开某个页面并（按需）加载数据。
     pub fn navigate(&mut self, section: Section, cx: &mut Context<Self>) {
         self.section = section;
+        self.quick_switch_open = false;
         self.refresh(cx);
+        self.notify_active_subview(cx);
         cx.notify();
+    }
+
+    pub fn notify_active_subview(&self, cx: &mut Context<Self>) {
+        match self.section {
+            Section::Traffic => self.traffic_view.update(cx, |_, cx| cx.notify()),
+            Section::Experience => self.experience_view.update(cx, |_, cx| cx.notify()),
+            Section::Settings => self.settings_view.update(cx, |_, cx| cx.notify()),
+            Section::Assets => self.assets_view.update(cx, |_, cx| cx.notify()),
+            Section::Mcp => self.mcp_view.update(cx, |_, cx| cx.notify()),
+            Section::Skills => self.skills_view.update(cx, |_, cx| cx.notify()),
+            _ => {}
+        }
+    }
+
+    pub fn notify_all_subviews(&self, cx: &mut Context<Self>) {
+        self.traffic_view.update(cx, |_, cx| cx.notify());
+        self.experience_view.update(cx, |_, cx| cx.notify());
+        self.settings_view.update(cx, |_, cx| cx.notify());
+        self.assets_view.update(cx, |_, cx| cx.notify());
+        self.mcp_view.update(cx, |_, cx| cx.notify());
+        self.skills_view.update(cx, |_, cx| cx.notify());
+    }
+
+    /// 将文本复制到系统剪贴板并弹出轻提示。
+    pub fn copy_to_clipboard(&mut self, label: &str, text: String, cx: &mut Context<Self>) {
+        if text.trim().is_empty() {
+            self.set_toast(format!("{label}为空，未复制"), cx);
+            cx.notify();
+            return;
+        }
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        self.set_toast(format!("已复制{label}到剪贴板"), cx);
+        cx.notify();
+    }
+
+    pub fn set_task_mode_filter(&mut self, mode: &str, cx: &mut Context<Self>) {
+        self.task_mode_filter = mode.to_owned();
+        cx.notify();
+    }
+
+    pub fn open_quick_switch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.quick_switch_open = true;
+        self.quick_switch_input
+            .update(cx, |input, cx| input.set_value("", window, cx));
+        cx.notify();
+    }
+
+    pub fn close_quick_switch(&mut self, cx: &mut Context<Self>) {
+        if self.quick_switch_open {
+            self.quick_switch_open = false;
+            cx.notify();
+        }
+    }
+
+    /// 在 `Ctrl+K` 快切面板中按回车直接跳转到首个匹配的页面或会话。
+    pub fn jump_quick_switch_first(&mut self, cx: &mut Context<Self>) {
+        let needle = self
+            .quick_switch_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_lowercase();
+        if let Some(section) = Section::NAVIGABLE.into_iter().find(|s| {
+            needle.is_empty()
+                || s.title().to_lowercase().contains(&needle)
+                || s.subtitle().to_lowercase().contains(&needle)
+        }) {
+            self.quick_switch_open = false;
+            self.navigate(section, cx);
+            return;
+        }
+        if let Some(session_id) = self
+            .sessions
+            .iter()
+            .find(|s| {
+                s.display_title().to_lowercase().contains(&needle)
+                    || s.session_id.to_lowercase().contains(&needle)
+                    || s.target.to_lowercase().contains(&needle)
+            })
+            .map(|s| s.session_id.clone())
+        {
+            self.quick_switch_open = false;
+            self.open_session(session_id, cx);
+        }
     }
 
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
@@ -952,6 +1094,7 @@ impl AppView {
     }
 
     pub fn close_active_modal(&mut self, cx: &mut Context<Self>) {
+        let closed_quick = std::mem::take(&mut self.quick_switch_open);
         let closed_exp = self.experience.update(cx, |exp, cx| {
             let had = exp.viewing.take().is_some();
             if had {
@@ -975,7 +1118,7 @@ impl AppView {
             }
             had
         });
-        if closed_exp || closed_ms || closed_new_task {
+        if closed_quick || closed_exp || closed_ms || closed_new_task {
             cx.notify();
         }
     }
@@ -1024,6 +1167,14 @@ impl AppView {
                     Err(ApiError::Unauthorized) => view.phase = Phase::Login,
                     Err(err) => page.error = Some(err.to_string().into()),
                 }
+                match section {
+                    Section::Traffic => view.traffic_view.update(cx, |_, cx| cx.notify()),
+                    Section::Experience => view.experience_view.update(cx, |_, cx| cx.notify()),
+                    Section::Assets => view.assets_view.update(cx, |_, cx| cx.notify()),
+                    Section::Mcp => view.mcp_view.update(cx, |_, cx| cx.notify()),
+                    Section::Skills => view.skills_view.update(cx, |_, cx| cx.notify()),
+                    _ => {}
+                }
                 cx.notify();
             })
             .ok();
@@ -1049,6 +1200,7 @@ impl AppView {
                 .await;
             this.update(cx, |view, cx| {
                 view.metrics = merged;
+                view.settings_view.update(cx, |_, cx| cx.notify());
                 cx.notify();
             })
             .ok();
@@ -1061,6 +1213,7 @@ impl AppView {
     pub fn toggle_theme(&mut self, cx: &mut Context<Self>) {
         self.dark = !self.dark;
         theme::apply(self.dark, cx);
+        self.notify_all_subviews(cx);
         cx.notify();
     }
 
