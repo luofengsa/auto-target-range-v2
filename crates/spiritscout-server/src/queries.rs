@@ -899,11 +899,18 @@ pub async fn get_session_traffic(
         )
             .into_response();
     };
-    match reader.session_traffic(&session_id, &query) {
-        Some(items) => Json(serde_json::json!({ "items": items })).into_response(),
-        None => (
+    let reader = reader.clone();
+    let session_id_resp = session_id.clone();
+    match crate::db::run_blocking(move || Ok(reader.session_traffic(&session_id, &query))).await {
+        Ok(Some(items)) => Json(serde_json::json!({ "items": items })).into_response(),
+        Ok(None) => (
             StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "detail": format!("会话不存在：{session_id}") })),
+            Json(serde_json::json!({ "detail": format!("会话不存在：{session_id_resp}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": err.to_string() })),
         )
             .into_response(),
     }
@@ -951,8 +958,19 @@ pub async fn get_experience(
     let Some(reader) = &state.workspace else {
         return crate::proxy::forward_handler(State(state), req).await;
     };
-    let items = reader.search_experience(&query.q, query.limit);
-    Json(serde_json::json!({ "items": items, "history": [], "fts": true })).into_response()
+    let reader = reader.clone();
+    let q = query.q;
+    let limit = query.limit;
+    match crate::db::run_blocking(move || Ok(reader.search_experience(&q, limit))).await {
+        Ok(items) => {
+            Json(serde_json::json!({ "items": items, "history": [], "fts": true })).into_response()
+        }
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+    }
 }
 
 /// 批量导入/更新经验规则（`POST /api/experience/import`），兼容 `{ "items": [...] }` 或顶层数组。
@@ -980,11 +998,17 @@ pub async fn import_experience(
         )
             .into_response();
     }
-    match reader.import_experience(&items) {
-        Ok(val) => Json(val).into_response(),
-        Err(err) => (
+    let reader = reader.clone();
+    match crate::db::run_blocking(move || Ok(reader.import_experience(&items))).await {
+        Ok(Ok(val)) => Json(val).into_response(),
+        Ok(Err(err)) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "detail": err })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": err.to_string() })),
         )
             .into_response(),
     }
@@ -1001,14 +1025,20 @@ pub async fn delete_experience(
         )
             .into_response();
     };
-    if reader.delete_experience(&insight_id) {
-        Json(serde_json::json!({ "deleted": insight_id })).into_response()
-    } else {
-        (
+    let reader = reader.clone();
+    let id = insight_id.clone();
+    match crate::db::run_blocking(move || Ok(reader.delete_experience(&id))).await {
+        Ok(true) => Json(serde_json::json!({ "deleted": insight_id })).into_response(),
+        Ok(false) => (
             StatusCode::NOT_FOUND,
             Json(serde_json::json!({ "detail": format!("经验记录不存在：{insight_id}") })),
         )
-            .into_response()
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -1020,7 +1050,15 @@ pub async fn experience_merge_candidates(State(state): State<AppState>) -> Respo
         )
             .into_response();
     };
-    Json(serde_json::json!({ "groups": reader.experience_merge_candidates() })).into_response()
+    let reader = reader.clone();
+    match crate::db::run_blocking(move || Ok(reader.experience_merge_candidates())).await {
+        Ok(groups) => Json(serde_json::json!({ "groups": groups })).into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+    }
 }
 
 pub async fn experience_merge_preview(
@@ -1044,11 +1082,17 @@ pub async fn experience_merge_preview(
                 .collect()
         })
         .unwrap_or_default();
-    match reader.experience_merge_preview(&ids) {
-        Ok(val) => Json(val).into_response(),
-        Err(err) => (
+    let reader = reader.clone();
+    match crate::db::run_blocking(move || Ok(reader.experience_merge_preview(&ids))).await {
+        Ok(Ok(val)) => Json(val).into_response(),
+        Ok(Err(err)) => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(serde_json::json!({ "detail": err })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": err.to_string() })),
         )
             .into_response(),
     }
@@ -1075,12 +1119,25 @@ pub async fn experience_merge_apply(
                 .collect()
         })
         .unwrap_or_default();
-    let merged_insight = payload.get("merged_insight").and_then(Value::as_str);
-    match reader.experience_merge_apply(&ids, merged_insight) {
-        Ok(val) => Json(val).into_response(),
-        Err(err) => (
+    let merged_insight = payload
+        .get("merged_insight")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let reader = reader.clone();
+    match crate::db::run_blocking(move || {
+        Ok(reader.experience_merge_apply(&ids, merged_insight.as_deref()))
+    })
+    .await
+    {
+        Ok(Ok(val)) => Json(val).into_response(),
+        Ok(Err(err)) => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(serde_json::json!({ "detail": err })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": err.to_string() })),
         )
             .into_response(),
     }
@@ -1108,11 +1165,18 @@ pub async fn experience_merge_restore(
         )
             .into_response();
     }
-    match reader.experience_merge_restore(merged_id) {
-        Ok(val) => Json(val).into_response(),
-        Err(err) => (
+    let merged_id = merged_id.to_owned();
+    let reader = reader.clone();
+    match crate::db::run_blocking(move || Ok(reader.experience_merge_restore(&merged_id))).await {
+        Ok(Ok(val)) => Json(val).into_response(),
+        Ok(Err(err)) => (
             StatusCode::NOT_FOUND,
             Json(serde_json::json!({ "detail": err })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": err.to_string() })),
         )
             .into_response(),
     }
@@ -1124,12 +1188,10 @@ pub async fn get_dashboard(State(state): State<AppState>) -> Response {
         .as_ref()
         .map(|w| w.list_sessions().len())
         .unwrap_or(0);
-    let project_count = state
-        .db
-        .as_ref()
-        .and_then(|d| d.list_projects().ok())
-        .map(|v| v.len())
-        .unwrap_or(0);
+    let project_count = match state.db.as_ref() {
+        Some(d) => d.list_projects_async().await.map(|v| v.len()).unwrap_or(0),
+        None => 0,
+    };
     let res = state.resources.snapshot();
     (
         StatusCode::OK,

@@ -3,7 +3,10 @@
 
 //! Phase 2 模型网关骨架：OpenAI-compatible 对话探测、连通性测试（`POST /api/models/test`）。
 
-use std::time::{Duration, Instant};
+use std::{
+    sync::OnceLock,
+    time::{Duration, Instant},
+};
 
 use axum::{
     Json,
@@ -19,6 +22,49 @@ use crate::AppState;
 
 const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
+const CHAT_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// 进程级共享 HTTP 客户端，复用连接池与 TLS 会话并统一禁用自动重定向。
+fn shared_client() -> Result<&'static Client, String> {
+    static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            Client::builder()
+                .connect_timeout(CONNECT_TIMEOUT)
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .map_err(|e| e.to_string())
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+/// 校验出站 HTTP(S) 基础地址，仅允许 `http://` 与 `https://` 且拒绝空白与控制字符。
+fn validate_http_url(raw: &str) -> Result<String, String> {
+    if raw.chars().any(char::is_control) {
+        return Err("base_url 包含非法控制字符".to_owned());
+    }
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return Err("base_url 不能为空".to_owned());
+    }
+    if trimmed.chars().any(char::is_whitespace) {
+        return Err("base_url 包含非法空白字符".to_owned());
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let rest = if let Some(r) = lower.strip_prefix("http://") {
+        r
+    } else if let Some(r) = lower.strip_prefix("https://") {
+        r
+    } else {
+        return Err("base_url 仅支持 http:// 或 https:// 协议".to_owned());
+    };
+    if rest.is_empty() {
+        return Err("base_url 缺少主机名".to_owned());
+    }
+    Ok(trimmed.to_owned())
+}
 
 async fn read_response_text_bounded(
     mut resp: reqwest::Response,
@@ -61,8 +107,7 @@ pub struct ModelTestResult {
 
 /// 发送一次最小 OpenAI-compatible `/chat/completions` 请求验证连通性。
 pub async fn probe_openai_compatible(payload: &ModelTestPayload) -> ModelTestResult {
-    let base = payload.base_url.trim().trim_end_matches('/');
-    if base.is_empty() || payload.model.trim().is_empty() {
+    if payload.base_url.trim().is_empty() || payload.model.trim().is_empty() {
         return ModelTestResult {
             ok: false,
             latency_ms: 0,
@@ -70,20 +115,26 @@ pub async fn probe_openai_compatible(payload: &ModelTestPayload) -> ModelTestRes
             error: Some("请提供 base_url 与 model".to_owned()),
         };
     }
+    let base = match validate_http_url(&payload.base_url) {
+        Ok(b) => b,
+        Err(err) => {
+            return ModelTestResult {
+                ok: false,
+                latency_ms: 0,
+                reply: None,
+                error: Some(err),
+            };
+        }
+    };
     let url = format!("{base}/chat/completions");
-    let client = match Client::builder()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-    {
+    let client = match shared_client() {
         Ok(c) => c,
         Err(err) => {
             return ModelTestResult {
                 ok: false,
                 latency_ms: 0,
                 reply: None,
-                error: Some(err.to_string()),
+                error: Some(err),
             };
         }
     };
@@ -96,6 +147,7 @@ pub async fn probe_openai_compatible(payload: &ModelTestPayload) -> ModelTestRes
     let start = Instant::now();
     let mut req = client
         .post(&url)
+        .timeout(PROBE_TIMEOUT)
         .header("content-type", "application/json")
         .body(body.to_string());
     if !payload.api_key.trim().is_empty() {
@@ -250,17 +302,12 @@ pub async fn chat_with_tools(
     messages: &[ChatMessage],
     tools: Option<&Value>,
 ) -> Result<ChatCompletionResponse, String> {
-    let base = base_url.trim().trim_end_matches('/');
-    if base.is_empty() || model.trim().is_empty() {
+    if base_url.trim().is_empty() || model.trim().is_empty() {
         return Err("请提供 base_url 与 model".to_owned());
     }
+    let base = validate_http_url(base_url)?;
     let url = format!("{base}/chat/completions");
-    let client = Client::builder()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(Duration::from_secs(120))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = shared_client()?;
     let mut body = serde_json::json!({
         "model": model.trim(),
         "messages": messages,
@@ -271,6 +318,7 @@ pub async fn chat_with_tools(
     }
     let mut req = client
         .post(&url)
+        .timeout(CHAT_TIMEOUT)
         .header("content-type", "application/json")
         .body(body.to_string());
     if !api_key.trim().is_empty() {
@@ -329,17 +377,12 @@ pub async fn chat_anthropic(
     user_prompt: &str,
     max_tokens: u32,
 ) -> Result<ChatCompletionResponse, String> {
-    let base = base_url.trim().trim_end_matches('/');
-    if base.is_empty() || model.trim().is_empty() {
+    if base_url.trim().is_empty() || model.trim().is_empty() {
         return Err("请提供 base_url 与 model".to_owned());
     }
+    let base = validate_http_url(base_url)?;
     let url = format!("{base}/messages");
-    let client = Client::builder()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(Duration::from_secs(120))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = shared_client()?;
     let mut body = serde_json::json!({
         "model": model.trim(),
         "max_tokens": if max_tokens == 0 { 1024 } else { max_tokens },
@@ -350,6 +393,7 @@ pub async fn chat_anthropic(
     }
     let resp = client
         .post(&url)
+        .timeout(CHAT_TIMEOUT)
         .header("content-type", "application/json")
         .header("x-api-key", api_key.trim())
         .header("anthropic-version", "2023-06-01")
@@ -522,5 +566,70 @@ mod tests {
             .unwrap();
         let err = read_response_text_bounded(resp, 64).await.unwrap_err();
         assert!(err.contains("响应体过大"), "{err}");
+    }
+
+    #[test]
+    fn shared_client_reuses_same_instance() {
+        let a = shared_client().unwrap() as *const Client;
+        let b = shared_client().unwrap() as *const Client;
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn validate_http_url_accepts_http_and_https_and_rejects_invalid() {
+        assert_eq!(
+            validate_http_url("http://127.0.0.1:8080/v1/").unwrap(),
+            "http://127.0.0.1:8080/v1"
+        );
+        assert_eq!(
+            validate_http_url("  https://api.example.com/v1  ").unwrap(),
+            "https://api.example.com/v1"
+        );
+        assert_eq!(
+            validate_http_url("HTTPS://API.EXAMPLE.COM/v1/").unwrap(),
+            "HTTPS://API.EXAMPLE.COM/v1"
+        );
+
+        for bad in [
+            "",
+            "   ",
+            "ftp://example.com/v1",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "example.com/v1",
+            "http://",
+            "https://   ",
+            "http://example.com/v1\nX-Injected: 1",
+            "http://example.com/v1\r\n",
+            "http://exa mple.com/v1",
+            "http://example.com/v1\0",
+        ] {
+            assert!(
+                validate_http_url(bad).is_err(),
+                "expected invalid url to fail: {bad:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn outbound_functions_reject_non_http_scheme() {
+        let res = probe_openai_compatible(&ModelTestPayload {
+            base_url: "file:///etc/passwd".to_owned(),
+            api_key: String::new(),
+            model: "demo".to_owned(),
+        })
+        .await;
+        assert!(!res.ok);
+        assert!(res.error.as_deref().unwrap_or("").contains("http://"));
+
+        let err = chat_with_tools("ftp://example.com", "", "demo", &[], None)
+            .await
+            .unwrap_err();
+        assert!(err.contains("http://"), "{err}");
+
+        let err = chat_anthropic("gopher://example.com", "", "claude", "", "hi", 16)
+            .await
+            .unwrap_err();
+        assert!(err.contains("http://"), "{err}");
     }
 }

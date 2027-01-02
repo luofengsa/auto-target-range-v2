@@ -1,16 +1,14 @@
 // SPDX-FileCopyrightText: 2026 luofengsa and contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! 内嵌式 Rust 后端启动器：将 `spiritscout-server` 直接运行在桌面端进程内的
-//! 后台 tokio 线程中，实现前后端一体化启动（毫秒级就绪，无需额外手动启动服务进程）。
+//! 内嵌式 Rust 后端启动器：通过 `spiritscout_server::spawn_embedded` 在桌面端
+//! 进程内托管后端服务，实现前后端一体化启动（毫秒级就绪，无需额外手动启动服务进程）。
 
-use std::sync::mpsc;
-
-use spiritscout_server::{ServerConfig, build_router};
+use spiritscout_server::ServerConfig;
 
 /// 启动内嵌 `spiritscout-server` 并返回其监听地址（如 `http://127.0.0.1:54321`）。
 ///
-/// 所有运行时文件严格放在唯一约定目录：`spiritscout-rust/resources/workspace/`。
+/// 所有运行时文件严格放在唯一约定目录：`resources/workspace/`。
 pub fn start(upstream_url: Option<String>) -> Result<String, String> {
     let ws = crate::paths::resources_dir().join("workspace");
     let res_dir = ws.join("resources");
@@ -52,49 +50,5 @@ pub fn start(upstream_url: Option<String>) -> Result<String, String> {
         enforce_loopback_host: true,
     };
 
-    let (tx, rx) = mpsc::channel::<Result<String, String>>();
-    std::thread::Builder::new()
-        .name("spiritscout-server".to_owned())
-        .spawn(move || {
-            let rt = match tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-            {
-                Ok(rt) => rt,
-                Err(e) => {
-                    let _ = tx.send(Err(format!("创建 tokio 运行时失败：{e}")));
-                    return;
-                }
-            };
-            rt.block_on(async move {
-                let router = match build_router(&cfg) {
-                    Ok(r) => r,
-                    Err(e) => {
-                        let _ = tx.send(Err(format!("构建后端路由失败：{e}")));
-                        return;
-                    }
-                };
-                let listener = match tokio::net::TcpListener::bind("127.0.0.1:0").await {
-                    Ok(l) => l,
-                    Err(e) => {
-                        let _ = tx.send(Err(format!("绑定本地端口失败：{e}")));
-                        return;
-                    }
-                };
-                let addr = match listener.local_addr() {
-                    Ok(a) => a,
-                    Err(e) => {
-                        let _ = tx.send(Err(format!("读取本地监听地址失败：{e}")));
-                        return;
-                    }
-                };
-                let url = format!("http://{addr}");
-                let _ = tx.send(Ok(url));
-                let _ = spiritscout_server::serve(listener, router).await;
-            });
-        })
-        .map_err(|e| format!("启动内嵌后端线程失败：{e}"))?;
-
-    rx.recv().map_err(|_| "内嵌后端线程意外退出".to_owned())?
+    spiritscout_server::spawn_embedded(cfg)
 }

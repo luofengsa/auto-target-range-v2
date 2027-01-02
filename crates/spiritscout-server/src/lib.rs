@@ -25,6 +25,9 @@ pub mod system_resources;
 pub mod traffic_proxy;
 pub mod updates;
 
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+
 use axum::{
     Json, Router,
     extract::Request,
@@ -83,7 +86,43 @@ pub struct AppState {
     pub workspace: Option<queries::WorkspaceReader>,
     pub resources: system_resources::ResourceMonitor,
     pub traffic_proxies: traffic_proxy::ProxyRegistry,
+    /// 当前正在执行 DAG 的会话集合，配合 [`SessionRunGuard`] 防止同会话并发重入。
+    pub active_runs: Arc<Mutex<HashSet<String>>>,
     pub enforce_loopback_host: bool,
+}
+
+/// 会话运行互斥守卫：持有期间标记对应会话正在执行，离开作用域或 panic 时自动移除。
+pub struct SessionRunGuard {
+    active_runs: Arc<Mutex<HashSet<String>>>,
+    session_id: String,
+}
+
+impl Drop for SessionRunGuard {
+    fn drop(&mut self) {
+        let mut guard = self
+            .active_runs
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        guard.remove(&self.session_id);
+    }
+}
+
+impl AppState {
+    /// 尝试获取指定会话的运行互斥守卫；若该会话已在执行则返回 `None`。
+    pub fn try_acquire_run(&self, session_id: &str) -> Option<SessionRunGuard> {
+        let mut guard = self
+            .active_runs
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        if guard.insert(session_id.to_owned()) {
+            Some(SessionRunGuard {
+                active_runs: Arc::clone(&self.active_runs),
+                session_id: session_id.to_owned(),
+            })
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -95,6 +134,56 @@ pub struct HealthResponse {
 /// 使用已绑定的 `TcpListener` 启动 HTTP 服务（供桌面端内嵌调用）。
 pub async fn serve(listener: tokio::net::TcpListener, router: Router) -> std::io::Result<()> {
     axum::serve(listener, router).await
+}
+
+/// 在后台线程创建 2 线程 Tokio 运行时并内嵌启动 HTTP 服务，返回实际监听地址（如 `http://127.0.0.1:54321`）。
+pub fn spawn_embedded(cfg: ServerConfig) -> Result<String, String> {
+    let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+    std::thread::Builder::new()
+        .name("spiritscout-server".to_owned())
+        .spawn(move || {
+            let rt = match tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+            {
+                Ok(rt) => rt,
+                Err(e) => {
+                    let _ = tx.send(Err(format!("创建 tokio 运行时失败：{e}")));
+                    return;
+                }
+            };
+            rt.block_on(async move {
+                let router = match build_router(&cfg) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        let _ = tx.send(Err(format!("构建后端路由失败：{e}")));
+                        return;
+                    }
+                };
+                let bind_addr = format!("{}:{}", cfg.host, cfg.port);
+                let listener = match tokio::net::TcpListener::bind(&bind_addr).await {
+                    Ok(l) => l,
+                    Err(e) => {
+                        let _ = tx.send(Err(format!("绑定本地端口 {bind_addr} 失败：{e}")));
+                        return;
+                    }
+                };
+                let addr = match listener.local_addr() {
+                    Ok(a) => a,
+                    Err(e) => {
+                        let _ = tx.send(Err(format!("读取本地监听地址失败：{e}")));
+                        return;
+                    }
+                };
+                let url = format!("http://{addr}");
+                let _ = tx.send(Ok(url));
+                let _ = axum::serve(listener, router).await;
+            });
+        })
+        .map_err(|e| format!("启动内嵌后端线程失败：{e}"))?;
+
+    rx.recv().map_err(|_| "内嵌后端线程意外退出".to_owned())?
 }
 
 /// 构造 `spiritscout-server` 路由。
@@ -137,6 +226,7 @@ pub fn build_router(config: &ServerConfig) -> Result<Router, proxy::ProxyError> 
         workspace: workspace_reader,
         resources: system_resources::ResourceMonitor::new(),
         traffic_proxies: traffic_proxy::ProxyRegistry::new(),
+        active_runs: Arc::new(Mutex::new(HashSet::new())),
         enforce_loopback_host: config.enforce_loopback_host,
     };
     let mut router = Router::new()
@@ -485,7 +575,7 @@ async fn security_middleware(
         "/api/health" | "/api/auth/login" | "/api/auth/logout" | "/api/updates/health"
     );
     if !is_public && let Some(auth_store) = &state.auth {
-        let has_admins = match auth_store.has_admins() {
+        let has_admins = match auth_store.has_admins_async().await {
             Ok(v) => v,
             Err(_) => {
                 return (
@@ -801,5 +891,33 @@ mod tests {
         assert_eq!(deleted.status(), 200);
 
         let _ = std::fs::remove_file(&tmp_db);
+    }
+
+    #[test]
+    fn session_run_guard_prevents_concurrent_runs_and_releases_on_drop() {
+        let state = AppState {
+            proxy: None,
+            db: None,
+            settings: None,
+            auth: None,
+            workspace: None,
+            resources: system_resources::ResourceMonitor::new(),
+            traffic_proxies: traffic_proxy::ProxyRegistry::new(),
+            active_runs: Arc::new(Mutex::new(HashSet::new())),
+            enforce_loopback_host: true,
+        };
+        let first = state.try_acquire_run("sess_a");
+        assert!(first.is_some(), "首次获取会话运行守卫应成功");
+        assert!(
+            state.try_acquire_run("sess_a").is_none(),
+            "同会话并发获取应返回 None"
+        );
+        let other = state.try_acquire_run("sess_b");
+        assert!(other.is_some(), "不同会话应可独立获取运行守卫");
+        drop(first);
+        assert!(
+            state.try_acquire_run("sess_a").is_some(),
+            "守卫 Drop 后同会话应可重新获取"
+        );
     }
 }

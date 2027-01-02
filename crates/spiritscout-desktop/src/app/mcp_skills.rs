@@ -14,6 +14,7 @@ use crate::pages;
 
 use super::{AppView, Phase};
 
+static SKILLS_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static OPEN_MCP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static OPEN_SKILL_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -24,12 +25,17 @@ impl AppView {
             return;
         };
         let query = self.skill_query.read(cx).value().to_string();
+        let seq = SKILLS_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         self.pages.entry(Section::Skills).or_default().loading = true;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { client.list_skills_all(&query) })
                 .await;
             this.update(cx, |view, cx| {
+                // 丢弃快速检索或刷新产生的过期响应，避免旧结果覆盖新列表。
+                if SKILLS_SEQ.load(std::sync::atomic::Ordering::SeqCst) != seq {
+                    return;
+                }
                 let page = view.pages.entry(Section::Skills).or_default();
                 page.loading = false;
                 match result {
