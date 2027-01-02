@@ -280,8 +280,9 @@ impl Render for AppView {
             .when(is_ready && self.editing_mcp.is_some(), |el| {
                 el.child(self.render_mcp_editor_modal(cx))
             })
-            .when(is_ready && self.viewing_experience.is_some(), |el| {
-                el.child(self.render_experience_viewer_modal(cx))
-            })
+            .when(
+                is_ready && self.experience.read(cx).viewing.is_some(),
+                |el| el.child(self.render_experience_viewer_modal(cx)),
+            )
     }
 }

@@ -111,6 +111,18 @@ impl WorkspaceTab {
     }
 }
 
+/// 经验提炼页面独立状态实体（为后续按页面拆出局部刷新实体奠定统一样板）。
+pub struct ExperienceState {
+    pub grid_mode: bool,
+    pub viewing: Option<Row>,
+    pub merge_preview_token: Option<String>,
+    pub merge_preview_text: Option<SharedString>,
+    pub merge_candidates_ids: Vec<String>,
+    pub merge_candidate_groups: usize,
+    pub merge_restore_input: Entity<InputState>,
+    pub search_input: Entity<InputState>,
+}
+
 /// 经验列表加载/检索共用单调序号，防止慢响应覆盖新结果。
 pub(super) static EXPERIENCE_SEQ: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
@@ -189,10 +201,8 @@ pub struct AppView {
     /// Skill 列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
     pub skill_grid_mode: bool,
     pub skill_editor: Entity<TextareaState>,
-    /// 经验列表视图模式：`true` 为 3 列卡片网格，`false` 为单列列表。
-    pub experience_grid_mode: bool,
-    /// 正在全文浏览的经验条目。
-    pub viewing_experience: Option<Row>,
+    /// 经验提炼页面独立状态实体。
+    pub experience: Entity<ExperienceState>,
     pub rename_input: Entity<InputState>,
     pub session_model_input: Entity<InputState>,
     pub asset_project_input: Entity<InputState>,
@@ -237,13 +247,6 @@ pub struct AppView {
     pub side_mission_input: Entity<InputState>,
     /// 最近一次 OAuth flow_id：provider_name -> flow_id。
     pub oauth_flows: HashMap<String, String>,
-    /// 经验合并预览 token 与摘要文本。
-    pub merge_preview_token: Option<String>,
-    pub merge_preview_text: Option<SharedString>,
-    pub merge_candidates_ids: Vec<String>,
-    pub merge_candidate_groups: usize,
-    pub merge_restore_input: Entity<InputState>,
-    pub experience_search_input: Entity<InputState>,
 
     // 启动 / 登录 / 远程后端连接
     pub boot_started: Instant,
@@ -525,6 +528,16 @@ impl AppView {
         let ops = OpsInputs::new(window, cx);
         let subscriptions =
             register_input_subscriptions(window, cx, &auth, &workspace, &resources, &ops);
+        let experience = cx.new(|_| ExperienceState {
+            grid_mode: false,
+            viewing: None,
+            merge_preview_token: None,
+            merge_preview_text: None,
+            merge_candidates_ids: Vec::new(),
+            merge_candidate_groups: 0,
+            merge_restore_input: ops.merge_restore_input,
+            search_input: ops.experience_search_input,
+        });
         let mut view = Self {
             phase: Phase::Booting("正在确认运行环境…".into()),
             client: None,
@@ -577,8 +590,7 @@ impl AppView {
             skill_preview_mode: false,
             skill_grid_mode: true,
             skill_editor: resources.skill_editor,
-            experience_grid_mode: false,
-            viewing_experience: None,
+            experience,
             rename_input: workspace.rename_input,
             session_model_input: workspace.session_model_input,
             asset_project_input: ops.asset_project_input,
@@ -618,12 +630,6 @@ impl AppView {
             side_actor_input: workspace.side_actor_input,
             side_mission_input: workspace.side_mission_input,
             oauth_flows: HashMap::new(),
-            merge_preview_token: None,
-            merge_preview_text: None,
-            merge_candidates_ids: Vec::new(),
-            merge_candidate_groups: 0,
-            merge_restore_input: ops.merge_restore_input,
-            experience_search_input: ops.experience_search_input,
             boot_started: Instant::now(),
             boot_elapsed: None,
             remote_url: auth.remote_url,
@@ -868,7 +874,14 @@ impl AppView {
     }
 
     pub fn close_active_modal(&mut self, cx: &mut Context<Self>) {
-        if self.viewing_experience.take().is_some()
+        let closed_exp = self.experience.update(cx, |exp, cx| {
+            let had = exp.viewing.take().is_some();
+            if had {
+                cx.notify();
+            }
+            had
+        });
+        if closed_exp
             || self.editing_skill.take().is_some()
             || self.editing_mcp.take().is_some()
             || std::mem::take(&mut self.show_new_task)

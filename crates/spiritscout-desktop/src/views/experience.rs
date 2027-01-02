@@ -24,7 +24,7 @@ use super::common::{card, empty_hint, tag};
 impl AppView {
     pub(crate) fn render_experience_viewer_modal(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme();
-        let row = self.viewing_experience.clone();
+        let row = self.experience.read(cx).viewing.clone();
         let (id, title, subtitle, tags) = match row {
             Some(r) => (r.id, r.title, r.subtitle, r.tags),
             None => (String::new(), String::new(), String::new(), Vec::new()),
@@ -155,9 +155,15 @@ impl AppView {
             .pages
             .get(&Section::Experience)
             .map_or(0, |p| p.rows.len());
-        let is_exp_grid = self.experience_grid_mode;
-        let candidate_count = self.merge_candidate_groups;
-        let has_preview = self.merge_preview_token.is_some();
+        let exp = self.experience.read(cx);
+        let is_exp_grid = exp.grid_mode;
+        let candidate_count = exp.merge_candidate_groups;
+        let has_preview = exp.merge_preview_token.is_some();
+        let has_enough_candidates = exp.merge_candidates_ids.len() >= 2;
+        let can_exit_candidates = !exp.merge_candidates_ids.is_empty() || has_preview;
+        let exp_search_input = exp.search_input.clone();
+        let merge_restore_input = exp.merge_restore_input.clone();
+        let merge_preview_text = exp.merge_preview_text.clone();
         let stats_row = h_flex()
             .flex_shrink_0()
             .w_full()
@@ -241,7 +247,7 @@ impl AppView {
                                 view.check_experience_merge_candidates(cx)
                             })),
                     )
-                    .when(self.merge_candidates_ids.len() >= 2, |el| {
+                    .when(has_enough_candidates, |el| {
                         el.child(
                             Button::new("exp-merge-preview")
                                 .label("预览首组合并")
@@ -250,7 +256,7 @@ impl AppView {
                                 ),
                         )
                     })
-                    .when(self.merge_preview_token.is_some(), |el| {
+                    .when(has_preview, |el| {
                         el.child(
                             Button::new("exp-merge-apply")
                                 .primary()
@@ -260,16 +266,13 @@ impl AppView {
                                 ),
                         )
                     })
-                    .when(
-                        !self.merge_candidates_ids.is_empty() || self.merge_preview_token.is_some(),
-                        |el| {
-                            el.child(Button::new("exp-merge-exit").label("退出候选").on_click(
-                                cx.listener(|view, _, _, cx| {
-                                    view.clear_experience_merge_candidates(cx)
-                                }),
-                            ))
-                        },
-                    ),
+                    .when(can_exit_candidates, |el| {
+                        el.child(Button::new("exp-merge-exit").label("退出候选").on_click(
+                            cx.listener(|view, _, _, cx| {
+                                view.clear_experience_merge_candidates(cx)
+                            }),
+                        ))
+                    }),
             );
         let top_bar = card(cx)
             .flex_shrink_0()
@@ -283,7 +286,7 @@ impl AppView {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(Input::new(&self.experience_search_input)),
+                            .child(Input::new(&exp_search_input)),
                     )
                     .child(
                         Button::new("exp-search-go")
@@ -298,7 +301,7 @@ impl AppView {
                         div()
                             .w(px(200.))
                             .flex_shrink_0()
-                            .child(Input::new(&self.merge_restore_input)),
+                            .child(Input::new(&merge_restore_input)),
                     )
                     .child(
                         Button::new("exp-merge-restore")
@@ -308,7 +311,7 @@ impl AppView {
                             })),
                     ),
             )
-            .when_some(self.merge_preview_text.clone(), |el, text| {
+            .when_some(merge_preview_text, |el, text| {
                 let theme = cx.theme();
                 el.child(
                     v_flex()
