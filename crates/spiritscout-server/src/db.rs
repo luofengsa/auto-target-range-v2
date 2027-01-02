@@ -317,9 +317,13 @@ fn db_error_response(err: DbError) -> Response {
         .into_response()
 }
 
-pub async fn list_projects(State(state): State<AppState>, req: axum::extract::Request) -> Response {
+pub async fn list_projects(State(state): State<AppState>) -> Response {
     let Some(db) = state.db.clone() else {
-        return crate::proxy::forward_handler(State(state), req).await;
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(serde_json::json!({ "detail": "未配置 --resources-db" })),
+        )
+            .into_response();
     };
     match db.list_projects_async().await {
         Ok(projects) => {

@@ -340,9 +340,13 @@ fn read_json_array(path: &Path) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-pub async fn get_sessions(State(state): State<AppState>, req: axum::extract::Request) -> Response {
+pub async fn get_sessions(State(state): State<AppState>) -> Response {
     let Some(reader) = &state.workspace else {
-        return crate::proxy::forward_handler(State(state), req).await;
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(serde_json::json!({ "detail": "未配置 --workspace" })),
+        )
+            .into_response();
     };
     Json(serde_json::json!({ "sessions": reader.list_sessions() })).into_response()
 }

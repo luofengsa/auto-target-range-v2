@@ -17,7 +17,7 @@ fn main() {
     println!("资源目录：{}", paths::resources_dir().display());
     println!("日志目录：{}", paths::logs_dir().display());
 
-    let url = match embedded_server::start(None) {
+    let url = match embedded_server::start() {
         Ok(url) => url,
         Err(err) => return fail(&format!("启动内嵌后端失败：{err}")),
     };
