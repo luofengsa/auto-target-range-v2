@@ -271,7 +271,7 @@ spiritscout/
 │   ├── configs/                 Local private config (gitignored)
 │   └── logs/ & workspace/       Runtime logs & session workspaces (gitignored)
 ├── packaging/                   Windows build (build-windows.ps1) & smoke test (smoke.ps1)
-├── docs/                        Design docs (design/), guides (guides/), logo & visuals (images/)
+├── docs/                        Pure-Rust architecture & security docs (design/) and app logo (images/logo.png)
 └── .github/                     CI & Release workflows, DCO script, governance docs
 ```
 
@@ -310,7 +310,7 @@ spiritscout/
 
 | Resource | Description |
 | :--- | :--- |
-| [docs/README.md](docs/README.md) | Full documentation index (architecture, task lifecycle, security design, algorithms & guides) |
+| [docs/README.md](docs/README.md) | Full documentation index (architecture, security design, algorithms, maturity & roadmap) |
 | [CHANGELOG.md](CHANGELOG.md) | Detailed release history |
 | [benchmarks/README.md](benchmarks/README.md) | Offline performance & FTS5 benchmark methodology |
 | [packaging/README.md](packaging/README.md) | Windows packaging flags, smoke testing & SmartScreen troubleshooting |

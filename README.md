@@ -271,7 +271,7 @@ spiritscout/
 │   ├── configs/                 本机私有配置（git 忽略）
 │   └── logs/ & workspace/       运行时日志与会话工作区（git 忽略）
 ├── packaging/                   Windows 便携包构建（build-windows.ps1）与冒烟（smoke.ps1）
-├── docs/                        设计文档（design/）、专题指南（guides/）与图标素材（images/）
+├── docs/                        纯 Rust 架构与安全设计文档（design/）及应用图标（images/logo.png）
 └── .github/                     CI / Release 工作流、DCO 脚本与社区治理文件
 ```
 
@@ -310,7 +310,7 @@ spiritscout/
 
 | 文档 | 说明 |
 | :--- | :--- |
-| [docs/README.md](docs/README.md) | 完整文档总索引（架构设计、任务生命周期、安全设计、核心算法与专题指南） |
+| [docs/README.md](docs/README.md) | 完整文档总索引（架构总览、安全设计、核心算法、能力边界与演进路线） |
 | [CHANGELOG.md](CHANGELOG.md) | 版本演进历史与每次交付的详细变更记录 |
 | [benchmarks/README.md](benchmarks/README.md) | 纯离线性能与 FTS5 检索基线口径与对比方法 |
 | [packaging/README.md](packaging/README.md) | Windows 打包参数、冒烟验证与 SmartScreen 排障 |
