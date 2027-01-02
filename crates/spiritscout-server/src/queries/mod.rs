@@ -676,4 +676,28 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn knowledge_handle_reuses_connection_and_evicts_on_delete() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/test-queries-knowledge-handle");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let reader = WorkspaceReader::new(&dir);
+        assert!(reader.knowledge_handle(false).unwrap().is_none());
+
+        let first = reader.knowledge_handle(true).unwrap().unwrap();
+        let second = reader.knowledge_handle(false).unwrap().unwrap();
+        assert!(first.ptr_eq(&second));
+
+        // 释放缓存句柄并删除文件后，非创建模式应返回 None（Windows 下打开的 SQLite 句柄会阻止直接删文件）
+        drop(first);
+        drop(second);
+        *reader.knowledge_db.lock().unwrap() = None;
+        std::fs::remove_file(dir.join("knowledge.db")).unwrap();
+        assert!(reader.knowledge_handle(false).unwrap().is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

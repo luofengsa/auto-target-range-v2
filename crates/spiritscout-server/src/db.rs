@@ -72,6 +72,11 @@ impl SqliteHandle {
     pub fn path(&self) -> &Path {
         self.path.as_path()
     }
+
+    #[cfg(test)]
+    pub(crate) fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.conn, &other.conn)
+    }
 }
 
 #[derive(Debug, Clone)]

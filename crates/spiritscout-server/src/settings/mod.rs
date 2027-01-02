@@ -315,33 +315,41 @@ fn list_filtered(store: &SettingsStore, kind: &str, query: &ListQuery) -> Respon
     }
 }
 
-pub async fn mcp_list(State(state): State<AppState>, Query(query): Query<ListQuery>) -> Response {
-    let Some(store) = &state.settings else {
+async fn run_settings_blocking<F>(state: &AppState, op: F) -> Response
+where
+    F: FnOnce(SettingsStore) -> Response + Send + 'static,
+{
+    let Some(store) = state.settings.clone() else {
         return (
             StatusCode::NOT_IMPLEMENTED,
             Json(serde_json::json!({ "detail": "未配置 --catalog-key" })),
         )
             .into_response();
     };
-    list_filtered(store, "mcp", &query)
+    match tokio::task::spawn_blocking(move || op(store)).await {
+        Ok(resp) => resp,
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "detail": format!("阻塞任务异常：{err}") })),
+        )
+            .into_response(),
+    }
+}
+
+pub async fn mcp_list(State(state): State<AppState>, Query(query): Query<ListQuery>) -> Response {
+    run_settings_blocking(&state, move |store| list_filtered(&store, "mcp", &query)).await
 }
 
 pub async fn mcp_detail(
     State(state): State<AppState>,
     AxumPath(name): AxumPath<String>,
 ) -> Response {
-    let Some(store) = &state.settings else {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(serde_json::json!({ "detail": "未配置 --catalog-key" })),
-        )
-            .into_response();
-    };
-    match store.get("mcp", &name) {
+    run_settings_blocking(&state, move |store| match store.get("mcp", &name) {
         Ok(Some(row)) => Json(project_item(row)).into_response(),
         Ok(None) => error_response(SettingsError::NotFound(name)),
         Err(err) => error_response(err),
-    }
+    })
+    .await
 }
 
 pub async fn mcp_save(
@@ -349,26 +357,22 @@ pub async fn mcp_save(
     AxumPath(name): AxumPath<String>,
     Json(payload): Json<ResourceChange>,
 ) -> Response {
-    let Some(store) = &state.settings else {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(serde_json::json!({ "detail": "未配置 --catalog-key" })),
-        )
-            .into_response();
-    };
-    let mut data = payload.data.as_object().cloned().unwrap_or_default();
-    data.insert("name".to_owned(), Value::String(name.clone()));
-    let merged = Value::Object(data);
-    match store.save("mcp", &name, &merged, payload.expected_version) {
-        Ok(version) => Json(serde_json::json!({
-            "name": name,
-            "id": name,
-            "version": version,
-            "data": merged,
-        }))
-        .into_response(),
-        Err(err) => error_response(err),
-    }
+    run_settings_blocking(&state, move |store| {
+        let mut data = payload.data.as_object().cloned().unwrap_or_default();
+        data.insert("name".to_owned(), Value::String(name.clone()));
+        let merged = Value::Object(data);
+        match store.save("mcp", &name, &merged, payload.expected_version) {
+            Ok(version) => Json(serde_json::json!({
+                "name": name,
+                "id": name,
+                "version": version,
+                "data": merged,
+            }))
+            .into_response(),
+            Err(err) => error_response(err),
+        }
+    })
+    .await
 }
 
 pub async fn mcp_delete(
@@ -376,46 +380,29 @@ pub async fn mcp_delete(
     AxumPath(name): AxumPath<String>,
     Query(query): Query<ExpectedVersionQuery>,
 ) -> Response {
-    let Some(store) = &state.settings else {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(serde_json::json!({ "detail": "未配置 --catalog-key" })),
-        )
-            .into_response();
-    };
-    match store.delete("mcp", &name, query.expected_version) {
-        Ok(()) => Json(serde_json::json!({ "id": name, "deleted": true })).into_response(),
-        Err(err) => error_response(err),
-    }
+    run_settings_blocking(&state, move |store| {
+        match store.delete("mcp", &name, query.expected_version) {
+            Ok(()) => Json(serde_json::json!({ "id": name, "deleted": true })).into_response(),
+            Err(err) => error_response(err),
+        }
+    })
+    .await
 }
 
 pub async fn skill_list(State(state): State<AppState>, Query(query): Query<ListQuery>) -> Response {
-    let Some(store) = &state.settings else {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(serde_json::json!({ "detail": "未配置 --catalog-key" })),
-        )
-            .into_response();
-    };
-    list_filtered(store, "skill", &query)
+    run_settings_blocking(&state, move |store| list_filtered(&store, "skill", &query)).await
 }
 
 pub async fn skill_detail(
     State(state): State<AppState>,
     AxumPath(key): AxumPath<String>,
 ) -> Response {
-    let Some(store) = &state.settings else {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(serde_json::json!({ "detail": "未配置 --catalog-key" })),
-        )
-            .into_response();
-    };
-    match store.get("skill", &key) {
+    run_settings_blocking(&state, move |store| match store.get("skill", &key) {
         Ok(Some(row)) => Json(project_item(row)).into_response(),
         Ok(None) => error_response(SettingsError::NotFound(key)),
         Err(err) => error_response(err),
-    }
+    })
+    .await
 }
 
 pub async fn skill_save(
@@ -423,26 +410,22 @@ pub async fn skill_save(
     AxumPath(key): AxumPath<String>,
     Json(payload): Json<ResourceChange>,
 ) -> Response {
-    let Some(store) = &state.settings else {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(serde_json::json!({ "detail": "未配置 --catalog-key" })),
-        )
-            .into_response();
-    };
-    let mut data = payload.data.as_object().cloned().unwrap_or_default();
-    data.insert("skill_id".to_owned(), Value::String(key.clone()));
-    match store.save(
-        "skill",
-        &key,
-        &Value::Object(data),
-        payload.expected_version,
-    ) {
-        Ok(version) => {
-            Json(serde_json::json!({ "skill_id": key, "version": version })).into_response()
+    run_settings_blocking(&state, move |store| {
+        let mut data = payload.data.as_object().cloned().unwrap_or_default();
+        data.insert("skill_id".to_owned(), Value::String(key.clone()));
+        match store.save(
+            "skill",
+            &key,
+            &Value::Object(data),
+            payload.expected_version,
+        ) {
+            Ok(version) => {
+                Json(serde_json::json!({ "skill_id": key, "version": version })).into_response()
+            }
+            Err(err) => error_response(err),
         }
-        Err(err) => error_response(err),
-    }
+    })
+    .await
 }
 
 pub async fn skill_delete(
@@ -450,17 +433,13 @@ pub async fn skill_delete(
     AxumPath(key): AxumPath<String>,
     Query(query): Query<ExpectedVersionQuery>,
 ) -> Response {
-    let Some(store) = &state.settings else {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(serde_json::json!({ "detail": "未配置 --catalog-key" })),
-        )
-            .into_response();
-    };
-    match store.delete("skill", &key, query.expected_version) {
-        Ok(()) => Json(serde_json::json!({ "deleted": key })).into_response(),
-        Err(err) => error_response(err),
-    }
+    run_settings_blocking(&state, move |store| {
+        match store.delete("skill", &key, query.expected_version) {
+            Ok(()) => Json(serde_json::json!({ "deleted": key })).into_response(),
+            Err(err) => error_response(err),
+        }
+    })
+    .await
 }
 
 #[derive(Debug, Deserialize)]
