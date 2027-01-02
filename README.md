@@ -302,10 +302,11 @@ spiritscout/
 
 ## CI 与自动化发布
 
-| 工作流 | 触发条件 | 流水线职责 |
-| :--- | :--- | :--- |
-| [`ci.yml`](.github/workflows/ci.yml) | PR、`main` 推送、手动触发 | 复用预装 Rust 工具链 + 前置 Defender 排除 → 缓存前快速 `fmt` → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast`（PR **~1.5 分钟**）；`main` 推送时额外并行预热 `v3-rust-release` 第三方依赖缓存（精确命中直接跳过） |
-| [`windows-release.yml`](.github/workflows/windows-release.yml) | `v*` 标签推送、在 `main` 上手动触发 | `gate`（`fmt` / `clippy` / 单测 / 无头 `probe` 冒烟）与 `build` 并行执行，与 `ci.yml` 保持字节级一致的 `CARGO_*` 环境变量直读 `main` 预热缓存，tag 触发跳过无效缓存回写 → 零拷贝直写 ZIP 与 `SHA256SUMS.txt` 校验 → 自动提取 `CHANGELOG.md` 发布 GitHub Release（预热命中后全程 **~2 分钟**） |
+| 触发场景（统一工作流 [`ci.yml`](.github/workflows/ci.yml)） | 执行任务与职责 |
+| :--- | :--- |
+| PR / 默认手动触发 | `check`：复用预装 Rust 工具链 + 前置 Defender 排除 → 缓存前快速 `fmt` → `rust-cache@v2` → `clippy -D warnings` → `cargo test --no-fail-fast` → 无头 `probe` 冒烟（**~1.5 分钟**） |
+| 推送 `main` | 并行执行 `check` 与 `release-cache`（预热 `v3-rust-release` 第三方依赖缓存，依赖未变精确命中直接跳过） |
+| `v*` 标签推送 / `main` 手动勾选发布 | 仅执行单 Job `release`（跳过重复门禁，直读 `main` 预热缓存、tag 不回写死缓存）→ 构建桌面端便携包 + ZIP 完整性与 `SHA256SUMS.txt` 校验 → 一步提取 `CHANGELOG.md` 发布 GitHub Release（**~1.5 分钟**） |
 
 ---
 

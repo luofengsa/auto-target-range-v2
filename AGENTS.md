@@ -14,7 +14,7 @@
   - `crates/spiritscout-desktop`：GPUI Kit 原生桌面端（唯一界面，默认通过 `InProcessTransport` 进程内零端口直连后端；10 个独立业务页面 GPUI Entity）。
   - 统一资源目录 `resources/`：`knowledge.db`（586 条经验 + FTS5 + 298 条技能，入库跟踪）；`workspace/` 与 `logs/` 为运行时落盘（已被 git 忽略）。
   - 离线评测基线 `benchmarks/`：`run-baseline.ps1` 与 `crates/spiritscout-server/tests/benchmark_baseline.rs`（纯离线性能与 FTS5 检索基线，`results/` 已 git 忽略）。
-- **打包与发布**：`packaging/build-windows.ps1` 与 `packaging/smoke.ps1`，CI 位于 `.github/workflows/ci.yml` 与 `.github/workflows/windows-release.yml`。
+- **打包与发布**：`packaging/build-windows.ps1` 与 `packaging/smoke.ps1`，统一 CI 与发布工作流位于 `.github/workflows/ci.yml`。
 
 ## Windows 终端规范
 
