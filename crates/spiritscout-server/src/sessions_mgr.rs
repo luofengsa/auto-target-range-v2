@@ -939,7 +939,6 @@ mod tests {
         .unwrap();
 
         let state = AppState {
-            proxy: None,
             db: None,
             settings: None,
             auth: None,

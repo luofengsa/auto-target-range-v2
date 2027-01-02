@@ -4,7 +4,7 @@
 //! `spiritscout-server` 可执行入口：
 //!
 //! ```text
-//! spiritscout-server --host 127.0.0.1 --port 8010 --upstream http://127.0.0.1:8011
+//! spiritscout-server --host 127.0.0.1 --port 8010
 //! ```
 
 use spiritscout_server::{ServerConfig, VERSION, build_router};
@@ -29,9 +29,6 @@ async fn main() {
         }
     };
     println!("spiritscout-server v{VERSION} 监听 http://{addr}");
-    if let Some(upstream) = &config.upstream_url {
-        println!("未迁移路由透明反向代理至：{upstream}");
-    }
     if let Err(err) = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
@@ -60,9 +57,6 @@ fn parse_args(args: impl Iterator<Item = String>) -> ServerConfig {
                     cfg.port = port;
                 }
             }
-            "--upstream" => {
-                cfg.upstream_url = iter.next();
-            }
             "--resources-db" => {
                 cfg.resources_db = iter.next().map(std::path::PathBuf::from);
             }
@@ -81,7 +75,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> ServerConfig {
             "--help" | "-h" => {
                 println!(
                     "spiritscout-server v{VERSION}\n\
-                     用法：spiritscout-server [--host 127.0.0.1] [--port 8010] [--upstream http://127.0.0.1:8011] [--workspace path] [--resources-db path] [--catalog-key path] [--admin-db path] [--auth-key path]"
+                     用法：spiritscout-server [--host 127.0.0.1] [--port 8010] [--workspace path] [--resources-db path] [--catalog-key path] [--admin-db path] [--auth-key path]"
                 );
                 std::process::exit(0);
             }

@@ -449,10 +449,13 @@ impl WorkspaceReader {
 pub async fn get_experience(
     State(state): State<AppState>,
     Query(query): Query<ExperienceQuery>,
-    req: axum::extract::Request,
 ) -> Response {
     let Some(reader) = &state.workspace else {
-        return crate::proxy::forward_handler(State(state), req).await;
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(serde_json::json!({ "detail": "未配置 --workspace" })),
+        )
+            .into_response();
     };
     let reader = reader.clone();
     let q = query.q;

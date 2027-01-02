@@ -16,7 +16,6 @@ pub mod gateway;
 pub mod mcp_client;
 pub mod models_store;
 pub mod orchestrator;
-pub mod proxy;
 pub mod queries;
 pub mod seed;
 pub mod sessions_mgr;
@@ -45,8 +44,6 @@ pub const VERSION: &str = env!("SPIRITSCOUT_VERSION");
 pub struct ServerConfig {
     pub host: String,
     pub port: u16,
-    /// 上游 Python 后端地址，如 `http://127.0.0.1:8010`。
-    pub upstream_url: Option<String>,
     /// SQLite 资源库路径（可选；配置后原生接管 `/api/projects*`）。
     pub resources_db: Option<std::path::PathBuf>,
     /// Fernet 密钥路径（`catalog.key`；与 `resources_db` 同时配置时接管 `settings` 加密表路由）。
@@ -66,7 +63,6 @@ impl Default for ServerConfig {
         Self {
             host: "127.0.0.1".to_owned(),
             port: 8010,
-            upstream_url: None,
             resources_db: None,
             catalog_key: None,
             admin_db: None,
@@ -79,7 +75,6 @@ impl Default for ServerConfig {
 
 #[derive(Debug, Clone)]
 pub struct AppState {
-    pub proxy: Option<proxy::ProxyState>,
     pub db: Option<db::ResourceDb>,
     pub settings: Option<settings::SettingsStore>,
     pub auth: Option<auth::AdminStore>,
@@ -187,30 +182,21 @@ pub fn spawn_embedded(cfg: ServerConfig) -> Result<String, String> {
 }
 
 /// 构造 `spiritscout-server` 路由。
-pub fn build_router(config: &ServerConfig) -> Result<Router, proxy::ProxyError> {
-    let proxy = match &config.upstream_url {
-        Some(url) if !url.trim().is_empty() => Some(proxy::ProxyState::new(url)?),
-        _ => None,
-    };
+pub fn build_router(config: &ServerConfig) -> Result<Router, String> {
     let resource_db = match &config.resources_db {
-        Some(path) => Some(
-            db::ResourceDb::open(path)
-                .map_err(|err| proxy::ProxyError::ClientInit(err.to_string()))?,
-        ),
+        Some(path) => Some(db::ResourceDb::open(path).map_err(|err| err.to_string())?),
         None => None,
     };
     let settings_store = match (&config.resources_db, &config.catalog_key) {
-        (Some(db_path), Some(key_path)) => Some(
-            settings::SettingsStore::open(db_path, key_path)
-                .map_err(|err| proxy::ProxyError::ClientInit(err.to_string()))?,
-        ),
+        (Some(db_path), Some(key_path)) => {
+            Some(settings::SettingsStore::open(db_path, key_path).map_err(|err| err.to_string())?)
+        }
         _ => None,
     };
     let auth_store = match (&config.admin_db, &config.auth_key) {
-        (Some(db_path), Some(key_path)) => Some(
-            auth::AdminStore::open(db_path, key_path)
-                .map_err(|err| proxy::ProxyError::ClientInit(err.to_string()))?,
-        ),
+        (Some(db_path), Some(key_path)) => {
+            Some(auth::AdminStore::open(db_path, key_path).map_err(|err| err.to_string())?)
+        }
         _ => None,
     };
     let workspace_reader = config
@@ -219,7 +205,6 @@ pub fn build_router(config: &ServerConfig) -> Result<Router, proxy::ProxyError> 
         .map(queries::WorkspaceReader::new);
     seed::ensure_seeded(settings_store.as_ref(), config.workspace_root.as_deref());
     let state = AppState {
-        proxy,
         db: resource_db,
         settings: settings_store,
         auth: auth_store,
@@ -537,12 +522,19 @@ pub fn build_router(config: &ServerConfig) -> Result<Router, proxy::ProxyError> 
             );
     }
     Ok(router
-        .fallback(proxy::forward_handler)
+        .fallback(not_found_handler)
         .layer(middleware::from_fn_with_state(
             state.clone(),
             security_middleware,
         ))
         .with_state(state))
+}
+
+async fn not_found_handler() -> impl IntoResponse {
+    (
+        StatusCode::NOT_FOUND,
+        Json(serde_json::json!({ "detail": "接口不存在" })),
+    )
 }
 
 async fn health() -> impl IntoResponse {
@@ -772,24 +764,13 @@ mod tests {
     #[tokio::test]
     async fn health_security_and_proxy_end_to_end() {
         // 模拟上游 Python 后端
-        let upstream_app = Router::new().route(
-            "/api/echo",
-            get(|| async { Json(serde_json::json!({ "from": "upstream" })) }),
-        );
-        let upstream_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let upstream_addr = upstream_listener.local_addr().unwrap();
-        tokio::spawn(async move {
-            let _ = axum::serve(upstream_listener, upstream_app).await;
-        });
-
-        // 启动 spiritscout-server 反代 + 独立临时 SQLite 资源库
+        // 启动纯 Rust spiritscout-server + 独立临时 SQLite 资源库
         let tmp_db = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../resources/test-server-projects.db");
         let _ = std::fs::remove_file(&tmp_db);
         let cfg = ServerConfig {
             host: "127.0.0.1".to_owned(),
             port: 0,
-            upstream_url: Some(format!("http://{upstream_addr}")),
             resources_db: Some(tmp_db.clone()),
             catalog_key: None,
             admin_db: None,
@@ -821,16 +802,13 @@ mod tests {
         assert_eq!(body["status"], "ok");
         assert_eq!(body["version"], VERSION);
 
-        // 2. 透明反代 /api/echo
-        let echoed = client
-            .get(format!("http://{server_addr}/api/echo"))
+        // 2. 未知路由返回 404 JSON
+        let missing = client
+            .get(format!("http://{server_addr}/api/does-not-exist"))
             .send()
             .await
             .unwrap();
-        assert_eq!(echoed.status(), 200);
-        let echo_body: serde_json::Value =
-            serde_json::from_str(&echoed.text().await.unwrap()).unwrap();
-        assert_eq!(echo_body["from"], "upstream");
+        assert_eq!(missing.status(), 404);
 
         // 3. DNS 重绑定防护
         let blocked = client
@@ -896,7 +874,6 @@ mod tests {
     #[test]
     fn session_run_guard_prevents_concurrent_runs_and_releases_on_drop() {
         let state = AppState {
-            proxy: None,
             db: None,
             settings: None,
             auth: None,

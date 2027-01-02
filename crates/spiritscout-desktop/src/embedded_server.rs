@@ -9,7 +9,7 @@ use spiritscout_server::ServerConfig;
 /// 启动内嵌 `spiritscout-server` 并返回其监听地址（如 `http://127.0.0.1:54321`）。
 ///
 /// 所有运行时文件严格放在唯一约定目录：`resources/workspace/`。
-pub fn start(upstream_url: Option<String>) -> Result<String, String> {
+pub fn start() -> Result<String, String> {
     let ws = crate::paths::resources_dir().join("workspace");
     let res_dir = ws.join("resources");
     std::fs::create_dir_all(ws.join("sessions"))
@@ -41,7 +41,6 @@ pub fn start(upstream_url: Option<String>) -> Result<String, String> {
     let cfg = ServerConfig {
         host: "127.0.0.1".to_owned(),
         port: 0,
-        upstream_url,
         resources_db: Some(resources_db),
         catalog_key: Some(catalog_key),
         admin_db: admin_db.is_file().then_some(admin_db),

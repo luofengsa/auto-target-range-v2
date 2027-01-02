@@ -674,7 +674,7 @@ impl AppView {
                         return Ok::<_, String>(Client::new(url.clone()));
                     }
                     let log = Arc::new(LogSink::open_in(&crate::paths::logs_dir()));
-                    let server_url = match crate::embedded_server::start(None) {
+                    let server_url = match crate::embedded_server::start() {
                         Ok(url) => url,
                         Err(err) => {
                             log.append(&format!("内嵌后端启动失败：{err}"));
