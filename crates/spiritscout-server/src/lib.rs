@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 luofengsa and contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! SpiritScout Rust 后端网关（Phase 0：绞杀者模式）。
+//! SpiritScout 纯 Rust 原生后端服务。
 //!
-//! 原生实现 `/api/health` 与安全响应头；其余请求按字节流透明反向代理到
-//! 上游 Python FastAPI 后端（SSE 不缓冲）。
+//! 承载零回环 `InProcessTransport`、可选独立 HTTP 监听、DAG 多智能体编排、
+//! 持久化 `SqliteHandle` 存储、模型网关、MCP 客户端与自签 CA 流量录制代理。
 
+pub mod api_error;
 pub mod assets;
 pub mod auth;
 pub mod bus;
@@ -27,7 +28,7 @@ pub mod system_resources;
 pub mod traffic_proxy;
 pub mod updates;
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use axum::{
@@ -84,14 +85,14 @@ pub struct AppState {
     pub workspace: Option<queries::WorkspaceReader>,
     pub resources: system_resources::ResourceMonitor,
     pub traffic_proxies: traffic_proxy::ProxyRegistry,
-    /// 当前正在执行 DAG 的会话集合，配合 [`SessionRunGuard`] 防止同会话并发重入。
-    pub active_runs: Arc<Mutex<HashSet<String>>>,
+    /// 当前正在执行 DAG 的会话与取消信号表，配合 [`SessionRunGuard`] 防并发重入并支持即时中止。
+    pub active_runs: Arc<Mutex<HashMap<String, tokio::sync::watch::Sender<bool>>>>,
     pub enforce_loopback_host: bool,
 }
 
 /// 会话运行互斥守卫：持有期间标记对应会话正在执行，离开作用域或 panic 时自动移除。
 pub struct SessionRunGuard {
-    active_runs: Arc<Mutex<HashSet<String>>>,
+    active_runs: Arc<Mutex<HashMap<String, tokio::sync::watch::Sender<bool>>>>,
     session_id: String,
 }
 
@@ -106,19 +107,40 @@ impl Drop for SessionRunGuard {
 }
 
 impl AppState {
-    /// 尝试获取指定会话的运行互斥守卫；若该会话已在执行则返回 `None`。
-    pub fn try_acquire_run(&self, session_id: &str) -> Option<SessionRunGuard> {
+    /// 尝试获取指定会话的运行互斥守卫与取消信号接收端；若该会话已在执行则返回 `None`。
+    pub fn try_acquire_run(
+        &self,
+        session_id: &str,
+    ) -> Option<(SessionRunGuard, tokio::sync::watch::Receiver<bool>)> {
         let mut guard = self
             .active_runs
             .lock()
             .unwrap_or_else(|err| err.into_inner());
-        if guard.insert(session_id.to_owned()) {
-            Some(SessionRunGuard {
+        if guard.contains_key(session_id) {
+            return None;
+        }
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        guard.insert(session_id.to_owned(), tx);
+        Some((
+            SessionRunGuard {
                 active_runs: Arc::clone(&self.active_runs),
                 session_id: session_id.to_owned(),
-            })
+            },
+            rx,
+        ))
+    }
+
+    /// 向正在执行的指定会话发送即时取消信号；返回是否命中了活跃运行中的会话。
+    pub fn cancel_run(&self, session_id: &str) -> bool {
+        let guard = self
+            .active_runs
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        if let Some(tx) = guard.get(session_id) {
+            let _ = tx.send(true);
+            true
         } else {
-            None
+            false
         }
     }
 }
@@ -219,7 +241,7 @@ pub fn build_router_with_state(config: &ServerConfig) -> Result<(Router, AppStat
         workspace: workspace_reader,
         resources: system_resources::ResourceMonitor::new(),
         traffic_proxies: traffic_proxy::ProxyRegistry::new(),
-        active_runs: Arc::new(Mutex::new(HashSet::new())),
+        active_runs: Arc::new(Mutex::new(HashMap::new())),
         enforce_loopback_host: config.enforce_loopback_host,
     };
     let router_state = state.clone();
@@ -321,6 +343,10 @@ pub fn build_router_with_state(config: &ServerConfig) -> Result<(Router, AppStat
             .route(
                 "/api/sessions/{session_id}/report",
                 get(queries::get_session_report),
+            )
+            .route(
+                "/api/sessions/{session_id}/report.md",
+                get(queries::export_session_report_md),
             )
             .route(
                 "/api/sessions/{session_id}/traffic",
@@ -890,18 +916,21 @@ mod tests {
             workspace: None,
             resources: system_resources::ResourceMonitor::new(),
             traffic_proxies: traffic_proxy::ProxyRegistry::new(),
-            active_runs: Arc::new(Mutex::new(HashSet::new())),
+            active_runs: Arc::new(Mutex::new(HashMap::new())),
             enforce_loopback_host: true,
         };
-        let first = state.try_acquire_run("sess_a");
-        assert!(first.is_some(), "首次获取会话运行守卫应成功");
+        let (first_guard, first_rx) = state.try_acquire_run("sess_a").expect("首次获取守卫应成功");
+        assert!(!*first_rx.borrow());
         assert!(
             state.try_acquire_run("sess_a").is_none(),
             "同会话并发获取应返回 None"
         );
+        assert!(state.cancel_run("sess_a"), "对活跃会话取消应返回 true");
+        assert!(*first_rx.borrow(), "取消信号应立即置为 true");
+        assert!(!state.cancel_run("sess_missing"));
         let other = state.try_acquire_run("sess_b");
         assert!(other.is_some(), "不同会话应可独立获取运行守卫");
-        drop(first);
+        drop(first_guard);
         assert!(
             state.try_acquire_run("sess_a").is_some(),
             "守卫 Drop 后同会话应可重新获取"

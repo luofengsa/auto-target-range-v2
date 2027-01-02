@@ -458,11 +458,7 @@ pub async fn start_session_proxy(
             }))
             .into_response()
         }
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("启动会话流量代理", err),
     }
 }
 

@@ -154,11 +154,7 @@ pub async fn add_provider(
     });
     match save_latest(store, KIND_PROVIDER, name, &data) {
         Ok(_) => (StatusCode::CREATED, Json(providers_view(store))).into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("保存模型供应商", err),
     }
 }
 
@@ -209,11 +205,7 @@ pub async fn update_provider(
             }
             Json(providers_view(store)).into_response()
         }
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("更新模型供应商", err),
     }
 }
 
@@ -365,11 +357,7 @@ pub async fn add_model(
     });
     match save_latest(store, KIND_MODEL, &key, &data) {
         Ok(_) => (StatusCode::CREATED, Json(models_view(store))).into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("保存模型配置", err),
     }
 }
 
@@ -422,11 +410,7 @@ pub async fn set_naming_chain(
     let data = serde_json::json!({ "chain": clean });
     match save_latest(store, KIND_NAMING, "default", &data) {
         Ok(_) => Json(data).into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("保存命名链", err),
     }
 }
 
@@ -485,11 +469,7 @@ pub async fn assign_agent(
     };
     match res {
         Ok(_) => Json(agents_view(store)).into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("分配智能体模型", err),
     }
 }
 

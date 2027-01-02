@@ -446,11 +446,7 @@ pub async fn get_experience(
         Ok(items) => {
             Json(serde_json::json!({ "items": items, "history": [], "fts": true })).into_response()
         }
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("检索经验库", err),
     }
 }
 
@@ -482,16 +478,8 @@ pub async fn import_experience(
     let reader = reader.clone();
     match crate::db::run_blocking(move || Ok(reader.import_experience(&items))).await {
         Ok(Ok(val)) => Json(val).into_response(),
-        Ok(Err(err)) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err })),
-        )
-            .into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Ok(Err(err)) => crate::api_error::internal_error("导入经验规则", err),
+        Err(err) => crate::api_error::internal_error("导入经验规则", err),
     }
 }
 
@@ -515,11 +503,7 @@ pub async fn delete_experience(
             Json(serde_json::json!({ "detail": format!("经验记录不存在：{insight_id}") })),
         )
             .into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("删除经验记录", err),
     }
 }
 
@@ -534,11 +518,7 @@ pub async fn experience_merge_candidates(State(state): State<AppState>) -> Respo
     let reader = reader.clone();
     match crate::db::run_blocking(move || Ok(reader.experience_merge_candidates())).await {
         Ok(groups) => Json(serde_json::json!({ "groups": groups })).into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("查询经验合并候选", err),
     }
 }
 
@@ -571,11 +551,7 @@ pub async fn experience_merge_preview(
             Json(serde_json::json!({ "detail": err })),
         )
             .into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("预览经验合并", err),
     }
 }
 
@@ -616,11 +592,7 @@ pub async fn experience_merge_apply(
             Json(serde_json::json!({ "detail": err })),
         )
             .into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("应用经验合并", err),
     }
 }
 
@@ -655,10 +627,6 @@ pub async fn experience_merge_restore(
             Json(serde_json::json!({ "detail": err })),
         )
             .into_response(),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": err.to_string() })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("回滚经验合并", err),
     }
 }

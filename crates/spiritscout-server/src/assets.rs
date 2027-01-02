@@ -67,11 +67,7 @@ where
     };
     match tokio::task::spawn_blocking(move || op(store)).await {
         Ok(resp) => resp,
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": format!("阻塞任务异常：{err}") })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("资产异步任务", err),
     }
 }
 
@@ -177,11 +173,7 @@ pub async fn create_campaign(
         });
         match store.save(KIND_CAMPAIGN, &id, &data, 0) {
             Ok(_) => (StatusCode::CREATED, Json(data)).into_response(),
-            Err(err) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "detail": err.to_string() })),
-            )
-                .into_response(),
+            Err(err) => crate::api_error::internal_error("创建资产收集任务", err),
         }
     })
     .await

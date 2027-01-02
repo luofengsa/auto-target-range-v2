@@ -259,16 +259,19 @@ impl SettingsStore {
 }
 
 fn error_response(err: SettingsError) -> Response {
-    let status = match &err {
-        SettingsError::VersionConflict => StatusCode::CONFLICT,
-        SettingsError::NotFound(_) => StatusCode::NOT_FOUND,
-        _ => StatusCode::INTERNAL_SERVER_ERROR,
-    };
-    (
-        status,
-        Json(serde_json::json!({ "detail": err.to_string() })),
-    )
-        .into_response()
+    match err {
+        SettingsError::VersionConflict => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+        SettingsError::NotFound(_) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+        other => crate::api_error::internal_error("配置存储操作", other),
+    }
 }
 
 fn project_item(row: SettingRow) -> Value {
@@ -328,11 +331,7 @@ where
     };
     match tokio::task::spawn_blocking(move || op(store)).await {
         Ok(resp) => resp,
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "detail": format!("阻塞任务异常：{err}") })),
-        )
-            .into_response(),
+        Err(err) => crate::api_error::internal_error("配置异步任务", err),
     }
 }
 

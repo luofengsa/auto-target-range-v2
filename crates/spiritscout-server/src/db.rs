@@ -344,17 +344,26 @@ fn now_secs() -> f64 {
 }
 
 fn db_error_response(err: DbError) -> Response {
-    let status = match &err {
-        DbError::EmptyName => StatusCode::UNPROCESSABLE_ENTITY,
-        DbError::Conflict(_) => StatusCode::CONFLICT,
-        DbError::NotFound(_) => StatusCode::NOT_FOUND,
-        DbError::Sqlite(_) | DbError::Blocking(_) => StatusCode::INTERNAL_SERVER_ERROR,
-    };
-    (
-        status,
-        Json(serde_json::json!({ "detail": err.to_string() })),
-    )
-        .into_response()
+    match err {
+        DbError::EmptyName => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+        DbError::Conflict(_) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+        DbError::NotFound(_) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+        DbError::Sqlite(_) | DbError::Blocking(_) => {
+            crate::api_error::internal_error("数据库操作", err)
+        }
+    }
 }
 
 pub async fn list_projects(State(state): State<AppState>) -> Response {
