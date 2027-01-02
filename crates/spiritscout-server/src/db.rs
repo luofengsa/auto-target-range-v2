@@ -33,9 +33,50 @@ pub enum DbError {
     Blocking(String),
 }
 
+/// 线程安全的持久 SQLite 连接句柄：启动时仅建连并执行一次 PRAGMA，
+/// 消除高频请求重复 `Connection::open` 与 PRAGMA 开销，并在进程内串行化访问。
+#[derive(Clone)]
+pub struct SqliteHandle {
+    path: Arc<PathBuf>,
+    conn: Arc<std::sync::Mutex<Connection>>,
+}
+
+impl std::fmt::Debug for SqliteHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SqliteHandle")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
+}
+
+impl SqliteHandle {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, rusqlite::Error> {
+        let path = path.as_ref().to_path_buf();
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let conn = Connection::open(&path)?;
+        configure_sqlite(&conn);
+        Ok(Self {
+            path: Arc::new(path),
+            conn: Arc::new(std::sync::Mutex::new(conn)),
+        })
+    }
+
+    pub fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
+        self.conn.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn path(&self) -> &Path {
+        self.path.as_path()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ResourceDb {
-    path: Arc<PathBuf>,
+    handle: SqliteHandle,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -118,15 +159,8 @@ pub fn write_atomic(path: &Path, content: &[u8]) -> std::io::Result<()> {
 
 impl ResourceDb {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, DbError> {
-        let path = path.as_ref().to_path_buf();
-        if let Some(parent) = path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let conn = Connection::open(&path)?;
-        configure_sqlite(&conn);
-        conn.execute_batch(
+        let handle = SqliteHandle::open(path)?;
+        handle.lock().execute_batch(
             "CREATE TABLE IF NOT EXISTS projects(
                 project_id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -152,19 +186,11 @@ impl ResourceDb {
                 UNIQUE(asset_id, source)
             );",
         )?;
-        Ok(Self {
-            path: Arc::new(path),
-        })
-    }
-
-    fn connect(&self) -> Result<Connection, DbError> {
-        let conn = Connection::open(self.path.as_path())?;
-        configure_sqlite(&conn);
-        Ok(conn)
+        Ok(Self { handle })
     }
 
     pub fn list_projects(&self) -> Result<Vec<ProjectRecord>, DbError> {
-        let conn = self.connect()?;
+        let conn = self.handle.lock();
         let mut stmt = conn.prepare(
             "SELECT project_id, name, description, created_at, updated_at
              FROM projects ORDER BY updated_at DESC, created_at DESC",
@@ -207,7 +233,7 @@ impl ResourceDb {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let id = format!("prj_{nanos}_{seq}");
-        let conn = self.connect()?;
+        let conn = self.handle.lock();
         match conn.execute(
             "INSERT INTO projects(project_id,name,name_key,description,created_at,updated_at)
              VALUES(?1,?2,?3,?4,?5,?6)",
@@ -235,7 +261,7 @@ impl ResourceDb {
         name: Option<&str>,
         description: Option<&str>,
     ) -> Result<ProjectRecord, DbError> {
-        let conn = self.connect()?;
+        let conn = self.handle.lock();
         let current = conn
             .query_row(
                 "SELECT project_id, name, description, created_at, updated_at
@@ -286,7 +312,7 @@ impl ResourceDb {
     }
 
     pub fn delete_project(&self, project_id: &str) -> Result<bool, DbError> {
-        let mut conn = self.connect()?;
+        let mut conn = self.handle.lock();
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute(
             "UPDATE observations SET project_id='' WHERE project_id=?1",

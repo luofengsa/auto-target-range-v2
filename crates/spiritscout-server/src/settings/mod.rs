@@ -4,7 +4,7 @@
 //! 兼容 Python `cryptography.fernet` 的 `settings` 表加密读写层，
 //! 支撑 `MCP`、`Skill`、`BrowserAccounts` 等资源配置接口。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use fernet::Fernet;
-use rusqlite::{Connection, params};
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
@@ -48,14 +48,14 @@ pub enum SettingsError {
 
 #[derive(Clone)]
 pub struct SettingsStore {
-    db_path: Arc<PathBuf>,
+    handle: crate::db::SqliteHandle,
     cipher: Arc<Fernet>,
 }
 
 impl std::fmt::Debug for SettingsStore {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SettingsStore")
-            .field("db_path", &self.db_path)
+            .field("db_path", &self.handle.path())
             .finish_non_exhaustive()
     }
 }
@@ -104,15 +104,8 @@ impl SettingsStore {
             .map_err(|e| SettingsError::KeyIo(e.to_string()))?;
         let key = key_raw.trim();
         let cipher = Fernet::new(key).ok_or(SettingsError::InvalidKey)?;
-        let db_path = db_path.as_ref().to_path_buf();
-        if let Some(parent) = db_path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let conn = Connection::open(&db_path)?;
-        crate::db::configure_sqlite(&conn);
-        conn.execute_batch(
+        let handle = crate::db::SqliteHandle::open(db_path)?;
+        handle.lock().execute_batch(
             "CREATE TABLE IF NOT EXISTS settings(
                 kind TEXT,
                 id TEXT,
@@ -123,15 +116,9 @@ impl SettingsStore {
             );",
         )?;
         Ok(Self {
-            db_path: Arc::new(db_path),
+            handle,
             cipher: Arc::new(cipher),
         })
-    }
-
-    fn connect(&self) -> Result<Connection, SettingsError> {
-        let conn = Connection::open(self.db_path.as_path())?;
-        crate::db::configure_sqlite(&conn);
-        Ok(conn)
     }
 
     fn decrypt_json(&self, blob: &[u8]) -> Result<Value, SettingsError> {
@@ -149,12 +136,12 @@ impl SettingsStore {
     }
 
     pub fn list(&self, kind: &str) -> Result<Vec<SettingRow>, SettingsError> {
-        let conn = self.connect()?;
-        let mut stmt = conn.prepare(
-            "SELECT id, version, updated_at, data FROM settings WHERE kind=?1 ORDER BY id",
-        )?;
-        let raw_rows = stmt
-            .query_map(params![kind], |row| {
+        let raw_rows = {
+            let conn = self.handle.lock();
+            let mut stmt = conn.prepare(
+                "SELECT id, version, updated_at, data FROM settings WHERE kind=?1 ORDER BY id",
+            )?;
+            stmt.query_map(params![kind], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, i64>(1)?,
@@ -162,7 +149,8 @@ impl SettingsStore {
                     row.get::<_, Vec<u8>>(3)?,
                 ))
             })?
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<_>, _>>()?
+        };
         let mut out = Vec::with_capacity(raw_rows.len());
         for (id, version, updated_at, blob) in raw_rows {
             out.push(SettingRow {
@@ -176,19 +164,21 @@ impl SettingsStore {
     }
 
     pub fn get(&self, kind: &str, id: &str) -> Result<Option<SettingRow>, SettingsError> {
-        let conn = self.connect()?;
-        let row = conn.query_row(
-            "SELECT id, version, updated_at, data FROM settings WHERE kind=?1 AND id=?2",
-            params![kind, id],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, i64>(1)?,
-                    row.get::<_, f64>(2)?,
-                    row.get::<_, Vec<u8>>(3)?,
-                ))
-            },
-        );
+        let row = {
+            let conn = self.handle.lock();
+            conn.query_row(
+                "SELECT id, version, updated_at, data FROM settings WHERE kind=?1 AND id=?2",
+                params![kind, id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, i64>(1)?,
+                        row.get::<_, f64>(2)?,
+                        row.get::<_, Vec<u8>>(3)?,
+                    ))
+                },
+            )
+        };
         match row {
             Ok((id, version, updated_at, blob)) => Ok(Some(SettingRow {
                 id,
@@ -208,7 +198,12 @@ impl SettingsStore {
         data: &Value,
         expected_version: i64,
     ) -> Result<i64, SettingsError> {
-        let mut conn = self.connect()?;
+        let payload = self.encrypt_json(data)?;
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0);
+        let mut conn = self.handle.lock();
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let current = tx.query_row(
             "SELECT version FROM settings WHERE kind=?1 AND id=?2",
@@ -223,11 +218,6 @@ impl SettingsStore {
         if version != expected_version {
             return Err(SettingsError::VersionConflict);
         }
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs_f64())
-            .unwrap_or(0.0);
-        let payload = self.encrypt_json(data)?;
         tx.execute(
             "INSERT INTO settings(kind, id, version, data, updated_at)
              VALUES(?1, ?2, ?3, ?4, ?5)
@@ -242,7 +232,7 @@ impl SettingsStore {
     }
 
     pub fn delete(&self, kind: &str, id: &str, expected_version: i64) -> Result<(), SettingsError> {
-        let mut conn = self.connect()?;
+        let mut conn = self.handle.lock();
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let current = tx.query_row(
             "SELECT version FROM settings WHERE kind=?1 AND id=?2",
