@@ -48,17 +48,18 @@ Since `v2.0.0`, the legacy Python backend, Go traffic proxy, Kotlin Compose desk
 
 ```mermaid
 flowchart LR
-  UI["spiritscout-desktop<br/>GPUI Kit Native UI"] --> API["spiritscout-api<br/>Typed HTTP + SSE Client"]
-  UI -. In-process Tokio thread .-> SRV["spiritscout-server<br/>Axum Backend (127.0.0.1:0)"]
+  UI["spiritscout-desktop<br/>GPUI Kit Native UI (10 Page Entities)"] --> API["spiritscout-api<br/>ApiTransport (In-Process / Optional ureq)"]
+  UI -. Zero-port in-process Tokio runtime .-> SRV["spiritscout-server<br/>Axum Backend (InProcessTransport)"]
   API --> SRV
-  SRV --> DB["resources/knowledge.db<br/>586 Insights + FTS5 + 298 Skills"]
+  SRV --> DB["resources/knowledge.db<br/>586 Insights + FTS5 + 298 Skills (SqliteHandle)"]
   SRV --> PX["traffic_proxy<br/>rcgen CA + traffic.db"]
-  SRV --> WS["resources/workspace/<br/>WAL SQLite + Atomic Writes"]
+  SRV --> WS["resources/workspace/<br/>Persistent WAL SQLite + Atomic Writes"]
 ```
 
-- **Native desktop polish**: Theme-integrated custom `TitleBar` (native min/max/restore/close controls), full Lucide icon set, pinned sidebar & header, full-height responsive Skill/MCP editors with a read-only full-text preview toggle, Experience detail viewer, live-refreshing localized resource metrics, and a redesigned New Task modal.
+- **Zero-loopback in-process transport (v2.2.0)**: Local desktop sessions dispatch requests and SSE streams directly in memory via `InProcessTransport` — **zero TCP port binding, zero loopback overhead, zero Windows Firewall prompts** (~`2 µs` p50/p95 for `GET /api/health` fast path). Remote backends seamlessly use `HttpTransport` (`ureq` is an optional default feature).
+- **Native desktop polish**: Theme-integrated custom `TitleBar` (native min/max/restore/close controls), full Lucide icon set, pinned sidebar & header, 10 domain-scoped GPUI page entities, full-height responsive Skill/MCP editors with a read-only full-text preview toggle, Experience detail viewer, and live-refreshing localized resource metrics.
 - **Single knowledge DB**: All **586 experience insights** (with pre-built SQLite **FTS5** index and sync triggers) and **298 deduplicated skills** live in `resources/knowledge.db` (2.22 MB). Bulk upsert supported via `POST /api/experience/import`.
-- **Reliable & encrypted storage**: Unified SQLite `WAL`, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`; atomic temp-file writes for state files; pure-Rust `fernet` (`rustcrypto`, no OpenSSL) for API keys and secrets.
+- **Reliable & encrypted storage**: Persistent `SqliteHandle` connection reuse across `catalog.db`, `admin.db`, and `knowledge.db` (unified `WAL`, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`); blocking DB/crypto handlers offloaded to `spawn_blocking`; atomic temp-file writes for state files; pure-Rust `fernet` (`rustcrypto`, no OpenSSL) for API keys and secrets.
 - **Embedded Windows icon**: Multi-size [icon.ico](crates/spiritscout-desktop/assets/icon.ico) compiled at integer resource ID `1` via `spiritscout.rc` so Explorer, taskbar, Alt-Tab, and window frames stay consistent.
 
 ---
@@ -89,19 +90,20 @@ flowchart LR
 
 ```text
 spiritscout/
-├── Cargo.toml / Cargo.lock      Workspace root (single version source)
+├── Cargo.toml / Cargo.lock      Workspace root (single version source, currently 2.2.0)
 ├── crates/
-│   ├── spiritscout-api/         Typed sync HTTP client & SSE parser
-│   ├── spiritscout-desktop/     GPUI Kit native desktop (16 pages + Workspace)
+│   ├── spiritscout-api/         ApiTransport trait, optional ureq client & SSE parser
+│   ├── spiritscout-desktop/     GPUI Kit native desktop (16 pages + 10 page entities)
 │   │   ├── assets/              Multi-size icon.ico and icon.png
-│   │   └── src/                 views / metrics / shell / theme / nav / stream
-│   └── spiritscout-server/      Embedded Axum backend (DAG / gateway / MCP / proxy / FTS5)
+│   │   └── src/                 app / views / metrics / shell / theme / nav / stream
+│   └── spiritscout-server/      Embedded Axum backend (InProcessTransport / SqliteHandle / DAG / MCP / proxy / FTS5)
+├── benchmarks/                  Offline performance & FTS5 baseline suite (run-baseline.ps1)
 ├── resources/
 │   ├── knowledge.db             Canonical knowledge DB (tracked in Git)
 │   ├── configs/                 Local private models.yaml / system.yaml (gitignored)
 │   ├── logs/                    Runtime logs (gitignored)
 │   └── workspace/               Runtime workspace (gitignored)
-├── packaging/                   Windows build (build-windows.ps1) & smoke test (smoke.ps1)
+├── packaging/                   Windows build (build-windows.ps1, supports -Fast) & smoke test (smoke.ps1)
 ├── docs/                        Design docs (design/), guides (guides/), logo & screenshots (images/)
 └── .github/                     CI & Release workflows, DCO script, governance docs
 ```
@@ -142,6 +144,7 @@ All workflows target `actions/checkout@v7` (native Node.js 24 support) with zero
 
 - Documentation index: [docs/README.md](docs/README.md)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Offline benchmarks: [benchmarks/README.md](benchmarks/README.md)
 - Packaging & troubleshooting: [packaging/README.md](packaging/README.md)
 - Agent coding guidelines: [AGENTS.md](AGENTS.md)
 - Contributing (with DCO sign-off): [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)

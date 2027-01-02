@@ -48,17 +48,18 @@ GPUI Kit 原生桌面端 + 进程内 Axum 后端 + 单一 `resources/knowledge.d
 
 ```mermaid
 flowchart LR
-  UI["spiritscout-desktop<br/>GPUI Kit 原生桌面端"] --> API["spiritscout-api<br/>类型化 HTTP + SSE 客户端"]
-  UI -. 进程内后台 Tokio 线程 .-> SRV["spiritscout-server<br/>Axum 后端 (127.0.0.1:0)"]
+  UI["spiritscout-desktop<br/>GPUI Kit 原生桌面端（10 个页面 Entity）"] --> API["spiritscout-api<br/>ApiTransport（内嵌直调 / 可选 ureq 远程）"]
+  UI -. 零端口进程内 Tokio 线程 .-> SRV["spiritscout-server<br/>Axum 后端（InProcessTransport）"]
   API --> SRV
-  SRV --> DB["resources/knowledge.db<br/>586 经验 + FTS5 + 298 技能"]
+  SRV --> DB["resources/knowledge.db<br/>586 经验 + FTS5 + 298 技能（SqliteHandle）"]
   SRV --> PX["traffic_proxy<br/>rcgen 自签 CA + traffic.db"]
-  SRV --> WS["resources/workspace/<br/>WAL SQLite + 原子落盘"]
+  SRV --> WS["resources/workspace/<br/>持久化 WAL SQLite + 原子落盘"]
 ```
 
-- **原生桌面体验**：融合自定义 `TitleBar`（原生最小化/最大化/还原/关闭与主题一体化）、全套 Lucide 图标、固定侧栏与页头、全高响应式的 Skill/MCP 编辑器（支持「全文浏览 / 编辑」切换）、经验详情大弹窗、仪表盘资源指标实时动态刷新与去重汉化。
+- **零回环进程内架构（v2.2.0）**：本机桌面端默认通过 `InProcessTransport` 直接在内存分发请求与 SSE 流，**零 TCP 监听端口、零回环、零本地防火墙弹窗**（高频只读端点 `GET /api/health` p50/p95 仅 ~`2 µs`）；远程模式无缝切换至 `HttpTransport`（`ureq` 为可选默认 feature）。
+- **原生桌面体验**：融合自定义 `TitleBar`（原生最小化/最大化/还原/关闭与主题一体化）、全套 Lucide 图标、固定侧栏与页头、按业务域收口的 10 个独立 GPUI 页面实体、全高响应式的 Skill/MCP 编辑器（支持「全文浏览 / 编辑」切换）、经验详情大弹窗与仪表盘资源指标实时动态刷新。
 - **单一知识库**：全部 **586 条经验规则**（含预建 SQLite **FTS5** 全文索引与自动同步触发器）与 **298 条去重技能**统一保存在 `resources/knowledge.db`（2.22 MB），支持 `POST /api/experience/import` 批量导入更新。
-- **可靠与安全存储**：SQLite 统一启用 `WAL`、`synchronous=NORMAL`、`busy_timeout=5000`、`foreign_keys=ON`；状态文件采用临时文件原子写入；API Key 与配置使用纯 Rust `fernet`（`rustcrypto`，零 OpenSSL）加密。
+- **可靠与安全存储**：`catalog.db`、`admin.db`、`knowledge.db` 均通过持久化 `SqliteHandle` 复用连接（统一启用 `WAL`、`synchronous=NORMAL`、`busy_timeout=5000`、`foreign_keys=ON`）；高频 SQLite 与 Fernet 加解密均下沉 `spawn_blocking`；状态文件采用临时文件原子写入；API Key 与配置使用纯 Rust `fernet`（`rustcrypto`，零 OpenSSL）加密。
 - **品牌图标原生嵌入**：通过 `spiritscout.rc`（整数资源 ID `1`）将多分辨率 [icon.ico](crates/spiritscout-desktop/assets/icon.ico) 嵌入可执行文件，任务栏、窗口、Alt-Tab 与资源管理器统一显示。
 
 ---
@@ -89,19 +90,20 @@ flowchart LR
 
 ```text
 spiritscout/
-├── Cargo.toml / Cargo.lock      工作区根目录（唯一版本来源）
+├── Cargo.toml / Cargo.lock      工作区根目录（唯一版本来源，当前 2.2.0）
 ├── crates/
-│   ├── spiritscout-api/         类型化同步 HTTP 客户端与 SSE 解析器
-│   ├── spiritscout-desktop/     GPUI Kit 原生桌面端（16 页 + Workspace）
+│   ├── spiritscout-api/         ApiTransport 抽象、可选 ureq 客户端与 SSE 解析器
+│   ├── spiritscout-desktop/     GPUI Kit 原生桌面端（16 页 + 10 个独立页面 Entity）
 │   │   ├── assets/              多分辨率 icon.ico 与 icon.png
-│   │   └── src/                 views / metrics / shell / theme / nav / stream
-│   └── spiritscout-server/      内嵌 Axum 后端（DAG / 网关 / MCP / 代理 / FTS5）
+│   │   └── src/                 app / views / metrics / shell / theme / nav / stream
+│   └── spiritscout-server/      内嵌 Axum 后端（InProcessTransport / SqliteHandle / DAG / MCP / 代理 / FTS5）
+├── benchmarks/                  纯离线性能与 FTS5 评测基线（run-baseline.ps1）
 ├── resources/
 │   ├── knowledge.db             唯一权威知识库（586 经验 + FTS5 + 298 技能，入库跟踪）
 │   ├── configs/                 本机私有 models.yaml / system.yaml（git 忽略）
 │   ├── logs/                    运行时日志（git 忽略）
 │   └── workspace/               运行时工作区（git 忽略）
-├── packaging/                   Windows 打包（build-windows.ps1）与冒烟（smoke.ps1）
+├── packaging/                   Windows 打包（build-windows.ps1，支持 -Fast）与冒烟（smoke.ps1）
 ├── docs/                        设计文档（design/）、指南（guides/）、图标与截图（images/）
 └── .github/                     CI / Release 工作流、DCO 脚本与社区治理文件
 ```
@@ -142,6 +144,7 @@ cargo test --workspace --locked
 
 - 完整文档导航：[docs/README.md](docs/README.md)
 - 更新日志：[CHANGELOG.md](CHANGELOG.md)
+- 离线评测基线：[benchmarks/README.md](benchmarks/README.md)
 - 打包与常见问题：[packaging/README.md](packaging/README.md)
 - AI 编码约定：[AGENTS.md](AGENTS.md)
 - 贡献指南（含 DCO 签章）：[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)
