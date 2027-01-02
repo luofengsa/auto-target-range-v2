@@ -6,7 +6,6 @@
 use std::process::Stdio;
 use std::time::Duration;
 
-use reqwest::Client;
 use serde_json::Value;
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -46,13 +45,12 @@ pub async fn call_http(
     params: Value,
     timeout: Duration,
 ) -> Result<Value, McpError> {
-    let client = Client::builder()
-        .timeout(timeout)
-        .build()
-        .map_err(|e| McpError::Transport(e.to_string()))?;
+    let url = crate::gateway::validate_http_url(url).map_err(McpError::Transport)?;
+    let client = crate::gateway::shared_client().map_err(McpError::Transport)?;
     let body = jsonrpc_request(1, method, params);
     let mut resp = client
-        .post(url)
+        .post(&url)
+        .timeout(timeout)
         .header("content-type", "application/json")
         .header("accept", "application/json")
         .body(body.to_string())

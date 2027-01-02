@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 luofengsa and contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! 桌面端日志：统一落盘到 `spiritscout-rust/resources/logs/desktop-YYYY-MM-DD.log`。
+//! 桌面端日志：统一落盘到 `resources/logs/desktop-YYYY-MM-DD.log`。
 
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -9,23 +9,24 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct LogSink {
-    path: Option<PathBuf>,
+    dir: Option<PathBuf>,
 }
 
 impl LogSink {
     pub fn open_in(dir: &Path) -> Self {
-        let path = std::fs::create_dir_all(dir)
+        let dir = std::fs::create_dir_all(dir)
             .ok()
-            .map(|()| dir.join(format!("desktop-{}.log", today_utc())));
-        Self { path }
+            .map(|()| dir.to_path_buf());
+        Self { dir }
     }
 
     pub fn append(&self, message: &str) {
-        let line = format!("[{}] {message}", clock_utc());
-        if let Some(path) = &self.path
-            && let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path)
-        {
-            let _ = writeln!(file, "{line}");
+        let line = format!("[{}] {message}\n", clock_utc());
+        if let Some(dir) = &self.dir {
+            let path = dir.join(format!("desktop-{}.log", today_utc()));
+            if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+                let _ = file.write_all(line.as_bytes());
+            }
         }
     }
 }

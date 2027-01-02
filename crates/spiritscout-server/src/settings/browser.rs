@@ -312,8 +312,13 @@ pub async fn browser_account_action(
         }
         "capture" => {
             let captured_at = now;
-            let tabs = if let Some(port) = data.get("cdp_port").and_then(Value::as_u64) {
-                fetch_cdp_tabs(port as u16)
+            let tabs = if let Some(port) = data
+                .get("cdp_port")
+                .and_then(Value::as_u64)
+                .and_then(|p| u16::try_from(p).ok())
+                .filter(|&p| p > 0)
+            {
+                fetch_cdp_tabs(port)
                     .await
                     .unwrap_or_else(|_| Value::Array(Vec::new()))
             } else {

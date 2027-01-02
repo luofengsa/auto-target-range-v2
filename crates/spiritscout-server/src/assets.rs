@@ -142,7 +142,16 @@ pub async fn create_campaign(
             .into_response();
     }
     let now = now_secs();
-    let id = format!("cmp_{}", (now * 1_000_000.0) as u64);
+    let seq = {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static CMP_SEQ: AtomicU64 = AtomicU64::new(0);
+        CMP_SEQ.fetch_add(1, Ordering::Relaxed)
+    };
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let id = format!("cmp_{nanos}_{seq}");
     let data = serde_json::json!({
         "campaign_id": id,
         "project_id": project_id,

@@ -183,7 +183,7 @@ fn enqueue_pending_approval(
     tool: &str,
     args: &Value,
     signature: &str,
-) -> String {
+) -> Result<String, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static APPR_SEQ: AtomicU64 = AtomicU64::new(0);
     let seq = APPR_SEQ.fetch_add(1, Ordering::Relaxed);
@@ -221,8 +221,8 @@ fn enqueue_pending_approval(
         }
     }
     let text = serde_json::to_string_pretty(&meta).unwrap_or_else(|_| meta.to_string());
-    let _ = crate::db::write_atomic(&session_path, text.as_bytes());
-    approval_id
+    crate::db::write_atomic(&session_path, text.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(approval_id)
 }
 
 /// 分发执行单个 OpenAI `tool_call`，返回可直接回填给模型的文本结果。
@@ -251,7 +251,22 @@ async fn dispatch_tool_call(session_dir: &Path, agent: &str, mode: &str, call: &
                 serde_json::json!({ "tool": name, "signature": signature }),
             );
         } else {
-            let approval_id = enqueue_pending_approval(session_dir, name, &args, &signature);
+            let approval_id = match enqueue_pending_approval(session_dir, name, &args, &signature) {
+                Ok(id) => id,
+                Err(err) => {
+                    log_event(
+                        session_dir,
+                        "approval.enqueue_failed",
+                        agent,
+                        serde_json::json!({ "tool": name, "error": err }),
+                    );
+                    return serde_json::json!({
+                        "error": "approval_persist_failed",
+                        "detail": format!("写入审批请求失败：{err}"),
+                    })
+                    .to_string();
+                }
+            };
             let args_summary = truncate_utf8_bytes(
                 serde_json::to_string(&args).unwrap_or_else(|_| "{}".to_owned()),
                 500,
